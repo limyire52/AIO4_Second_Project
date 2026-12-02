@@ -4,7 +4,8 @@
 
 로컬 PDF를 읽고 `page`, `raw_text`를 반환합니다. 텍스트가 없는 페이지는
 한국어 OCR로 인식합니다. 파일을 수정하거나 외부 서버·LLM에 전송하지 않습니다.
-법령 비교·임금 항목 구조화·계산은 아직 없습니다.
+`analyze.py`에서 근로계약서·급여명세서·실제근로의 명시적인 항목을 추출합니다.
+법적 판단·계산은 아직 없습니다.
 공통 파일과 다른 담당 폴더는 수정하지 않습니다.
 
 ## 설치 및 실행 (저장소 루트, PowerShell)
@@ -85,6 +86,29 @@ Remove-Item Env:\RUN_OCR_INTEGRATION
 임베딩·FAISS·OpenAI API·API 키는 이 단계에서 필요하지 않습니다.
 
 ## 통합 시 주의
+
+### 근로 문서 기초 분석 실행
+
+```powershell
+3_analytics/.venv/Scripts/python.exe 3_analytics/analyze.py --pdf "C:/문서/근로계약서.pdf"
+3_analytics/.venv/Scripts/python.exe 3_analytics/analyze.py --pdf "C:/문서/명세서.pdf" --kind payslip
+3_analytics/.venv/Scripts/python.exe 3_analytics/analyze.py --text "근무일자 2026-12-01 근무시간 09:00-20:00 휴게시간 60분"
+```
+
+`kind`는 contract/payslip/work_record, 자동 분류는 auto입니다.
+제목이 불명확하거나 여러 문서가 합쳐진 경우 종류를 확인하도록 반환합니다.
+로컬 정규식 기반 추출이며 LLM/API 키/추가 설치가 필요하지 않습니다.
+확장 지점은 `analyze.py`의 RULES 하나로 관리하고 데이터 계약은 `schemas.py`에 둡니다.
+지원하는 표기만 추출하므로 일반적인 계약서를 완전히 분석한다고 보장하지 않습니다.
+읽지 못한 항목은 `unextracted_fields`로 남기며, 법적으로 필수인 항목 목록은 아닙니다.
+
+법령 연결 시 M1이 `build_legal_review_request`로 여러 분석을 묶어 사용합니다.
+법령·판단 코드는 현재 저장소에 없으므로 실제 통합은 미검증입니다.
+M3가 M1/M2를 직접 import하지 않습니다. 기존 PDF CLI와 반환 필드는 유지했습니다.
+새 ToolResult는 공통 sources를 LawSource 모델로 검증합니다.
+
+추가 기능·법령 모듈 연결용 복사 프롬프트와 계약 설명:
+`3_analytics/DEVELOPMENT_PROMPTS.md`.
 
 `extract_pdf_pages(file_path)`는 서버 내부의 로컬 경로용 함수입니다.
 ① 담당이 업로드 파일 ID를 허용된 저장 경로로 변환한 뒤 호출해야 합니다.

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from pypdf.errors import PdfReadError, PyPdfError
 
 from ocr import OcrError, recognize_pdf_page
+from schemas import ToolResult
 
 logger = logging.getLogger(__name__)
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -34,13 +35,8 @@ class PdfData(BaseModel):
     pages: list[PdfPage]
 
 
-class ExtractionResult(BaseModel):
-    status: Literal["success", "empty", "missing_input", "error"]
-    data: PdfData | None = None
-    # 법령 조회 단계가 아니므로 sources는 비워 둔다.
-    sources: list[dict[str, str]] = Field(default_factory=list)
-    missing_inputs: list[str] = Field(default_factory=list)
-    error: str | None = None
+class ExtractionResult(ToolResult[PdfData]):
+    """기존 반환 형식을 공통 모델로 유지한다."""
 
 
 def _check_file(path: Path) -> None:
