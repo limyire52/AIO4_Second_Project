@@ -1,4 +1,4 @@
-"""FastAPI 라우터 골조 — 02_화면설계도_및_API계약.md 기준."""
+"""FastAPI 라우터 골조 — 루트 README.md의 API 계약 기준."""
 from __future__ import annotations
 
 import importlib.util
