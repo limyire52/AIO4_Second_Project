@@ -1,0 +1,34 @@
+"""유일한 Tool 등록 창구 — 숫자 시작 폴더(2_, 3_)를 안전하게 로드."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_module(rel_path: str, module_name: str):
+    full_path = PROJECT_ROOT / rel_path
+    spec = importlib.util.spec_from_file_location(module_name, full_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"모듈을 찾을 수 없습니다: {full_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def get_registered_tools() -> dict[str, Any]:
+    """M2, M3 모듈의 공개 Tool 함수를 한 곳에서 수집해 반환한다."""
+    m2_search = _load_module("2_data_search/search.py", "m2_search")
+    m2_fetch = _load_module("2_data_search/fetch.py", "m2_fetch")
+    m3_extract = _load_module("3_analytics/extract.py", "m3_extract")
+    m3_calc = _load_module("3_analytics/calc.py", "m3_calc")
+
+    return {
+        "search_law_articles": m2_search.search_law_articles,
+        "fetch_law_article": m2_fetch.fetch_law_article,
+        "search_precedents": m2_fetch.search_precedents,
+        "extract_document_facts": m3_extract.extract_document_facts,
+        "calculate_labor": m3_calc.calculate_labor,
+    }

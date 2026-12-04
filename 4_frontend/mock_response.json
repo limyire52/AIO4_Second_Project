@@ -1,0 +1,126 @@
+{
+  "status": "completed",
+  "summary_items": [
+    {
+      "topic_id": 1,
+      "severity": "danger",
+      "title": "연장근로수당 부족 의심",
+      "description": "상시 12명 사업장이므로 20시간 연장근로에 통상임금 1.5배가 적용됩니다. 지급액(24만원)이 법정 계산액보다 적습니다.",
+      "law_refs": [
+        {
+          "law": "근로기준법",
+          "article": "제56조 제1항",
+          "summary": "연장근로 시 통상임금의 50% 이상 가산 지급 (5인 이상 사업장)",
+          "url": "https://www.law.go.kr/법령/근로기준법/제56조",
+          "verified": "verified"
+        }
+      ],
+      "source_highlights": [
+        {
+          "source_type": "pdf_row",
+          "label": "연장근로수당",
+          "raw_text": "240,000원",
+          "page": 1,
+          "badge": "① 제56조"
+        },
+        {
+          "source_type": "user_text",
+          "raw_text": "연장수당이 24만원만 들어왔습니다",
+          "badge": "① 제56조"
+        }
+      ]
+    },
+    {
+      "topic_id": 2,
+      "severity": "warning",
+      "title": "명세서 산출근거 누락",
+      "description": "명세서에 연장근로 시간과 시급 계산식이 비어 있어 회사에 상세 기재 요청이 가능합니다.",
+      "law_refs": [
+        {
+          "law": "근로기준법",
+          "article": "제48조 제2항",
+          "summary": "임금명세서 교부 시 구성항목·계산방법(시간·시급) 필수 기재",
+          "url": "https://www.law.go.kr/법령/근로기준법/제48조",
+          "verified": "verified"
+        }
+      ],
+      "source_highlights": [
+        {
+          "source_type": "pdf_row",
+          "label": "산출근거 (시간·시급)",
+          "raw_text": "(미기재)",
+          "page": 1,
+          "badge": "② 제48조"
+        }
+      ]
+    },
+    {
+      "topic_id": 3,
+      "severity": "ok",
+      "title": "기본급은 최저임금 충족",
+      "description": "기본급 250만원은 2026년 최저임금 월환산액(2,156,880원)을 넘겨 적정합니다.",
+      "law_refs": [
+        {
+          "law": "최저임금법",
+          "article": "제6조",
+          "summary": "2026년 월 최저임금(2,156,880원) 준수",
+          "url": "https://www.law.go.kr/법령/최저임금법/제6조",
+          "verified": "verified"
+        }
+      ],
+      "source_highlights": [
+        {
+          "source_type": "pdf_row",
+          "label": "기본급",
+          "raw_text": "2,500,000원",
+          "page": 1,
+          "badge": "③ 적정"
+        }
+      ]
+    }
+  ],
+  "calculations": [
+    {
+      "calc_type": "overtime",
+      "badge": "부족 의심 (-118,852원)",
+      "law": "근로기준법 제56조 제1항",
+      "expected_amount": 358852,
+      "actual_amount": 240000,
+      "rows": [
+        [
+          "월 기본급 (문서 1쪽)",
+          "2,500,000원"
+        ],
+        [
+          "월 소정근로시간",
+          "209시간"
+        ],
+        [
+          "연장근로 시간",
+          "20시간 (1.5배)"
+        ],
+        [
+          "법정 예상 연장수당",
+          "약 358,852원"
+        ],
+        [
+          "실제 지급액",
+          "240,000원"
+        ]
+      ],
+      "assumptions": [
+        "상시 근로자 5인 이상 사업장(12명)",
+        "월 209시간 기준"
+      ]
+    }
+  ],
+  "precedents": [
+    {
+      "case_no": "대법원 2020다247190 전원합의체 (2024.12.19)",
+      "summary": "통상임금 고정성 요건 폐기 · 정기상여금의 수당 산입 기준",
+      "url": "https://www.law.go.kr/LSW/precInfoP.do?mode=0&precSeq=609505"
+    }
+  ],
+  "missing_inputs": [],
+  "disclaimer": "본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다."
+}
