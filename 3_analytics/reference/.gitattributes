@@ -1,0 +1,6 @@
+# 공식 원본과 출처 해시를 플랫폼 간 줄바꿈 변환으로 바꾸지 않는다.
+*.hwp -text
+*.pdf -text
+*.html -text
+*.txt -text
+template_chunks.jsonl -text
