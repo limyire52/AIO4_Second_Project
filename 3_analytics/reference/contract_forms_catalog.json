@@ -1,0 +1,361 @@
+{
+  "reference_id": "moel_contract_forms_2025",
+  "url": "https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20250300356",
+  "retrieved_on": "2026-12-07",
+  "publication_date": "2025-03-07",
+  "effective_date": null,
+  "scope": "공식 2025 HWP의 5종 계약서와 친권자 동의서. 참고 서식이며 법령 판단·법정 의무 목록이 아님.",
+  "extraction": "HWP BodyText PARA_TEXT에서 제어코드를 제외한 UTF-16LE 텍스트. 표 셀 순서 유지, 페이지·배치 복원 없음.",
+  "forms": [
+    {
+      "id": "indefinite",
+      "title": "표준근로계약서(기간의 정함이 없는 경우)",
+      "document_kind": "contract",
+      "paragraph_start": 1,
+      "paragraph_end": 35,
+      "sections": [
+        {
+          "number": "1",
+          "title": "근로개시일",
+          "paragraph": 3
+        },
+        {
+          "number": "2",
+          "title": "근 무 장 소",
+          "paragraph": 4
+        },
+        {
+          "number": "3",
+          "title": "업무의 내용",
+          "paragraph": 5
+        },
+        {
+          "number": "4",
+          "title": "소정근로시간",
+          "paragraph": 6
+        },
+        {
+          "number": "5",
+          "title": "근무일/휴일",
+          "paragraph": 7
+        },
+        {
+          "number": "6",
+          "title": "임  금",
+          "paragraph": 9
+        },
+        {
+          "number": "7",
+          "title": "연차유급휴가",
+          "paragraph": 17
+        },
+        {
+          "number": "8",
+          "title": "사회보험 적용여부",
+          "paragraph": 19
+        },
+        {
+          "number": "9",
+          "title": "근로계약서 교부",
+          "paragraph": 23
+        },
+        {
+          "number": "10",
+          "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+          "paragraph": 25
+        },
+        {
+          "number": "11",
+          "title": "그 밖의 사항",
+          "paragraph": 27
+        }
+      ]
+    },
+    {
+      "id": "fixed_term",
+      "title": "표준근로계약서(기간의 정함이 있는 경우)",
+      "document_kind": "contract",
+      "paragraph_start": 36,
+      "paragraph_end": 70,
+      "sections": [
+        {
+          "number": "1",
+          "title": "근로계약기간",
+          "paragraph": 38
+        },
+        {
+          "number": "2",
+          "title": "근 무 장 소",
+          "paragraph": 39
+        },
+        {
+          "number": "3",
+          "title": "업무의 내용",
+          "paragraph": 40
+        },
+        {
+          "number": "4",
+          "title": "소정근로시간",
+          "paragraph": 41
+        },
+        {
+          "number": "5",
+          "title": "근무일/휴일",
+          "paragraph": 42
+        },
+        {
+          "number": "6",
+          "title": "임  금",
+          "paragraph": 44
+        },
+        {
+          "number": "7",
+          "title": "연차유급휴가",
+          "paragraph": 52
+        },
+        {
+          "number": "8",
+          "title": "사회보험 적용여부",
+          "paragraph": 54
+        },
+        {
+          "number": "9",
+          "title": "근로계약서 교부",
+          "paragraph": 58
+        },
+        {
+          "number": "10",
+          "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+          "paragraph": 60
+        },
+        {
+          "number": "11",
+          "title": "그 밖의 사항",
+          "paragraph": 62
+        }
+      ]
+    },
+    {
+      "id": "minor",
+      "title": "연소근로자(18세 미만인 자) 표준근로계약서",
+      "document_kind": "contract",
+      "paragraph_start": 71,
+      "paragraph_end": 110,
+      "sections": [
+        {
+          "number": "1",
+          "title": "근로개시일",
+          "paragraph": 73
+        },
+        {
+          "number": "2",
+          "title": "근 무 장 소",
+          "paragraph": 75
+        },
+        {
+          "number": "3",
+          "title": "업무의 내용",
+          "paragraph": 76
+        },
+        {
+          "number": "4",
+          "title": "소정근로시간",
+          "paragraph": 77
+        },
+        {
+          "number": "5",
+          "title": "근무일/휴일",
+          "paragraph": 79
+        },
+        {
+          "number": "6",
+          "title": "임  금",
+          "paragraph": 81
+        },
+        {
+          "number": "7",
+          "title": "연차유급휴가",
+          "paragraph": 90
+        },
+        {
+          "number": "8",
+          "title": "가족관계증명서 및 동의서",
+          "paragraph": 91
+        },
+        {
+          "number": "9",
+          "title": "사회보험 적용여부",
+          "paragraph": 94
+        },
+        {
+          "number": "10",
+          "title": "근로계약서 교부",
+          "paragraph": 98
+        },
+        {
+          "number": "11",
+          "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+          "paragraph": 100
+        },
+        {
+          "number": "12",
+          "title": "그 밖의 사항",
+          "paragraph": 102
+        }
+      ]
+    },
+    {
+      "id": "guardian_consent",
+      "title": "친권자(후견인) 동의서",
+      "document_kind": "attachment",
+      "paragraph_start": 111,
+      "paragraph_end": 131,
+      "sections": []
+    },
+    {
+      "id": "construction_daily",
+      "title": "건설일용근로자 표준근로계약서",
+      "document_kind": "contract",
+      "paragraph_start": 132,
+      "paragraph_end": 167,
+      "sections": [
+        {
+          "number": "1",
+          "title": "근로계약기간",
+          "paragraph": 134
+        },
+        {
+          "number": "2",
+          "title": "근 무 장 소",
+          "paragraph": 135
+        },
+        {
+          "number": "3",
+          "title": "업무의 내용(직종)",
+          "paragraph": 136
+        },
+        {
+          "number": "4",
+          "title": "소정근로시간",
+          "paragraph": 137
+        },
+        {
+          "number": "5",
+          "title": "근무일/휴일",
+          "paragraph": 139
+        },
+        {
+          "number": "6",
+          "title": "임  금",
+          "paragraph": 142
+        },
+        {
+          "number": "7",
+          "title": "연차유급휴가",
+          "paragraph": 150
+        },
+        {
+          "number": "8",
+          "title": "사회보험 적용여부",
+          "paragraph": 151
+        },
+        {
+          "number": "9",
+          "title": "근로계약서 교부",
+          "paragraph": 155
+        },
+        {
+          "number": "10",
+          "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+          "paragraph": 157
+        },
+        {
+          "number": "11",
+          "title": "그 밖의 사항",
+          "paragraph": 159
+        }
+      ]
+    },
+    {
+      "id": "part_time",
+      "title": "단시간근로자 표준근로계약서",
+      "document_kind": "contract",
+      "paragraph_start": 168,
+      "paragraph_end": 331,
+      "sections": [
+        {
+          "number": "1",
+          "title": "근로개시일",
+          "paragraph": 170
+        },
+        {
+          "number": "2",
+          "title": "근 무 장 소",
+          "paragraph": 172
+        },
+        {
+          "number": "3",
+          "title": "업무의 내용",
+          "paragraph": 173
+        },
+        {
+          "number": "4",
+          "title": "근로일 및 근로일별 근로시간",
+          "paragraph": 174
+        },
+        {
+          "number": "5",
+          "title": "임  금",
+          "paragraph": 217
+        },
+        {
+          "number": "6",
+          "title": "연차유급휴가",
+          "paragraph": 227
+        },
+        {
+          "number": "7",
+          "title": "사회보험 적용여부",
+          "paragraph": 228
+        },
+        {
+          "number": "8",
+          "title": "근로계약서 교부",
+          "paragraph": 232
+        },
+        {
+          "number": "9",
+          "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+          "paragraph": 234
+        },
+        {
+          "number": "10",
+          "title": "그 밖의 사항",
+          "paragraph": 236
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "general_contract_moel_2025.hwp",
+      "sha256": "8acbe67ba95fd53432b80cbdbc82e9cb118534775ada58b832437eae2b4ea99c"
+    },
+    {
+      "path": "contract_forms_moel_2025.txt",
+      "sha256": "3d410683cf8fa952351502db3af28e2ba4ee608470c7a302c7fd20238df4d43d"
+    },
+    {
+      "path": "template_chunks.jsonl",
+      "sha256": "c41699275c4e9323a9219b8fb6a0918c90d1c1fb1af6d9ad5192f93982776dc7"
+    }
+  ],
+  "last_checked_on": "2026-12-07",
+  "latest_check": {
+    "scope": "고용노동부 일반 표준근로계약서 5종 및 동의서. 기관·업종별 별도 서식 전체의 최신성을 의미하지 않음.",
+    "official_publication_url": "https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20250300356",
+    "attachment_url": "https://www.moel.go.kr/common/downloadFile.do?bbs_id=29&bbs_seq=20250300356&file_ext=hwp&file_seq=20250800411",
+    "attachment_sha256": "8acbe67ba95fd53432b80cbdbc82e9cb118534775ada58b832437eae2b4ea99c",
+    "result": "공식 게시물의 2025년 개정 첨부 재다운로드 결과 현재 보관본과 동일. 더 최근의 일반 배포본은 확인하지 못함."
+  }
+}

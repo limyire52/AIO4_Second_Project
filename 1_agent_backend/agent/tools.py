@@ -24,6 +24,15 @@ def get_registered_tools() -> dict[str, Any]:
     m2_fetch = _load_module("2_data_search/fetch.py", "m2_fetch")
     m3_extract = _load_module("3_analytics/extract.py", "m3_extract")
     m3_calc = _load_module("3_analytics/calc.py", "m3_calc")
+    m3_templates = _load_module(
+                                "3_analytics/template_search.py",
+                                "m3_templates",
+                            )
+    m3_precision = _load_module(
+                                "3_analytics/precision.py",
+                                "m3_precision",
+                            )
+    
 
     return {
         "search_law_articles": m2_search.search_law_articles,
@@ -31,4 +40,10 @@ def get_registered_tools() -> dict[str, Any]:
         "search_precedents": m2_fetch.search_precedents,
         "extract_document_facts": m3_extract.extract_document_facts,
         "calculate_labor": m3_calc.calculate_labor,
+        "search_standard_templates": (
+                        m3_templates.search_standard_templates
+                    ),
+        "analyze_document_precisely": (
+                        m3_precision.analyze_document_precisely
+                    ),
     }

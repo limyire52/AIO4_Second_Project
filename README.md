@@ -16,7 +16,7 @@
 | 분석 | 근로조건·지급 사실 추출, 개인정보 마스킹, 공식 법령·판례 조회, 검증된 모의 계산 | 근로자성·위법 여부의 자동 확정, 모든 수당의 자동 산정 |
 | 결과 | 확인한 사실과 출처, 계산 산식·가정 또는 부족한 입력 안내 | 법률 의견서, 소송·신고 전략, 기관 자동 제출 |
 
-현재 저장소에는 서버·Tool·화면 연동용 골조와 Mock 데이터가 있습니다. **실제 법령 API 조회, 파일 저장·마스킹, LangGraph 분석, 화면 구현은 완료된 기능이 아닙니다.** 예시 응답에 담긴 법령·판례·금액을 검증된 결과로 표시해서는 안 됩니다.
+현재 M2는 설정된 법제처 API를 통해 기준일의 법령·사례를 조회하고, M1은 그 쟁점별 근거를 분석 응답에 연결합니다. M1은 검증된 조문이 있을 때 OpenAI로 쟁점 설명을 생성하며, 실패하면 기존 근거를 유지하고 부분 결과로 표시합니다. M3의 기본 문서 추출·마스킹·계산 모듈을 가져와 M1의 파일 업로드와 분석 경로에 연결했습니다. LangGraph 흐름과 팀 화면 구현은 완료되지 않았습니다. Mock 데이터의 법령·판례·금액을 검증된 결과로 표시해서는 안 됩니다.
 
 ## 저장소 구조와 역할
 
@@ -27,7 +27,7 @@ AIO4_Second_Project/
 ├─ requirements.txt           # 현재 공통 의존성 목록
 ├─ 1_agent_backend/           # M1: Pydantic 모델, FastAPI 라우터, Agent 골조
 ├─ 2_data_search/             # M2: 법령·조문·판례 검색 골조
-├─ 3_analytics/               # M3: 문서 사실 추출·마스킹·계산 골조
+├─ 3_analytics/               # M3: 문서 사실 추출·마스킹·계산
 ├─ 4_frontend/                # M4: Mock JSON과 API 클라이언트 골조
 └─ dev/app.py                 # 통합 서버 진입점
 ```
@@ -41,21 +41,37 @@ AIO4_Second_Project/
 
 목표 구조에서는 M1의 단일 Agent가 M2·M3 Tool을 호출하고, 결과를 검증해 M4에 전달합니다. M2와 M3는 서로를 직접 호출하지 않습니다. Tool은 `status`, `data`, `sources`, `missing_inputs`, `error` 다섯 키를 반환하며, `empty`와 `error`를 구분합니다. Tool 상태와 화면 응답 상태의 변환 규칙은 M1의 공통 계약에서 확정해야 합니다.
 
-현재 `agent/graph.py`는 M2 검색 골조만 호출하는 일반 Python 함수입니다. `agent/tools.py`는 `importlib`로 M2·M3 모듈을 로드하지만, 이를 최종 import 방식으로 채택할지는 팀 결정이 필요합니다. `dev/app.py`는 FastAPI 라우터를 연결하는 진입점입니다. Git의 `main` 브랜치와 `dev/` 폴더는 서로 다른 개념입니다.
+현재 `agent/graph.py`는 M2의 `issue_links`를 요약·강조·사례로 변환하는 일반 Python 함수입니다. `agent/openai_explainer.py`는 검증된 공개 조문 정보만 OpenAI에 보내 설명문을 생성합니다. `agent/tools.py`는 M2·M3 공개 Tool을 등록하고, `dev/app.py`는 FastAPI 라우터를 패키지로 불러옵니다. Git의 `main` 브랜치와 `dev/` 폴더는 서로 다른 개념입니다.
 
 ## 기술과 구현 상태
 
 | 영역 | 현재 상태 | 구현 방향 또는 확인할 점 |
 | --- | --- | --- |
-| API 서버 | FastAPI 라우터와 `dev/app.py` 골조 | 파일 업로드와 분석의 실제 동작 연결 |
+| API 서버 | FastAPI 라우터, `dev/app.py`, 파일별 접근 토큰·24시간 보관·삭제 | 사용자 계정별 권한과 정기 백그라운드 정리 |
 | 요청·응답 모델 | Pydantic v2 모델 작성 | Tool 반환값 검증과 상태 변환 규칙 확정 |
-| Agent | 일반 함수 골조 | 단일 LangGraph Agent, Tool 분기·검증 연결 |
+| Agent | M3 문서 추출 → M2 근거 조회 → M3 조건부 계산 → OpenAI 설명 연결 | 단일 LangGraph 구현 및 문서 사실과 쟁점의 자동 매칭 |
 | 화면 | Mock JSON과 `httpx` 클라이언트만 있음 | 화면 기술을 합의하고 네 단계 흐름 구현 |
-| 법령·판례 | M2 함수가 예시 데이터를 반환 | 공식 조회, 시행일·원문 URL 검증, 빈 결과·오류 처리 |
-| 문서·계산 | M3 함수가 예시 사실을 반환하고 일부 계산식을 포함 | 실제 PDF 추출·마스킹, 입력값·단위·산식 검증 |
+| 법령·판례 | M2 공식 API 조회 코드와 XML 회귀 테스트 | 운영 키·호출 권한으로 실제 종단 검증 |
+| 문서·계산 | M3의 PDF·이미지·DOCX 추출·마스킹과 원본 대조 후 계산 입력 연결 | 원본 대조·법령 적용의 운영 확인 절차 |
 | 테스트 | `pytest`가 의존성 목록에 있음 | 계약·정상·빈 결과·입력 부족·오류 경로 테스트 추가 |
 
-`requirements.txt`에는 문서 처리 패키지와 Pydantic·pytest 등이 적혀 있습니다. 코드에서 사용하는 FastAPI와 `httpx`, 계획 중인 LangGraph와 화면 프레임워크는 공통 의존성에 아직 반영되지 않았습니다. 필요한 패키지는 팀 합의와 PR 검토 후 추가합니다. 화면 기술, 계산 유형의 최종 범위, P4 API 유지 방식도 미결 사항입니다.
+`requirements.txt`에는 FastAPI·업로드·서버 패키지, OpenAI SDK·dotenv, 문서 처리 패키지, Pydantic·pytest 등이 적혀 있습니다. M4 클라이언트의 `httpx`, 계획 중인 LangGraph와 화면 프레임워크는 공통 의존성에 아직 반영되지 않았습니다. 화면 기술과 계산 유형의 최종 범위는 미결 사항입니다.
+
+### M1 OpenAI 설명 생성
+
+서버는 루트 `.env`의 `OPENAI_API_KEY`를 읽습니다. 모델을 바꾸려면 `OPENAI_MODEL`을 설정하며 코드 기본값은 `gpt-6-sol`입니다. 프로세스 환경 변수가 있으면 `.env`보다 우선합니다. 검증된 조문의 법명·조항·요약·시행일과 쟁점명만 전송하고 질문 원문, 추가 참고사항, 첨부 내용은 전송하지 않습니다. AI 응답은 쟁점 설명문에만 사용하며 조문 출처와 계산값은 M2·M3 결과를 유지합니다. 호출 또는 형식 검증에 실패하면 `partial`과 `AI 설명 생성 확인`을 반환합니다.
+
+### M3 연결 확인
+
+`POST /v1/files`는 PDF·PNG·JPG·JPEG·DOCX를 최대 20MB까지 `dev/uploads/`에 저장하고 불투명 `file_id`와 파일별 `access_token`을 발급합니다. 토큰 원문은 저장하지 않고 해시만 저장합니다. 저장 후 M3 기본 추출·마스킹을 호출하며 실패한 파일은 제거합니다. `POST /v1/analyze`와 `POST /v1/reviews`는 `file_access_tokens`에 해당 파일의 토큰이 있어야 문서를 읽습니다. 응답의 `documents`에는 마스킹된 `facts`, 계약서·급여명세서 점검, 위치 기준과 정밀 분석 제안이 들어갑니다. 문서 원문·사실은 OpenAI 설명 생성 입력에 포함되지 않습니다.
+
+분석 호출 순서는 **M3 문서 추출 → M2 기준일 법령 조회 → M3 계산 → 검증된 법령만 이용한 OpenAI 설명**입니다. 첫 분석에서 문서 수치를 자동 계산하지 않습니다. 원본·개인정보를 확인한 검토자는 `confirmed_inputs`에 `document_review_confirmed`, `privacy_review_confirmed`, `confirmed_fact_fields`(예: `["monthly_salary"]`)와 계산 조건을 담아 `POST /v1/reviews`로 승인 기록을 생성합니다. 이후 동일한 질문·기준일·분류·문서 ID·확인 입력과 발급된 `review_id`를 `POST /v1/analyze`에 보내야 계산이 가능합니다. `review_id` 없이 직접 전달한 확인 플래그는 무시하고 `승인된 검토 기록 필요`를 반환합니다. 문서가 여러 개면 `calculation_file_id`로 계산에 사용할 파일을 지정합니다. 결과의 `calculations`에는 `formula`, `document_evidence`, `law_refs`가 보존됩니다.
+
+검토 API는 루트 `.env`의 `M1_REVIEW_API_KEY`를 `X-M1-Review-Key` 헤더로 요구합니다. 승인 기록은 원문·금액 대신 요청 해시, 업로드 파일 SHA-256, 검토자 표시명과 시간을 `dev/reviews/`에 저장하고 HMAC 서명합니다. 승인 유효기간은 24시간이며 파일·요청값이 바뀌면 재검토해야 합니다. 공유 키를 가진 검토자만 승인할 수 있지만 표시명은 개인별 로그인 인증이 아니므로 실제 검토 절차는 운영 단계에서 확정해야 합니다. 키 값과 파일 접근 토큰은 문서·로그·Git에 넣지 않습니다.
+
+업로드 파일은 생성 후 24시간까지만 접근할 수 있습니다. 업로드·분석·검토·삭제 요청 시 만료된 M1 관리 파일과 메타데이터를 정리합니다. 토큰 소유자는 `DELETE /v1/files/{file_id}`에 `X-M1-File-Token` 헤더를 보내 조기 삭제할 수 있으며, 삭제된 파일의 승인 기록은 사용할 수 없습니다. 이전 구현에서 발급한 토큰 없는 파일 ID는 새 접근 검사에 맞춰 다시 업로드해야 합니다. 이 단계는 파일별 비밀 토큰에 의한 접근 제어이며 사용자 계정·권한별 관리나 정기 백그라운드 삭제 작업은 아직 없습니다.
+
+M2 계획의 `overtime`, `minwage`, `annual`, `weekly_holiday`, `employer_injury_compensation`을 M3 산식에 연결합니다. 산재보험 휴업급여인 M2 `injury`는 M3의 사용자 재해보상 산식과 다르므로 계산하지 않습니다. 업로드 권한·보관 기간·삭제 정책과 M4 화면 연결도 후속 작업입니다. M3의 선택적 Granite 정밀 분석은 기본 API에서 실행하지 않습니다.
 
 ## 화면 흐름
 
@@ -75,12 +91,14 @@ AIO4_Second_Project/
 | 메서드 | 경로 | 입력·출력 | 현재 상태 |
 | --- | --- | --- | --- |
 | `GET` | `/health` | `status`, `version` | 고정 상태 응답 코드 |
-| `POST` | `/v1/files` | 업로드 파일 → `FileUploadResponse` | 저장·마스킹 없이 고정된 `file_id`, `masked: true` 반환 |
-| `POST` | `/v1/analyze` | `AnalyzeRequest` → `AnalyzeResponse` | M2 검색 골조를 호출하는 초기 응답 |
-| `GET` | `/v1/laws/search` | `q`, `reference_date` → Tool 응답 | M2 예시 법령 반환 |
-| `GET` | `/v1/precedents` | `q`, `limit` → Tool 응답 | M2 예시 판례 반환 |
+| `POST` | `/v1/files` | 업로드 파일 → `FileUploadResponse` | 파일 저장·M3 기본 추출·마스킹 연결 |
+| `DELETE` | `/v1/files/{file_id}` | 파일 접근 토큰 → 삭제 결과 | 원본·메타데이터 조기 삭제 |
+| `POST` | `/v1/reviews` | 검토자 키 + 요청·확인값 → `review_id` | 요청·파일 해시를 묶어 24시간 승인 |
+| `POST` | `/v1/analyze` | `AnalyzeRequest` → `AnalyzeResponse` | M2 법령·M3 문서·조건부 계산·OpenAI 설명 연결. `additional_note`는 M2 법령 검색 쟁점에 전달되며 OpenAI 설명 생성 입력에는 직접 포함되지 않습니다. |
+| `GET` | `/v1/laws/search` | `q`, `reference_date` → Tool 응답 | M2 공식 법령 조회 |
+| `GET` | `/v1/precedents` | `q`, `limit` → Tool 응답 | M2 공식 판례·해석례 조회 |
 
-`AnalyzeRequest`는 `question`, `categories`, `additional_note`, `file_ids`, `reference_date`를 받습니다. `AnalyzeResponse`는 `status`, `summary_items`, `calculations`, `precedents`, `missing_inputs`, `disclaimer`로 구성됩니다. `summary_items`에는 `severity`, `law_refs`, `source_highlights`가 들어갑니다. 현재 모델의 `severity` 값은 `danger`, `warning`, `ok`이며, 계산 유형 값은 `overtime`, `minwage`, `annual`, `injury`입니다. 지원할 계산의 최종 범위는 아직 확정되지 않았습니다.
+`AnalyzeRequest`는 `question`, `categories`, `additional_note`, `file_ids`, `file_access_tokens`, `confirmed_inputs`, `reference_date`, `review_id`를 받습니다. `AnalyzeResponse`는 `status`, `summary_items`, `issue_links`, `documents`, `calculations`, `precedents`, `missing_inputs`, `disclaimer`로 구성됩니다. `summary_items`에는 `severity`, `law_refs`, `source_highlights`가 들어갑니다. 현재 모델의 `severity` 값은 `danger`, `warning`, `ok`이며, 계산 유형 값은 `overtime`, `minwage`, `annual`, `injury`입니다. 계산은 M2 계획과 승인된 입력, M3 검증이 맞는 유형에서만 실행합니다.
 
 ### 분석 요청 예시
 

@@ -1,0 +1,28 @@
+{
+  "test_only": true,
+  "m2_api_called": false,
+  "description": "실제 샘플 PDF 추출·계산 Tool 연결. 법령 조회·법적 적용은 테스트 대역.",
+  "extracted": {
+    "monthly_salary": "2500000",
+    "unit": "원/월",
+    "page": 2
+  },
+  "test_supplements": {
+    "ordinary_monthly_basis_hours": 209,
+    "overtime_hours": 10,
+    "note": "두 수치는 PDF 추출값이 아니라 테스트용 보완값. 통상임금·법령 적용 확인도 테스트 가정."
+  },
+  "success": {
+    "status": "success",
+    "expected_amount": 179426,
+    "hand_formula": "2500000 / 209 * 10 * 1.5 → 원 단위 반올림 179426"
+  },
+  "missing": {
+    "status": "missing_input",
+    "missing_inputs": [
+      "ordinary_monthly_basis_hours",
+      "overtime_hours"
+    ],
+    "amount_generated": false
+  }
+}

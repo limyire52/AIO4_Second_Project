@@ -1,0 +1,21 @@
+{
+  "reference_id": "moel_payslip_completeness_v1",
+  "title": "고용노동부 임금명세서 작성 안내 및 기재사항 FAQ",
+  "url": "https://www.moel.go.kr/wageCal.do",
+  "supporting_urls": [
+    "https://1350.moel.go.kr/home/hp/data/faqView.do?faq_idx=1000000947",
+    "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lspttninfSeq=70879"
+  ],
+  "reviewed_on": "2026-12-07",
+  "source_kind": "공식 작성 안내·FAQ. 법령 링크는 담당자 검토용이며 M3는 법적 적용을 판정하지 않음",
+  "sections": {
+    "1": "근로자 식별정보",
+    "2": "임금 지급일",
+    "3": "임금 총액",
+    "4": "구성항목별 금액",
+    "5": "계산방법",
+    "6": "공제내역"
+  },
+  "legal_applicability_checked": false,
+  "scope": "첨부된 명세서의 기재 확인만 수행. 계산방법·공제의 필요 여부와 위법 의심은 법령 담당 모듈이 판단."
+}

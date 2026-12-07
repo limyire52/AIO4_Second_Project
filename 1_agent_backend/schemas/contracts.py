@@ -35,6 +35,7 @@ class FileUploadResponse(BaseModel):
     kind: Literal["contract", "payslip", "unknown"] = "unknown"
     pages: int = 1
     masked: bool = True
+    access_token: str | None = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -42,15 +43,38 @@ class AnalyzeRequest(BaseModel):
     categories: list[str] = Field(default_factory=list)
     additional_note: str | None = None
     file_ids: list[str] = Field(default_factory=list)
+    file_access_tokens: dict[str, str] = Field(default_factory=dict)
+    confirmed_inputs: dict[str, Any] = Field(default_factory=dict)
     reference_date: str = Field(..., description="YYYY-MM-DD 기준일")
+    review_id: str | None = None
+
+
+class ReviewRequest(BaseModel):
+    reviewer_id: str = Field(min_length=1, max_length=100)
+    question: str = Field(min_length=1, max_length=2000)
+    reference_date: str
+    categories: list[str] = Field(default_factory=list)
+    additional_note: str | None = None
+    file_ids: list[str] = Field(default_factory=list)
+    file_access_tokens: dict[str, str] = Field(default_factory=dict)
+    confirmed_inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class ReviewResponse(BaseModel):
+    review_id: str
+    reviewer_id: str
+    created_at: str
+    expires_at: str
 
 
 class SourceHighlight(BaseModel):
-    source_type: Literal["pdf_row", "user_text"]
+    source_type: Literal["pdf_row", "document_row", "user_text"]
     label: str | None = None
     raw_text: str
     page: int | None = None
     badge: str
+    file_id: str | None = None
+    location_basis: str | None = None
 
 
 class SummaryItem(BaseModel):
@@ -70,6 +94,10 @@ class CalculationDetail(BaseModel):
     actual_amount: int | None = None
     rows: list[list[str]] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
+    mode: str | None = None
+    formula: str | None = None
+    document_evidence: list[dict[str, Any]] = Field(default_factory=list)
+    law_refs: list[LawRef] = Field(default_factory=list)
 
 
 class PrecedentItem(BaseModel):
@@ -82,7 +110,14 @@ class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     summary_items: list[SummaryItem] = Field(default_factory=list)
+    issue_links: list[dict[str, Any]] = Field(default_factory=list)
     calculations: list[CalculationDetail] = Field(default_factory=list)
+    documents: list[dict[str, Any]] = Field(default_factory=list)
     precedents: list[PrecedentItem] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)
     disclaimer: str = "본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다."
+
+class PrecisionRequest(BaseModel):
+    file_access_token: str
+    pages: list[int] | None = None
+    timeout_seconds: int = Field(default=600, ge=1, le=1800)

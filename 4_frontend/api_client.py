@@ -19,10 +19,14 @@ class LaborApiClient:
     def analyze(self, payload: dict[str, Any]) -> dict[str, Any]:
         if self.use_mock:
             return json.loads(MOCK_PATH.read_text(encoding="utf-8"))
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.post(f"{self.base_url}/v1/analyze", json=payload)
-            resp.raise_for_status()
-            return resp.json()
+
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(
+                f"{self.base_url}/v1/analyze",
+                json=payload,
+            )
+            response.raise_for_status()
+            return response.json()
 
     def search_laws(self, query: str, reference_date: str = "2026-12-01") -> dict[str, Any]:
         with httpx.Client(timeout=15.0) as client:
@@ -32,3 +36,30 @@ class LaborApiClient:
             )
             resp.raise_for_status()
             return resp.json()
+
+    def upload_file(self, path: str) -> dict[str, Any]:
+        with httpx.Client(timeout=60.0) as client:
+            with open(path, "rb") as source:
+                response = client.post(
+                    f"{self.base_url}/v1/files",
+                    files={"file": (Path(path).name, source)},
+                )
+            response.raise_for_status()
+            return response.json()   
+
+    def create_review(
+            self,
+            payload: dict[str, Any],
+            review_key: str,
+        ) -> dict[str, Any]:
+            with httpx.Client(timeout=30.0) as client:
+                response = client.post(
+                    f"{self.base_url}/v1/reviews",
+                    json=payload,
+                    headers={"X-M1-Review-Key": review_key},
+                )
+                response.raise_for_status()
+                return response.json()    
+
+
+            
