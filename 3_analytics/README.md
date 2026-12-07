@@ -699,3 +699,173 @@ data.basic_result / precision_result / comparison을 따로 확인합니다.
 extract.py --ocr-backend granite와 run_granite_local.py는 개발용 직접 실험 경로로,
 운영 정밀 분석은 시간·페이지·동시 실행 제한이 있는 precision.py Tool에 연결합니다.
 M1 Tool 등록 코드나 API 계약은 수정하지 않았습니다.
+
+### Granite 2B·500M 동일 샘플 비교
+
+기본 추출·정밀 Tool의 기본 모델은 변경하지 않습니다. 아래는 개발용 성능 비교입니다.
+현재 로컬에는 2B(`.venv/granite-model`)와 500M(`.venv/granite-model-500m`)을 별도로 준비했습니다.
+500M 공식 저장소는 https://huggingface.co/ibm-granite/granite-docling-v2-500m 이며,
+비교 버전은 `5c755096c2bda47ca448794fb842f758dd959a58`입니다.
+가중치·캐시는 Git 제외 대상인 `.venv` 안에만 저장합니다. 문서 외부 전송은 없습니다.
+
+프로젝트 루트 PowerShell에서 두 모델을 다시 측정합니다(수 분 소요).
+
+```powershell
+.\3_analytics\.venv\granite-runtime\Scripts\python.exe -B .\3_analytics\samples\run_granite_local.py --compare --threads 4
+```
+
+동일한 `samples/privacy_contract.png` 한 장을 CPU float32·4스레드·전체 페이지
+`<doclang>`·greedy 생성 조건으로 순차 실행합니다. 각 모델은 새 프로세스에서 로딩됩니다.
+추론 시간은 기존 M3 추출·마스킹·항목 점검까지 포함하고, 모델 로딩은 별도 측정합니다.
+최대 메모리는 Windows 프로세스의 PeakWorkingSetSize로 로딩과 추론 모두 포함합니다.
+운영체제 파일 캐시는 비우지 않으며, 모델당 1회여서 통계적인 성능 보장은 아닙니다.
+밀도 라우터 자동 선택·양자화·GPU 최적화는 이번 비교 범위에 포함하지 않습니다.
+
+`samples/results/granite_comparison/comparison.json`에서 시간·메모리 비율을,
+각 `2b/`, `500m/`의 `report.json`에서 개별 측정값과 패키지·가중치 버전을,
+`png_analysis.json`에서 마스킹된 공통 Tool 응답을 확인합니다.
+정확도는 월급 2500000원, 근무시간 09:00~18:00, 휴게시간 12:00~13:00의
+3개 정답 항목이 중복·상충 없이 정확히 추출됐는지 평가합니다.
+전체 글자 정확도나 다양한 실제 계약서의 정확도를 뜻하지 않습니다.
+마스킹은 샘플의 알려진 가상 이름·주민번호·전화번호 잔존 여부를 검사하며,
+모든 문서에서 개인정보가 완벽히 제거된다는 보장은 아닙니다.
+
+2026-12-07 이 PC(i5-1340P, RAM 32GB, CPU 실행)의 1회 실측:
+
+| 항목 | 2B | 500M |
+| --- | --- | --- |
+| 모델 로딩 | 14.50초 | 9.96초 |
+| 분석·마스킹·항목 점검 | 244.28초 | 26.59초 |
+| 로딩 포함 합계 | 258.78초 | 36.55초 |
+| 최대 작업 메모리 | 11446.0MiB (11.18GiB) | 3430.4MiB (3.35GiB) |
+| 정답 필드 일치 | 3/3 | 2/3 (휴게시간 미추출) |
+| 문서 종류 | contract | unknown |
+| 알려진 가상 개인정보 결과 잔존 | 없음 | 없음 |
+
+이 샘플에서 500M은 분석 약 9.19배, 로딩 포함 약 7.08배 빨랐으며 최대 작업 메모리는 약 70% 적었습니다.
+그러나 휴게시간과 문서 종류 인식에 실패해 500M을 기본 모델로 교체하지 않았습니다.
+status=success는 실행 성공이며 정답 정확성을 뜻하지 않습니다. 500M의 passed=false는
+측정 실패가 아니라 정답 필드 검사 미통과입니다. 이 수치를 다른 문서·서버에 일반화하지 않습니다.
+
+### 표·현장어가 있는 복잡한 계약서 비교
+
+`samples/complex_contract.pdf`는 병합 셀이 있는 임금표, 3열 근무조건 표,
+현장어(본봉·잔업대·심야대·특근대·새참), 미적용 과거 금액과 별도 실비를 포함한
+가상 1쪽 문서입니다. 실제 개인정보는 없으며 실제 계약용 서식이 아닙니다.
+동일 PDF를 144dpi로 렌더링한 `complex_contract.png`로 이미지 전용
+`complex_contract_scanned.pdf`를 만들어 시각적 내용을 동일하게 유지했습니다.
+스캔본에는 텍스트 레이어가 없음을 검사했습니다. 흐림·회전·필기까지 검증한 샘플은 아닙니다.
+
+현재 준비된 로컬 환경에서 다음 명령으로 4개 경로를 순차 비교합니다.
+
+```powershell
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\samples\complex_contract_benchmark.py --run
+```
+
+순서: 기본 텍스트 PDF 추출 → 기본 스캔 PDF OCR → 스캔 PDF Granite 500M → Granite 2B.
+각 경로는 독립 프로세스로 실행하며 최대 30분 제한이 있습니다.
+기본 OCR은 기존 200dpi·2스레드, Granite는 기존 144dpi·CPU float32·4스레드 설정을 유지합니다.
+최초 저장된 비교 결과는 현장어 매핑 추가 전 기준입니다. 재실행은 현재 extract.py 규칙을 사용합니다.
+Granite 모델 로딩은 별도 표시하고 OCR 초기화는 처리 시간에 포함합니다.
+사용자 대기 시간을 비교할 때는 `total_seconds`를 확인합니다. 전체 Python 시작 시간은 포함하지 않습니다.
+가중치와 생성용 패키지 설치는 측정 시간에 포함하지 않습니다.
+
+`samples/results/complex_contract/report.md`에 읽기 쉬운 비교표,
+`comparison.json`에 전체 측정값, 엔진별 하위 폴더에 다음 결과를 저장합니다.
+
+- `analysis.json`: 기존 공통 응답 형식의 실제 결과
+- `masked_text.txt`: 기존 마스킹을 거친 판독 텍스트
+- `report.json`: 속도·메모리·8개 항목의 정답/미추출/상충 평가
+
+정답은 `samples/complex_contract_expected.json`으로 사전 고정하고 모델에 제공하지 않았습니다.
+8개 중 3개는 기존 표준 라벨, 5개는 이 문맥에서 정한 현장어 대응입니다.
+모든 엔진에 동일한 facts 규칙을 적용합니다. 현장어 연결 개선 전후는 아래 명령으로 따로 비교합니다.
+‘라벨과 값이 텍스트에 있음’은 셀 대응이나 의미 이해를 보장하지 않습니다.
+추가 텍스트 오류율은 작성 PDF의 텍스트 순서와 비교한 정규화 편집거리입니다.
+공백·문장부호를 제외하며 셀 순서 차이도 오류로 셉니다. 직접 추출의 0%는 비교 기준 자체입니다.
+문서 종류 인식은 별도 기록합니다. 법적 판단·수당 계산은 이 실험에 포함하지 않습니다.
+
+저장된 결과의 비교표만 다시 생성하려면 `--summarize`를 사용합니다.
+샘플 재생성의 `--prepare`는 ReportLab이 설치된 Python과 Windows 맑은 고딕 폰트가 필요하며,
+제공된 PDF로 비교할 때는 ReportLab이 필요하지 않습니다. 공통 requirements는 수정하지 않았습니다.
+
+### 현장어·동의어 연결 (기존 파일에 통합)
+
+`extract.py`의 `ALIASES`에서 기존 표준 field에 연결할 라벨을 관리합니다.
+ZIP의 라벨별 표현 목록·근접 값 탐색 구조를 참고했고 외부 프로젝트의 의료·화학물질 판단 로직은 가져오지 않았습니다.
+본봉→base_salary, 월 보수→monthly_salary, 시간당 임금→hourly_wage,
+잔업대/잔업수당→overtime_pay, 심야대/심야수당→night_pay,
+특근대/특근수당→holiday_pay 후보, 새참/쉬는 시간→break_time 후보를 지원합니다.
+문자 유사도만으로 알 수 없는 표현을 추정하거나 법적 수당 성격을 확정하지 않습니다.
+
+별칭의 값은 기존 facts 키를 유지하며 모두 `needs_review=true`입니다.
+`raw_text`는 라벨을 표준어로 바꾸지 않은 마스킹된 실제 판독 내용입니다.
+`warnings`에서 어떤 표현을 어느 field 후보로 연결했는지와 확인 사유를 확인합니다.
+특근은 연장·휴일 작업 중 어느 의미인지, 새참은 자유로운 휴게시간인지 확인해야 합니다.
+이 단계는 문서 정보 후보 추출이며 법적 판단·자동 계산 입력 선택이 아닙니다.
+계산 Tool의 기존 `confirmed_fact_fields` 확인 절차도 유지합니다.
+
+같은 페이지·field·단위·값이 같으면 별칭 때문에 facts를 중복 추가하지 않습니다.
+값이 다르면 기존 값을 덮어쓰지 않고 모두 보존하며 관련 값에 확인 필요를 표시합니다.
+별칭이 미적용·종전·폐기·예시 문맥에 있으면 후보에서 제외하고 warnings에 남깁니다.
+금액의 천 단위 쉼표와 만원 단위는 기존 MONEY/_value 처리를 재사용합니다.
+문서에 없는 값을 추정하지 않으며, 다른 항목명을 건너뛰어 다음 숫자를 가져오지 않습니다.
+표의 공간상 셀 대응·복잡한 문맥 해석은 이번 기능에 포함하지 않습니다.
+
+기존 복잡한 샘플 결과 파일을 사용해 개선 전후를 비교합니다. 새 파일은 만들지 않고
+기존 `comparison.json`의 `alias_improvement`와 기존 `report.md`의 개선 전후 표를 갱신합니다.
+
+```powershell
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\samples\complex_contract_benchmark.py --compare-aliases
+```
+
+같은 판독 텍스트에서 별칭 없음/있음을 비교하고, PDF 직접 추출과 스캔 OCR의 공개 Tool도 실제로 실행합니다.
+Granite는 저장된 텍스트의 후처리 비교이며 모델을 다시 실행하지 않습니다.
+샘플의 네 경로 모두 3/8→8/8개(확인 필요 후보 포함)였습니다. 확정 정확도·법적 판단 성공률이 아닙니다.
+동일 텍스트에서 facts 처리 100회 평균을 비교했으며 추가 비용은 약 0.1ms 수준이었습니다.
+실제 PDF/OCR 재실행 결과는 `alias_improvement.cases.pdf_text/pdf_ocr.live_result`에서 확인합니다.
+기존 전체 엔진 비교·PDF·판독 텍스트는 유지합니다. API 키나 새 패키지는 필요하지 않습니다.
+
+### OCR 표의 좌표·인식 점수 연결
+
+기존 `document_readers.py`에서 RapidOCR 결과의 텍스트·4꼭짓점 좌표·인식 점수를 한 번의
+OCR 호출로 받습니다. 공개 읽기 함수는 문자열과 호환되는 반환값을 유지합니다.
+추출 요청 내부에서만 원문 토큰을 전달하고, 최종 응답의 `source_locations[].ocr_tokens`에는
+`id/box/confidence`만 남깁니다. 토큰 원문·이름·주소를 위치 정보에 복제하지 않습니다.
+
+`extract.py`는 금액 항목명과 오른쪽 금액의 세로 겹침(짧은 박스 높이의 50% 이상)을 확인합니다.
+같은 행에 여러 금액이 있으면 명확한 금액 머리글 열에 해당하는 하나만 연결 후보로 좁힙니다.
+여전히 여러 후보이면 `table_links[].candidates`에 남기고 좌표 기반 값은 자동 선택하지 않습니다.
+항목명과 금액 사이에 다른 항목명이 있으면 역시 자동 연결하지 않습니다.
+인식 점수가 없거나 0.85 미만, 동의어 의미가 애매함, 기존 텍스트 값과 충돌하는 경우
+`status=needs_review`와 `reasons`를 남깁니다. 0.85는 보수적으로 정한 확인 기준이며 보정된 정확도 확률이 아닙니다.
+
+최종 Tool의 5개 키와 facts 필드는 유지합니다. 위치 근거는 기존 `source_locations` 안에 기록합니다.
+
+- `coordinate_basis`: `rendered_image_pixels_top_left` (렌더링/회전 보정/축소 후 이미지의 왼쪽 위 기준 픽셀)
+- `image_size`: 해당 이미지 폭·높이. PDF의 point 좌표나 원본 사진의 EXIF 보정 전 좌표와 다릅니다.
+- `ocr_tokens`: 토큰 번호·4꼭짓점 좌표·OCR 인식 점수. 원문 텍스트 없음.
+- `table_links`: field·항목 토큰 번호·금액 후보·연결한 금액 토큰 번호·확인 사유.
+
+`linked`는 좌표상 연결 후보가 하나라는 뜻입니다. OCR facts는 여전히 `needs_review=true`이며
+법적 성격이나 계산 입력이 확정됐다는 뜻이 아닙니다. `needs_review`는 해석·점수·연결 확인 필요,
+`excluded`는 미적용·과거·예시 문맥으로 해당 좌표 연결을 제외했다는 뜻입니다.
+기존 텍스트 후보는 보존하며, 다른 금액을 발견하면 함께 반환하고 경고합니다.
+따라서 모호한 좌표 연결에 선택값이 없어도 이전 텍스트 후보가 facts에 있을 수 있습니다.
+계산의 기존 confirmed_fact_fields 확인 절차는 유지합니다.
+
+현재는 별도 OCR 박스로 인식된 같은 행의 금액 연결을 지원합니다. 셀 경계선 검출,
+회전된 표·복잡한 여러 줄/병합 셀의 완전한 복원, 숫자와 '원'이 서로 다른 박스인 경우의 병합은 지원하지 않습니다.
+좌표나 점수가 없는 OCR 결과·텍스트 PDF·DOCX·Granite의 기존 경로도 유지합니다.
+
+복잡한 샘플의 실제 OCR 결과를 한 번 얻고, 같은 텍스트에서 좌표 연결 유무를 비교합니다.
+새 결과 파일 대신 기존 comparison.json의 `spatial_improvement`와 report.md의 표를 갱신합니다.
+
+```powershell
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\samples\complex_contract_benchmark.py --compare-spatial
+```
+
+샘플은 8/8→8/8개(후보 포함)로 유지됐고, 금액 5개에 좌표 근거가 추가됐습니다.
+본봉·월급 2개는 위치상 단일 연결, 잔업대·심야대·특근대 3개는 의미 확인 필요였습니다.
+정확도 상승을 증명하는 수치는 아니며, 다중 후보·점수 누락·낮은 점수·다른 행·기존 값 충돌은 별도 테스트로 검증합니다.
+실제 처리 시간과 동일 OCR 결과의 후처리 20회 평균은 보고서에 기록합니다.

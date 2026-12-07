@@ -73,6 +73,89 @@ def test_payslip_fields_and_no_assumed_values():
     assert result["sources"] == []
 
 
+def test_alias_values_keep_source_and_common_contract():
+    text='근로계약서\n본봉 : 2,400,000원\n잔업대\n30만원\n심야대: 100,000원\n특근대:200000원\n새참:12:00~13:00'
+    result=m3._result([text],['text'],[])
+    assert_contract(result)
+    facts={f['field']:f for f in result['data']['facts']}
+    assert facts['base_salary']['value']=='2400000'
+    assert facts['overtime_pay']['value']=='300000'
+    assert facts['night_pay']['value']=='100000'
+    assert facts['holiday_pay']['value']=='200000'
+    assert facts['break_time']['value']=='12:00~13:00'
+    assert all(f['needs_review'] and f['page']==1 for f in facts.values())
+    assert facts['base_salary']['raw_text']=='본봉 : 2,400,000원'
+    assert any('연장·휴일' in w for w in result['data']['warnings'])
+    assert any('자유롭게' in w for w in result['data']['warnings'])
+
+
+def test_aliases_do_not_invent_merge_overwrite_or_read_other_labels():
+    result=m3._result(['기본급 2500000원\n본봉:2400000원\n새참 지급 없음\n식대 100000원'],['text'],[])
+    facts=result['data']['facts']
+    assert {f['value'] for f in facts if f['field']=='base_salary'}=={'2500000','2400000'}
+    assert all(f['needs_review'] for f in facts)
+    assert not any(f['field']=='break_time' for f in facts)
+    assert any('여러 값' in w for w in result['data']['warnings'])
+    result=m3._result(['기본급 2400000원\n본봉 240만원'],['text'],[])
+    assert len(result['data']['facts'])==1
+    assert m3._facts(['본봉 2400000원 (미적용)\n종전 잔업대 300000원'],['text'])==[]
+    assert m3._facts(['가본봉 2400000원\n본봉\n식대 100000원'],['text'])==[]
+
+
+def test_alias_masking_pages_and_ocr_review_are_preserved():
+    result=m3._result(['성명: 홍길동\n본봉 240만원','홍길동\n특근수당 100000원'],['text','ocr'],[])
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+    assert result['data']['facts'][1]['page']==2
+    assert result['data']['facts'][1]['extraction_method']=='ocr'
+    assert result['data']['facts'][1]['needs_review']
+
+
+def _ocr_token(index,text,x,y,width=90,score=.99):
+    return {'id':index,'text':text,'box':[[x,y],[x+width,y],[x+width,y+20],[x,y+20]],'confidence':score}
+
+
+def test_spatial_connection_uses_rows_and_removes_private_token_text():
+    tokens=[_ocr_token(0,'기본급',10,80),_ocr_token(1,'2,400,000원',200,80,120),
+            _ocr_token(2,'300,000원',200,130),_ocr_token(3,'홍길동',10,10)]
+    result=m3._result(['성명: 홍길동\n기본급\n월 고정\n2,400,000원\n300,000원'],['ocr'],[],
+        source_locations=[{'page':1,'ocr_tokens':tokens}])
+    assert_contract(result)
+    assert [(f['field'],f['value']) for f in result['data']['facts']]==[('base_salary','2400000')]
+    position=result['data']['source_locations'][0]
+    assert position['table_links'][0]['status']=='linked'
+    assert position['table_links'][0]['value_token_id']==1
+    assert all('text' not in t for t in position['ocr_tokens'])
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+    assert result['data']['facts'][0]['needs_review']
+
+
+def test_spatial_ambiguity_low_score_and_conflict_do_not_auto_select():
+    tokens=[_ocr_token(0,'기본급',10,80),_ocr_token(1,'2400000원',200,80),_ocr_token(2,'100000원',400,80)]
+    result=m3._result(['기본급\n메모'],['ocr'],[],source_locations=[{'page':1,'ocr_tokens':tokens}])
+    assert not result['data']['facts']
+    link=result['data']['source_locations'][0]['table_links'][0]
+    assert link['status']=='needs_review' and 'value_token_id' not in link
+    assert len(link['candidates'])==2
+    tokens=tokens[:2];tokens[1]['confidence']=.6
+    result=m3._result(['기본급 2500000원'],['ocr'],[],source_locations=[{'page':1,'ocr_tokens':tokens}])
+    assert {f['value'] for f in result['data']['facts']}=={'2500000','2400000'}
+    assert all(f['needs_review'] for f in result['data']['facts'])
+    reasons=result['data']['source_locations'][0]['table_links'][0]['reasons']
+    assert any('0.85' in reason for reason in reasons)
+    assert any('기존' in reason for reason in reasons)
+
+
+def test_spatial_money_header_disambiguates_columns_and_negative_row_is_excluded():
+    tokens=[_ocr_token(0,'기본급',10,80),_ocr_token(1,'2400000원',200,80),
+        _ocr_token(2,'100000원',400,80),_ocr_token(3,'약정 금액',180,30,150)]
+    result=m3._result(['메모'],['ocr'],[],source_locations=[{'page':1,'ocr_tokens':tokens}])
+    assert result['data']['facts'][0]['value']=='2400000'
+    tokens.append(_ocr_token(4,'미적용',520,80))
+    result=m3._result(['메모'],['ocr'],[],source_locations=[{'page':1,'ocr_tokens':tokens}])
+    assert not result['data']['facts']
+    assert result['data']['source_locations'][0]['table_links'][0]['status']=='excluded'
+
+
 def test_ocr_pages_keep_numbers(tmp_path, monkeypatch):
     path = tmp_path / "scan.pdf"
     blank_pdf(path, 2)

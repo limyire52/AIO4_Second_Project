@@ -1,0 +1,101 @@
+{
+  "case": "granite_500m",
+  "status": "success",
+  "test_only": true,
+  "runs": 1,
+  "device": "cpu",
+  "source": "complex_contract_scanned.pdf",
+  "source_sha256": "d20b94c971221a7f127cd091839bfdda7855f5b3978d78a318f2f5fde4485860",
+  "sample_image_sha256": "296a339b6e1b485beab8dd2d3e9ca033859acc46635ab26c83b6403141ef56b3",
+  "model_load_seconds": 12.347,
+  "pipeline_seconds": 70.546,
+  "read_seconds": 70.203,
+  "total_seconds": 82.893,
+  "peak_working_set_mib": 2936.6,
+  "evaluation": {
+    "correct_fields": 3,
+    "expected_fields": 8,
+    "checks": {
+      "contract_period": {
+        "expected": "2026-12-01~2027-02-28",
+        "observed": [
+          "2026120120270228"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "monthly_salary": {
+        "expected": "3000000",
+        "observed": [
+          "3000000"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "work_hours": {
+        "expected": "08:00~17:00",
+        "observed": [
+          "08001700"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "base_salary": {
+        "expected": "2400000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "overtime_pay": {
+        "expected": "300000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "night_pay": {
+        "expected": "100000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "holiday_pay": {
+        "expected": "200000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "break_time": {
+        "expected": "12:00~13:00",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      }
+    },
+    "unexpected_fields": [],
+    "document_kind": "unknown",
+    "note": "label_and_value_visible는 같은 문서에서 라벨과 숫자 존재만 확인. 셀 대응·전체 OCR 정확도 아님."
+  },
+  "extraction_methods": [
+    "ocr"
+  ],
+  "packages": {
+    "torch": "2.15.0+cpu",
+    "transformers": "5.26.0",
+    "docling-core": "2.109.0"
+  },
+  "model_revision": "5c755096c2bda47ca448794fb842f758dd959a58",
+  "normalized_text_error": {
+    "reference_characters": 504,
+    "edit_distance": 27,
+    "character_error_rate_percent": 5.36
+  },
+  "text_error_note": "작성한 PDF의 텍스트 순서 기준; 공백·문장부호 제외, 셀 읽기 순서 차이도 오류에 포함. 의미 이해 점수 아님."
+}

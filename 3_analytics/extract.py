@@ -92,6 +92,19 @@ RULES = {
     "contract_period": (r"계약기간", r"(?P<value>\d{4}-\d{2}-\d{2}\s*[~∼]\s*\d{4}-\d{2}-\d{2})", None),
 }
 
+# ZIP의 라벨 별칭 목록·주변 값 탐색 구조를 참고한 근로 문서 전용 대응표.
+# 법적 성격을 확정하지 않는다. 모든 별칭 값은 원문 확인 후 사용한다.
+ALIASES = {
+    'base_salary': (r'본봉', ''),
+    'monthly_salary': (r'월\s*보수', ''),
+    'hourly_wage': (r'시간당\s*임금', ''),
+    'overtime_pay': (r'잔업\s*(?:수당|대)|연장\s*근무\s*수당', '연장 작업 수당인지 확인'),
+    'night_pay': (r'심야\s*(?:수당|대)|야간\s*근무\s*수당', '야간 작업 수당인지 확인'),
+    'holiday_pay': (r'특근\s*(?:수당|대)', '특근은 연장·휴일 작업 중 어느 의미인지 확인'),
+    'break_time': (r'새참(?:\s*시간)?|쉬는\s*시간', '실제로 자유롭게 쉴 수 있는 휴게시간인지 확인'),
+}
+ALIAS_NEGATIVE = re.compile(r'미적용|적용\s*(?:하지\s*않|안\s*함)|종전|폐기|예시')
+
 
 def _mask_pages(texts: list[str]) -> list[str]:
     names = {m.group(1).strip() for text in texts for m in re.finditer(NAME, text)}
@@ -191,14 +204,22 @@ def _read_document(path, backend="rapidocr"):
         module = _granite_module()
         return module.read_pdf(path) if suffix == ".pdf" else module.read_image(path)
     if suffix == ".pdf":
-        return (*_read_pages(path), "pdf", "pdf_page", [], "pypdf_rapidocr")
+        texts, methods, failures = _read_pages(path)
+        positions = [_ocr_position(text, page, 'pdf_page') for page, text in enumerate(texts, 1)
+                     if hasattr(text, 'ocr_tokens')]
+        return texts, methods, failures, "pdf", "pdf_page", positions, "pypdf_rapidocr"
     failures, text = [], ""
     try:
         text = _ocr_module().recognize_image(path)
     except Exception as exc:
         logger.warning("이미지 OCR 실패: type=%s", type(exc).__name__)
         failures.append("이미지 OCR 실행 실패: 설치·모델·이미지 상태 확인 필요")
-    return [text], ["ocr"], failures, "image", "image", [{"page":1, "kind":"image"}], "rapidocr"
+    return [text], ["ocr"], failures, "image", "image", [_ocr_position(text,1,'image')], "rapidocr"
+
+
+def _ocr_position(text, page, kind):
+    return {'page':page, 'kind':kind, 'coordinate_basis':'rendered_image_pixels_top_left',
+        'image_size':getattr(text,'image_size',None), 'ocr_tokens':getattr(text,'ocr_tokens',[])}
 
 
 def _classify(texts: list[str]) -> str:
@@ -232,7 +253,7 @@ def _value(match, field: str) -> str:
     return value
 
 
-def _facts(texts: list[str], methods: list[str]) -> list[Fact]:
+def _collect_facts(texts: list[str], methods: list[str]):
     facts = []
     for number, (text, method) in enumerate(zip(texts, methods), 1):
         for field, (label, pattern, unit) in RULES.items():
@@ -244,12 +265,145 @@ def _facts(texts: list[str], methods: list[str]) -> list[Fact]:
                 facts.append(Fact(field=field, value=value, unit=unit,
                                   raw_text=match.group(), page=number,
                                   extraction_method=method, needs_review=method == "ocr"))
-    return facts
+    return _merge_alias_facts(facts, texts, methods)
+
+
+def _merge_alias_facts(facts, texts, methods):
+    warnings, added_fields = [], set()
+    keys = {(f.field, f.value, f.unit, f.page) for f in facts}
+    for page, (text, method) in enumerate(zip(texts, methods), 1):
+        for field, (label, reason) in ALIASES.items():
+            _, pattern, unit = RULES[field]
+            expression = r'(?<![가-힣A-Za-z])(?P<label>' + label + r')(?![가-힣A-Za-z])\s*[:：|]?\s*' + pattern
+            for match in re.finditer(expression, text):
+                # 값 뒤의 같은 행도 확인하되 다음 행의 다른 약정을 섞지 않는다.
+                start = text.rfind('\n', 0, match.start()) + 1
+                end = text.find('\n', match.end())
+                context = text[start:end if end >= 0 else len(text)]
+                name = re.sub(r'\s+', '', match.group('label'))
+                if ALIAS_NEGATIVE.search(context):
+                    warnings.append(f'{page}쪽 {field}: {name} 값은 미적용·과거·예시 문맥이 있어 후보에서 제외했습니다.')
+                    continue
+                value = _value(match, field)
+                key = (field, value, unit, page)
+                if key not in keys:
+                    facts.append(Fact(field=field, value=value, unit=unit, raw_text=match.group(),
+                        page=page, extraction_method=method, needs_review=True))
+                    keys.add(key)
+                    added_fields.add(field)
+                note = reason or '동의어를 표준 항목에 연결했습니다. 원문 확인 필요'
+                warnings.append(f'{page}쪽 {field}: {name} → {field} 후보. {note}. 자동 계산에 채택하지 마세요.')
+    for field in added_fields:
+        group = [f for f in facts if f.field == field]
+        if len({(f.value, f.unit) for f in group}) > 1:
+            for fact in group:
+                fact.needs_review = True
+            warnings.append(f'{field}: 표준 라벨·동의어에서 여러 값이 발견됐습니다. 적용 기간·문맥을 확인하고 하나를 자동 선택하지 마세요.')
+    return facts, list(dict.fromkeys(warnings))
+
+
+def _facts(texts: list[str], methods: list[str]) -> list[Fact]:
+    return _collect_facts(texts, methods)[0]
+
+
+def _token_rect(token):
+    points = token['box']
+    return (min(p[0] for p in points), min(p[1] for p in points),
+            max(p[0] for p in points), max(p[1] for p in points))
+
+
+def _same_row(left, right):
+    a, b = _token_rect(left), _token_rect(right)
+    overlap = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return overlap >= .5 * max(1, min(a[3]-a[1], b[3]-b[1]))
+
+
+def _money_labels(text):
+    label = text.strip().strip(':：|').strip()
+    return [field for field,(rule,pattern,_) in RULES.items() if pattern == MONEY and
+        (re.fullmatch(rule,label) or (field in ALIASES and re.fullmatch(ALIASES[field][0],label)))]
+
+
+def _spatial_facts(facts, locations):
+    """OCR 좌표는 연결 근거이며, 인식 점수는 값·법적 의미의 정확도 확률이 아니다."""
+    output, warnings = [], []
+    for location in locations:
+        tokens = location.get('ocr_tokens', [])
+        page, links = location['page'], []
+        # 원문 토큰 텍스트는 응답에 복제하지 않는다. 공개 위치에는 좌표·점수만 보존한다.
+        position = {k:v for k,v in location.items() if k != 'ocr_tokens'}
+        if 'ocr_tokens' in location:
+            position['ocr_tokens'] = [{k:t.get(k) for k in ('id','box','confidence')} for t in tokens]
+        money = [(t, re.fullmatch(MONEY, t['text'].strip())) for t in tokens]
+        money = [(t,m) for t,m in money if m]
+        headers = [t for t in tokens if re.fullmatch(r'(?:약정|지급)?금액|지급액', re.sub(r'\s+','',t['text']))]
+        for token in tokens:
+            label = token['text'].strip().strip(':：|').strip()
+            fields = _money_labels(label)
+            for field in fields:
+                rect = _token_rect(token)
+                candidates = [(t,m) for t,m in money if _same_row(token,t) and _token_rect(t)[0] >= rect[2]-2]
+                if not candidates:
+                    continue
+                row_text = ' '.join(t['text'] for t in tokens if _same_row(token,t))
+                link = {'field':field, 'label_token_id':token['id'], 'needs_review':True,
+                    'candidates':[{'value':_value(m,field),'unit':RULES[field][2], 'value_token_id':t['id'],
+                        'confidence':t.get('confidence')} for t,m in candidates]}
+                if ALIAS_NEGATIVE.search(row_text):
+                    link.update(status='excluded', reasons=['미적용·과거·예시 문맥'])
+                    links.append(link)
+                    warnings.append(f'{page}쪽 {field}: 미적용·과거·예시 문맥으로 좌표 연결을 제외했습니다. 기존 텍스트 후보는 별도 확인하세요.')
+                    continue
+                # 같은 행에 금액이 여럿이면 명확한 금액 머리글 열에 속하는 하나만 후보로 좁힌다.
+                headed = [(t,m) for t,m in candidates if any(
+                    _token_rect(h)[3] < rect[1] and
+                    _token_rect(h)[0] <= (_token_rect(t)[0]+_token_rect(t)[2])/2 <= _token_rect(h)[2]
+                    for h in headers)]
+                selected = candidates if len(candidates)==1 else headed
+                reasons = []
+                if len(selected) != 1:
+                    reasons.append('같은 행의 여러 금액 중 열을 확정할 수 없음')
+                    link.update(status='needs_review',reasons=reasons)
+                    links.append(link)
+                    warnings.append(f'{page}쪽 {field}: OCR 표에 여러 금액 후보가 있습니다. 자동 선택하지 않았습니다.')
+                    continue
+                value_token, match = selected[0]
+                if any(_money_labels(t['text']) and _same_row(token,t) and
+                        rect[2] <= _token_rect(t)[0] < _token_rect(value_token)[0] for t in tokens):
+                    link.update(status='needs_review',reasons=['항목명과 금액 사이에 다른 항목명이 있음'])
+                    links.append(link)
+                    warnings.append(f'{page}쪽 {field}: 여러 항목명 사이의 금액 연결을 자동 선택하지 않았습니다.')
+                    continue
+                scores = [token.get('confidence'), value_token.get('confidence')]
+                if any(score is None or score < .85 for score in scores):
+                    reasons.append('OCR 점수 없음 또는 0.85 미만')
+                alias = field in ALIASES and re.fullmatch(ALIASES[field][0],label)
+                if alias and ALIASES[field][1]:
+                    reasons.append(ALIASES[field][1])
+                if len({t['id'] for t in tokens if _same_row(token,t) and _money_labels(t['text'])}) > 1:
+                    reasons.append('같은 행에 다른 항목명도 있어 셀 대응 확인 필요')
+                value = _value(match,field)
+                existing = [f for f in facts if f.field==field and f.page==page]
+                if any(f.value!=value for f in existing):
+                    reasons.append('기존 텍스트 추출값과 다름; 기존 값 보존')
+                    for fact in existing:fact.needs_review=True
+                if not any(f.value==value and f.unit==RULES[field][2] for f in existing):
+                    facts.append(Fact(field=field,value=value,unit=RULES[field][2],
+                        raw_text=label+' | '+value_token['text'].strip(),page=page,
+                        extraction_method='ocr',needs_review=True))
+                link.update(status='needs_review' if reasons else 'linked',reasons=reasons,
+                    value_token_id=value_token['id'],value=value,recognition_confidence=min(scores) if all(s is not None for s in scores) else None)
+                links.append(link)
+                if reasons:warnings.append(f'{page}쪽 {field}: OCR 좌표 연결 확인 필요 ({"; ".join(reasons)}).')
+        if tokens:position['table_links']=links
+        output.append(position)
+    return facts, output, warnings
 
 
 def _result(texts: list[str], methods: list[str], failures: list[str], source_format="pdf", location_basis="pdf_page", source_locations=None, reader_backend="pypdf") -> dict[str, Any]:
     masked = _mask_pages(texts)
-    facts = _facts(masked, methods)
+    facts, alias_warnings = _collect_facts(masked, methods)
+    facts, source_locations, spatial_warnings = _spatial_facts(facts, source_locations or [])
     if location_basis == "docx_block":
         for fact in facts:
             fact.needs_review = True  # 표의 키-값 대응과 논리 위치를 원본에서 대조한다.
@@ -260,6 +414,8 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
         missing.append("문서 종류 확인: 근로계약서 / 급여명세서 / 기타")
     warnings = ["규칙 기반 추출이며 미추출 항목을 법적 누락으로 판단하지 않습니다.",
                 "라벨 없는 이름·주소와 OCR 오인식은 자동 마스킹이 누락될 수 있습니다. 외부 전송 전 확인하세요."]
+    warnings.extend(alias_warnings)
+    warnings.extend(spatial_warnings)
     if "ocr" in methods:
         warnings.append("OCR 페이지의 금액·시간은 반드시 원본과 대조하세요.")
     if location_basis == "docx_block":

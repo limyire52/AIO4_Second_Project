@@ -134,6 +134,20 @@ def test_image_orientation_and_transparency_preprocessing(tmp_path,monkeypatch):
     assert observed[-1][2]==(255,255,255)
 
 
+def test_ocr_coordinates_and_missing_scores_preserve_string_api(tmp_path,monkeypatch):
+    readers=load(ROOT/'3_analytics/document_readers.py','test_positions_reader')
+    monkeypatch.setattr(readers,'_engine',lambda:lambda image:SimpleNamespace(
+        txts=['기본급','2400000원'],boxes=[[[1,2],[81,2],[81,22],[1,22]],
+            [[100,2],[200,2],[200,22],[100,22]]],scores=[.97,float('nan')]))
+    path=tmp_path/'positions.png'
+    with Image.new('RGB',(300,100),'white') as image:image.save(path)
+    text=readers.recognize_image(path)
+    assert isinstance(text,str) and text=='기본급\n2400000원'
+    assert text.image_size==[300,100]
+    assert text.ocr_tokens[0]['confidence']==.97
+    assert text.ocr_tokens[1]['confidence'] is None
+
+
 def test_docx_container_limits_and_entities(tmp_path,monkeypatch):
     path=tmp_path/'bad.docx';write_docx(path,p('근로계약서'))
     readers=m3._format_readers()
