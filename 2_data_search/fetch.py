@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from importlib import import_module
 from typing import Any
 from urllib.parse import quote
@@ -17,6 +18,16 @@ CASE_TARGETS = {
     "prec": ("판례일련번호", "사건번호", "사건명", "참조조문", ("판결요지", "판시사항"), "판례"),
     "moelCgmExpc": ("법령해석일련번호", "안건번호", "안건명", "관련법령", ("회답", "질의요지"), "행정해석"),
 }
+_PRECEDENT_TOPICS = {(terms.LABOR, "제76조의2"): "직장 내 괴롭힘"}
+_ARTICLE_LABEL = r"제\s*\d{1,4}\s*(?:조(?:\s*의\s*\d{1,2})?|의\s*\d{1,2}\s*조)"
+_LAW_NAME = r"「[^」]+」|근로\s*기준\s*법(?:\s*시행\s*(?:령|규칙))?"
+_RENUMBERED = re.compile(
+    rf"(?:(?P<old_law>{_LAW_NAME})\s*)?(?P<old>{_ARTICLE_LABEL})"
+    rf"\s*(?:제\s*\d+\s*항\s*)?[\[(]\s*현(?:행)?\s*"
+    rf"(?:(?P<new_law>{_LAW_NAME})\s*)?(?P<new>{_ARTICLE_LABEL})"
+    rf"\s*(?:제\s*\d+\s*항\s*)?[\])]"
+)
+_CURRENT_ARTICLE = re.compile(rf"(?<!\w)현(?:행)?\s*(?P<ref>(?:{_LAW_NAME})\s*{_ARTICLE_LABEL})")
 
 
 def fetch_law_article(law_name: str, article_no: str) -> dict[str, Any]:
@@ -47,12 +58,11 @@ def fetch_law_article(law_name: str, article_no: str) -> dict[str, Any]:
 
 
 def _case_queries(api, query, explicit, topics, workplace):
-    if explicit:
+    workplace_targets = [(row["law_targets"][0]["law"], row["law_targets"][0]["article"])
+                         for row in workplace if row["law_targets"]]
+    if explicit or any(target in _PRECEDENT_TOPICS for target in workplace_targets):
         targets = [*explicit]
-        for match in workplace:
-            if match["law_targets"]:
-                primary = match["law_targets"][0]
-                targets.append((primary["law"], primary["article"]))
+        targets.extend(workplace_targets)
         targets.extend((topic.law, statutes.article_label(terms.topic_articles(topic)[0])) for topic in topics)
         return [(article, law) for law, article in list(dict.fromkeys(targets))[:3]]
     law_names = [name for name in sorted(terms.LABOR_LAWS, key=len, reverse=True)
@@ -90,8 +100,12 @@ def _case_lists(api, target, queries, limit, case_number):
         query = f'"{law} {keyword}"' if statutes.ARTICLE_PATTERN.fullmatch(keyword) else keyword
         root = api.optional(target, query=query, search=2, display=limit, **params)
         pages.append([(record, (keyword, law)) for record in drf.rows(root, id_field)])
+        topic = _PRECEDENT_TOPICS.get((law, keyword)) if target == "prec" else None
+        if topic:
+            root = api.optional(target, query=f'"{topic}"', search=2, display=max(limit, 5), **params)
+            pages.append([(record, (keyword, law)) for record in drf.rows(root, id_field)])
     # 여러 쟁점이 있으면 첫 번째 쟁점의 결과만으로 목록이 채워지지 않게 한다.
-    return [page[index] for index in range(limit) for page in pages if index < len(page)]
+    return [page[index] for index in range(max(map(len, pages), default=0)) for page in pages if index < len(page)]
 
 
 def _case_item(api, target, record, matched_query, topics):
@@ -107,10 +121,15 @@ def _case_item(api, target, record, matched_query, topics):
     detail = api.optional(target, detail=True, ID=identifier)
     content = drf.field(detail, *excerpt_fields)
     official_refs = drf.field(detail, references_field)
+    context = (title, *(drf.field(detail, field) for field in (*excerpt_fields, "판례내용", "이유", "질의요지")))
+    citations, effectively_cited, historical_only = _case_article_references(official_refs, context)
     if matched_query and statutes.ARTICLE_PATTERN.fullmatch(matched_query[0]):
         article, law = matched_query
-        context = " ".join((official_refs, title, content, drf.field(detail, "판례내용", "이유", "질의요지")))
-        if not _mentions_article(context, law, article):
+        topic = _PRECEDENT_TOPICS.get((law, article)) if target == "prec" else None
+        # 판례 본문의 당사자 주장에만 등장하는 문구로는 주제 관련성을 인정하지 않는다.
+        topic_in_summary = topic and any(terms.compact(topic) in terms.compact(value)
+                                         for value in context[:1 + len(excerpt_fields)])
+        if (law, article) not in effectively_cited and not topic_in_summary:
             return None
     if target == "prec":
         url = f"{drf.BASE_URL}/LSW/precInfoP.do?precSeq={identifier}"
@@ -118,7 +137,7 @@ def _case_item(api, target, record, matched_query, topics):
         url = f"{drf.BASE_URL}/중앙부처1차해석/{quote(title, safe='')}"
         if number:
             url += f"/({quote(number, safe='')})"
-    references = _related_articles(official_refs, topics, matched_query)
+    references = _related_articles(citations, topics, matched_query, historical_only)
     return {
         "case_no": number, "summary": statutes.excerpt(content or title), "url": url,
         "title": title, "source_type": kind, "related_articles": references,
@@ -128,14 +147,37 @@ def _case_item(api, target, record, matched_query, topics):
     }
 
 
-def _mentions_article(text, law, article):
-    return (law, article) in article_refs.parse_article_references(
-        text, default_law=None, inherit_unqualified=False,
+def _case_article_references(official_refs, context):
+    """문서가 직접 밝힌 신·구 조문 대응을 현재 조문 기준으로 해석한다."""
+    displaced, successors, stated_current = set(), set(), set()
+
+    def current_reference(match):
+        old_law = match["old_law"] or match["new_law"] or ""
+        new_law = match["new_law"] or old_law
+        replacement = f"{new_law} {match['new']}"
+        displaced.update(article_refs.parse_article_references(f"{old_law} {match['old']}", default_law=None))
+        successors.update(article_refs.parse_article_references(replacement, default_law=None))
+        return replacement
+
+    def parse(text, *, inherit=False):
+        modernized = _RENUMBERED.sub(current_reference, unicodedata.normalize("NFKC", text))
+        for match in _CURRENT_ARTICLE.finditer(modernized):
+            stated_current.update(article_refs.parse_article_references(match["ref"], default_law=None))
+        return article_refs.parse_article_references(
+            modernized, default_law=None, inherit_unqualified=inherit,
+        )
+
+    official = parse(official_refs, inherit=True)
+    mentioned = {citation for text in context for citation in parse(text)}
+    current = successors | stated_current
+    historical_only = displaced - current
+    citations, _ = article_refs.split_article_scope(
+        dict.fromkeys(ref for ref in [*official, *sorted(current)] if ref not in historical_only),
     )
+    return citations, (set(citations) | mentioned) - historical_only, historical_only
 
 
-def _related_articles(references, topics, matched_query):
-    explicit, _ = article_refs.split_article_scope(article_refs.parse_article_references(references, default_law=None))
+def _related_articles(explicit, topics, matched_query, historical_only):
     cited = set(explicit)
     hints = [(topic.law, statutes.article_label(key))
              for topic in topics if matched_query and topic.legal == matched_query[0]
@@ -143,7 +185,7 @@ def _related_articles(references, topics, matched_query):
     if matched_query and statutes.ARTICLE_PATTERN.fullmatch(matched_query[0]):
         hints.append((matched_query[1], matched_query[0]))
     return [{"law": law, "article": article, "match": "citation" if (law, article) in cited else "topic"}
-            for law, article in dict.fromkeys([*explicit, *hints])]
+            for law, article in dict.fromkeys([*explicit, *hints]) if (law, article) not in historical_only]
 
 
 def _collect_cases(api, target, queries, limit, topics, case_number=""):

@@ -7,7 +7,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 from urllib.error import URLError
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 drf = importlib.import_module("2_data_search.law_api")
 terms = importlib.import_module("2_data_search.labor_terms")
@@ -415,7 +415,72 @@ class DataSearchTests(unittest.TestCase):
         self.requests.clear()
         fetch.search_precedents(question)
         self.assertEqual({call.get("query") for call in self.requests if call["target"] == "prec" and "query" in call},
-                         {'"근로기준법 제56조"', '"근로기준법 제76조의2"'})
+                         {'"근로기준법 제56조"', '"근로기준법 제76조의2"', '"직장 내 괴롭힘"'})
+
+    def test_bullying_precedent_keyword_requires_an_official_topic_match(self):
+        request = self._request
+
+        def response_for_query(http_request, **options):
+            result = request(http_request, **options)
+            params = self.requests[-1]
+            if params["target"] == "prec" and params.get("query") == '"직장 내 괴롭힘"':
+                return FakeHTTPResponse("""<PrecSearch>
+                    <prec><판례일련번호>201</판례일련번호><사건번호>2020다1</사건번호>
+                    <사건명>시험 손해배상</사건명></prec>
+                    <prec><판례일련번호>202</판례일련번호><사건번호>2020다2</사건번호>
+                    <사건명>시험 손해배상</사건명></prec></PrecSearch>""")
+            if params.get("ID") == "201":
+                return FakeHTTPResponse("""<PrecService><판시사항>계약의 효력</판시사항>
+                    <판례내용>원고가 직장 내 괴롭힘을 주장한다.</판례내용></PrecService>""")
+            if params.get("ID") == "202":
+                return FakeHTTPResponse("""<PrecService><판시사항>직장 내 괴롭힘으로 인한 손해배상</판시사항>
+                    <참조조문>민법 제750조</참조조문></PrecService>""")
+            return result
+
+        self.open.side_effect = response_for_query
+        _, result = p4.dispatch("/v1/precedents", urlencode({
+            "q": "근로기준법 제56조도 궁금하고 회사에서 태움을 당했어요",
+        }))
+        cases = {item["case_no"]: item for item in result["data"]["precedents"]}
+        self.assertEqual(set(cases), {"2025다123", "2020다2"})
+        self.assertEqual(cases["2020다2"]["related_articles"], [
+            {"law": "근로기준법", "article": "제76조의2", "match": "topic"},
+        ])
+        self.assertIn("제56조", {ref["article"] for ref in cases["2025다123"]["related_articles"]})
+
+    def test_historical_reference_is_classified_under_its_stated_successor(self):
+        self.documents["moelCgmExpc", True] = """<CgmExpc>
+            <관련법령>근로기준법 제56조</관련법령>
+            <회답>출장의 근로시간은 「근로기준법」 제56조[현 「근로기준법」 제58조]제1항을 따른다.</회답>
+            </CgmExpc>"""
+        for query in ("근로기준법 제56조", "연장근로"):
+            with self.subTest(query=query):
+                result = fetch.search_precedents(query, limit=1)
+                cases = result["data"]["administrative_cases"]
+                self.assertFalse(any(ref["article"] == "제56조" for item in cases for ref in item["related_articles"]))
+                if query.startswith("근로기준법"):
+                    self.assertFalse(cases)
+        result = fetch.search_precedents("근로기준법 제58조", limit=1)
+        item, = result["data"]["administrative_cases"]
+        self.assertEqual(item["related_articles"], [{"law": "근로기준법", "article": "제58조", "match": "citation"}])
+
+    def test_old_article_that_maps_to_current_56_is_retained(self):
+        self.documents["moelCgmExpc", True] = """<CgmExpc><회답>
+            「근로기준법」 제55조[현 제56조]는 연장근로 가산임금에 관한 조항이다.
+            </회답></CgmExpc>"""
+        result = fetch.search_precedents("근로기준법 제56조", limit=1)
+        item, = result["data"]["administrative_cases"]
+        self.assertEqual(item["related_articles"], [{"law": "근로기준법", "article": "제56조", "match": "citation"}])
+
+    def test_renumbered_article_does_not_hide_a_separate_current_citation(self):
+        self.documents["moelCgmExpc", True] = """<CgmExpc><회답>
+            출장에는 근로기준법 제56조(현행 제58조)를 설명하고,
+            현행 「근로기준법」 제56조에 따른 가산임금도 별도로 검토한다.
+            </회답></CgmExpc>"""
+        result = fetch.search_precedents("근로기준법 제56조", limit=1)
+        item, = result["data"]["administrative_cases"]
+        self.assertEqual({(ref["article"], ref["match"]) for ref in item["related_articles"]},
+                         {("제56조", "citation"), ("제58조", "citation")})
 
     def test_workplace_issue_survives_an_out_of_scope_citation(self):
         result = search.search_law_articles("민법 제2조도 궁금하고 회사에서 태움을 당했어요.", "2025-12-01")
