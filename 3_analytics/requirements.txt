@@ -1,0 +1,22 @@
+# M3 standalone dependencies: Python 3.12, Windows CPU.
+# From C:\Second_Project:
+#   python -m pip install -r .\3_analytics\requirements.txt
+# Granite stays optional in requirements-granite.txt (not included here).
+# Only M3 dependencies are listed; unrelated M1/M2/M4 packages are excluded.
+
+# Shared response validation and PDF text extraction
+pydantic==2.14.4
+langchain-community==0.4.2
+pypdf==6.21.4
+
+# Korean OCR, image handling and PDF rendering
+rapidocr==3.10.0
+onnxruntime==1.32.0
+pypdfium2==5.15.2
+Pillow==13.0.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+
+# Regression tests and sample PDF generation
+pytest==9.2.0
+reportlab==4.4.9
