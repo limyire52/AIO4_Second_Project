@@ -1,0 +1,26 @@
+{
+  "checked_on": "2026-12-07",
+  "url": "https://www.minimumwage.go.kr/minWage/policy/decisionMain.do",
+  "source_file": "minimum_wage_decisions.html",
+  "sha256": "957356b4ecca69e0fbdbf5275dc65061b5adf425d33567fff2b94e11849aca58",
+  "scope": "일반 법정 시급. 대상자 적용·수습 감액 판단은 Agent/M2 담당. 2027년 금액을 2026년 계산에 소급 적용하지 않음.",
+  "records": [
+    {
+      "year": 2026,
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "hourly_wage": 10320,
+      "monthly_209_hours": 2156880,
+      "notice_date": "2025-08-05"
+    },
+    {
+      "year": 2027,
+      "effective_from": "2027-01-01",
+      "effective_to": "2027-12-31",
+      "hourly_wage": 10700,
+      "monthly_209_hours": 2236300,
+      "notice_date": "2026-08-05",
+      "notice_url": "https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000283564"
+    }
+  ]
+}

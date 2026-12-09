@@ -1,0 +1,672 @@
+{
+  "status": "success",
+  "data": {
+    "kind": "contract",
+    "masked": true,
+    "pages": 2,
+    "facts": [
+      {
+        "field": "monthly_salary",
+        "value": "2500000",
+        "unit": "원/월",
+        "raw_text": "월급: 250만원",
+        "page": 2,
+        "extraction_method": "text",
+        "needs_review": false
+      },
+      {
+        "field": "base_salary",
+        "value": "2500000",
+        "unit": "원",
+        "raw_text": "기본급: 2,500,000원",
+        "page": 2,
+        "extraction_method": "text",
+        "needs_review": false
+      },
+      {
+        "field": "work_hours",
+        "value": "09:00~18:00",
+        "unit": null,
+        "raw_text": "근무시간: 09:00~18:00",
+        "page": 2,
+        "extraction_method": "text",
+        "needs_review": false
+      },
+      {
+        "field": "break_time",
+        "value": "12:00~13:00",
+        "unit": null,
+        "raw_text": "휴게시간: 12:00~13:00",
+        "page": 2,
+        "extraction_method": "text",
+        "needs_review": false
+      },
+      {
+        "field": "contract_period",
+        "value": "2026-01-01~2026-12-31",
+        "unit": null,
+        "raw_text": "계약기간: 2026-01-01~2026-12-31",
+        "page": 2,
+        "extraction_method": "text",
+        "needs_review": false
+      }
+    ],
+    "privacy_review_required": true,
+    "warnings": [
+      "규칙 기반 추출이며 미추출 항목을 법적 누락으로 판단하지 않습니다.",
+      "라벨 없는 이름·주소와 OCR 오인식은 자동 마스킹이 누락될 수 있습니다. 외부 전송 전 확인하세요."
+    ],
+    "contract_review": {
+      "applied": true,
+      "review_type": "document_completeness",
+      "legal_judgment_performed": false,
+      "document_status": "checked",
+      "reason": null,
+      "reference": {
+        "reference_id": "moel_contract_forms_2025",
+        "url": "https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20250300356",
+        "retrieved_on": "2026-12-07",
+        "publication_date": "2025-03-07",
+        "effective_date": null,
+        "scope": "공식 2025 HWP의 5종 계약서와 친권자 동의서. 참고 서식이며 법령 판단·법정 의무 목록이 아님.",
+        "extraction": "HWP BodyText PARA_TEXT에서 제어코드를 제외한 UTF-16LE 텍스트. 표 셀 순서 유지, 페이지·배치 복원 없음.",
+        "forms": [
+          {
+            "id": "indefinite",
+            "title": "표준근로계약서(기간의 정함이 없는 경우)",
+            "document_kind": "contract",
+            "paragraph_start": 1,
+            "paragraph_end": 35,
+            "sections": [
+              {
+                "number": "1",
+                "title": "근로개시일",
+                "paragraph": 3
+              },
+              {
+                "number": "2",
+                "title": "근 무 장 소",
+                "paragraph": 4
+              },
+              {
+                "number": "3",
+                "title": "업무의 내용",
+                "paragraph": 5
+              },
+              {
+                "number": "4",
+                "title": "소정근로시간",
+                "paragraph": 6
+              },
+              {
+                "number": "5",
+                "title": "근무일/휴일",
+                "paragraph": 7
+              },
+              {
+                "number": "6",
+                "title": "임  금",
+                "paragraph": 9
+              },
+              {
+                "number": "7",
+                "title": "연차유급휴가",
+                "paragraph": 17
+              },
+              {
+                "number": "8",
+                "title": "사회보험 적용여부",
+                "paragraph": 19
+              },
+              {
+                "number": "9",
+                "title": "근로계약서 교부",
+                "paragraph": 23
+              },
+              {
+                "number": "10",
+                "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+                "paragraph": 25
+              },
+              {
+                "number": "11",
+                "title": "그 밖의 사항",
+                "paragraph": 27
+              }
+            ]
+          },
+          {
+            "id": "fixed_term",
+            "title": "표준근로계약서(기간의 정함이 있는 경우)",
+            "document_kind": "contract",
+            "paragraph_start": 36,
+            "paragraph_end": 70,
+            "sections": [
+              {
+                "number": "1",
+                "title": "근로계약기간",
+                "paragraph": 38
+              },
+              {
+                "number": "2",
+                "title": "근 무 장 소",
+                "paragraph": 39
+              },
+              {
+                "number": "3",
+                "title": "업무의 내용",
+                "paragraph": 40
+              },
+              {
+                "number": "4",
+                "title": "소정근로시간",
+                "paragraph": 41
+              },
+              {
+                "number": "5",
+                "title": "근무일/휴일",
+                "paragraph": 42
+              },
+              {
+                "number": "6",
+                "title": "임  금",
+                "paragraph": 44
+              },
+              {
+                "number": "7",
+                "title": "연차유급휴가",
+                "paragraph": 52
+              },
+              {
+                "number": "8",
+                "title": "사회보험 적용여부",
+                "paragraph": 54
+              },
+              {
+                "number": "9",
+                "title": "근로계약서 교부",
+                "paragraph": 58
+              },
+              {
+                "number": "10",
+                "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+                "paragraph": 60
+              },
+              {
+                "number": "11",
+                "title": "그 밖의 사항",
+                "paragraph": 62
+              }
+            ]
+          },
+          {
+            "id": "minor",
+            "title": "연소근로자(18세 미만인 자) 표준근로계약서",
+            "document_kind": "contract",
+            "paragraph_start": 71,
+            "paragraph_end": 110,
+            "sections": [
+              {
+                "number": "1",
+                "title": "근로개시일",
+                "paragraph": 73
+              },
+              {
+                "number": "2",
+                "title": "근 무 장 소",
+                "paragraph": 75
+              },
+              {
+                "number": "3",
+                "title": "업무의 내용",
+                "paragraph": 76
+              },
+              {
+                "number": "4",
+                "title": "소정근로시간",
+                "paragraph": 77
+              },
+              {
+                "number": "5",
+                "title": "근무일/휴일",
+                "paragraph": 79
+              },
+              {
+                "number": "6",
+                "title": "임  금",
+                "paragraph": 81
+              },
+              {
+                "number": "7",
+                "title": "연차유급휴가",
+                "paragraph": 90
+              },
+              {
+                "number": "8",
+                "title": "가족관계증명서 및 동의서",
+                "paragraph": 91
+              },
+              {
+                "number": "9",
+                "title": "사회보험 적용여부",
+                "paragraph": 94
+              },
+              {
+                "number": "10",
+                "title": "근로계약서 교부",
+                "paragraph": 98
+              },
+              {
+                "number": "11",
+                "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+                "paragraph": 100
+              },
+              {
+                "number": "12",
+                "title": "그 밖의 사항",
+                "paragraph": 102
+              }
+            ]
+          },
+          {
+            "id": "guardian_consent",
+            "title": "친권자(후견인) 동의서",
+            "document_kind": "attachment",
+            "paragraph_start": 111,
+            "paragraph_end": 131,
+            "sections": []
+          },
+          {
+            "id": "construction_daily",
+            "title": "건설일용근로자 표준근로계약서",
+            "document_kind": "contract",
+            "paragraph_start": 132,
+            "paragraph_end": 167,
+            "sections": [
+              {
+                "number": "1",
+                "title": "근로계약기간",
+                "paragraph": 134
+              },
+              {
+                "number": "2",
+                "title": "근 무 장 소",
+                "paragraph": 135
+              },
+              {
+                "number": "3",
+                "title": "업무의 내용(직종)",
+                "paragraph": 136
+              },
+              {
+                "number": "4",
+                "title": "소정근로시간",
+                "paragraph": 137
+              },
+              {
+                "number": "5",
+                "title": "근무일/휴일",
+                "paragraph": 139
+              },
+              {
+                "number": "6",
+                "title": "임  금",
+                "paragraph": 142
+              },
+              {
+                "number": "7",
+                "title": "연차유급휴가",
+                "paragraph": 150
+              },
+              {
+                "number": "8",
+                "title": "사회보험 적용여부",
+                "paragraph": 151
+              },
+              {
+                "number": "9",
+                "title": "근로계약서 교부",
+                "paragraph": 155
+              },
+              {
+                "number": "10",
+                "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+                "paragraph": 157
+              },
+              {
+                "number": "11",
+                "title": "그 밖의 사항",
+                "paragraph": 159
+              }
+            ]
+          },
+          {
+            "id": "part_time",
+            "title": "단시간근로자 표준근로계약서",
+            "document_kind": "contract",
+            "paragraph_start": 168,
+            "paragraph_end": 331,
+            "sections": [
+              {
+                "number": "1",
+                "title": "근로개시일",
+                "paragraph": 170
+              },
+              {
+                "number": "2",
+                "title": "근 무 장 소",
+                "paragraph": 172
+              },
+              {
+                "number": "3",
+                "title": "업무의 내용",
+                "paragraph": 173
+              },
+              {
+                "number": "4",
+                "title": "근로일 및 근로일별 근로시간",
+                "paragraph": 174
+              },
+              {
+                "number": "5",
+                "title": "임  금",
+                "paragraph": 217
+              },
+              {
+                "number": "6",
+                "title": "연차유급휴가",
+                "paragraph": 227
+              },
+              {
+                "number": "7",
+                "title": "사회보험 적용여부",
+                "paragraph": 228
+              },
+              {
+                "number": "8",
+                "title": "근로계약서 교부",
+                "paragraph": 232
+              },
+              {
+                "number": "9",
+                "title": "근로계약, 취업규칙 등의 성실한 이행의무",
+                "paragraph": 234
+              },
+              {
+                "number": "10",
+                "title": "그 밖의 사항",
+                "paragraph": 236
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "path": "general_contract_moel_2025.hwp",
+            "sha256": "8acbe67ba95fd53432b80cbdbc82e9cb118534775ada58b832437eae2b4ea99c"
+          },
+          {
+            "path": "contract_forms_moel_2025.txt",
+            "sha256": "3d410683cf8fa952351502db3af28e2ba4ee608470c7a302c7fd20238df4d43d"
+          },
+          {
+            "path": "template_chunks.jsonl",
+            "sha256": "c41699275c4e9323a9219b8fb6a0918c90d1c1fb1af6d9ad5192f93982776dc7"
+          }
+        ],
+        "last_checked_on": "2026-12-07",
+        "latest_check": {
+          "scope": "고용노동부 일반 표준근로계약서 5종 및 동의서. 기관·업종별 별도 서식 전체의 최신성을 의미하지 않음.",
+          "official_publication_url": "https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20250300356",
+          "attachment_url": "https://www.moel.go.kr/common/downloadFile.do?bbs_id=29&bbs_seq=20250300356&file_ext=hwp&file_seq=20250800411",
+          "attachment_sha256": "8acbe67ba95fd53432b80cbdbc82e9cb118534775ada58b832437eae2b4ea99c",
+          "result": "공식 게시물의 2025년 개정 첨부 재다운로드 결과 현재 보관본과 동일. 더 최근의 일반 배포본은 확인하지 못함."
+        }
+      },
+      "items": [
+        {
+          "field": "contract_period",
+          "label": "계약기간·근로개시일",
+          "status": "present",
+          "message": "관련 기재를 확인했습니다. 내용의 적법성을 판단한 결과는 아닙니다.",
+          "needs_review": false,
+          "reference_section": "1",
+          "evidence": [
+            {
+              "page": 2,
+              "raw_text": "계약기간: 2026-01-01~2026-12-31",
+              "extraction_method": "text"
+            }
+          ]
+        },
+        {
+          "field": "workplace",
+          "label": "근무장소",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "2",
+          "evidence": []
+        },
+        {
+          "field": "job_description",
+          "label": "업무내용",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "3",
+          "evidence": []
+        },
+        {
+          "field": "work_hours",
+          "label": "근로시간",
+          "status": "present",
+          "message": "관련 기재를 확인했습니다. 내용의 적법성을 판단한 결과는 아닙니다.",
+          "needs_review": false,
+          "reference_section": "4",
+          "evidence": [
+            {
+              "page": 2,
+              "raw_text": "근무시간: 09:00~18:00",
+              "extraction_method": "text"
+            }
+          ]
+        },
+        {
+          "field": "break_time",
+          "label": "휴게시간",
+          "status": "present",
+          "message": "관련 기재를 확인했습니다. 내용의 적법성을 판단한 결과는 아닙니다.",
+          "needs_review": false,
+          "reference_section": "4",
+          "evidence": [
+            {
+              "page": 2,
+              "raw_text": "휴게시간: 12:00~13:00",
+              "extraction_method": "text"
+            }
+          ]
+        },
+        {
+          "field": "working_days",
+          "label": "근로일",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "5",
+          "evidence": []
+        },
+        {
+          "field": "holidays",
+          "label": "휴일",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "5",
+          "evidence": []
+        },
+        {
+          "field": "annual_leave",
+          "label": "연차유급휴가",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "7",
+          "evidence": []
+        },
+        {
+          "field": "wage_amount",
+          "label": "임금·보수 금액",
+          "status": "present",
+          "message": "관련 기재를 확인했습니다. 내용의 적법성을 판단한 결과는 아닙니다.",
+          "needs_review": false,
+          "reference_section": "6",
+          "evidence": [
+            {
+              "page": 2,
+              "raw_text": "월급: 250만원",
+              "extraction_method": "text"
+            },
+            {
+              "page": 2,
+              "raw_text": "기본급: 2,500,000원",
+              "extraction_method": "text"
+            }
+          ]
+        },
+        {
+          "field": "payday",
+          "label": "임금 지급일",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "6",
+          "evidence": []
+        },
+        {
+          "field": "payment_method",
+          "label": "임금 지급방법",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "6",
+          "evidence": []
+        },
+        {
+          "field": "bonus",
+          "label": "상여금",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "6",
+          "evidence": []
+        },
+        {
+          "field": "allowances",
+          "label": "기타급여·제수당",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "6",
+          "evidence": []
+        },
+        {
+          "field": "social_insurance",
+          "label": "사회보험 적용여부",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "8",
+          "evidence": []
+        },
+        {
+          "field": "document_delivery",
+          "label": "계약서 교부·보관 문구",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "9",
+          "evidence": []
+        },
+        {
+          "field": "mutual_obligations",
+          "label": "계약·취업규칙 성실 이행 문구",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "10",
+          "evidence": []
+        },
+        {
+          "field": "other_terms",
+          "label": "기타 사항",
+          "status": "missing",
+          "message": "제공된 판독 가능 텍스트에서 관련 기재를 찾지 못했습니다(누락 의심).",
+          "needs_review": true,
+          "reference_section": "11",
+          "evidence": []
+        }
+      ],
+      "warnings": [
+        "공식 2025 HWP의 5종 계약서와 친권자 동의서. 참고 서식이며 법령 판단·법정 의무 목록이 아님.",
+        "기재 확인은 법적 적정성·법정 필수 여부 판단이 아닙니다.",
+        "missing은 제공된 텍스트에서 미확인이라는 뜻이며 실제 누락 확정이 아닙니다.",
+        "OCR·빈 페이지가 있으면 발견하지 못한 항목은 unreadable로 보수적으로 표시합니다.",
+        "서식 후보는 표현 기반이며 사용자의 실제 고용유형 확인이 필요합니다. 다중·불명 유형은 일반 항목만 점검합니다."
+      ],
+      "template_profile": "general",
+      "template_candidates": [],
+      "template_selection_requires_confirmation": true
+    },
+    "payslip_review": {
+      "applied": false,
+      "review_type": "document_completeness",
+      "legal_judgment_performed": false,
+      "document_status": "not_applicable",
+      "reason": "급여명세서로 분류되지 않아 점검하지 않았습니다.",
+      "reference": {
+        "reference_id": "moel_payslip_completeness_v1",
+        "title": "고용노동부 임금명세서 작성 안내 및 기재사항 FAQ",
+        "url": "https://www.moel.go.kr/wageCal.do",
+        "supporting_urls": [
+          "https://1350.moel.go.kr/home/hp/data/faqView.do?faq_idx=1000000947",
+          "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lspttninfSeq=70879"
+        ],
+        "reviewed_on": "2026-12-07",
+        "source_kind": "공식 작성 안내·FAQ. 법령 링크는 담당자 검토용이며 M3는 법적 적용을 판정하지 않음",
+        "sections": {
+          "1": "근로자 식별정보",
+          "2": "임금 지급일",
+          "3": "임금 총액",
+          "4": "구성항목별 금액",
+          "5": "계산방법",
+          "6": "공제내역"
+        },
+        "legal_applicability_checked": false,
+        "scope": "첨부된 명세서의 기재 확인만 수행. 계산방법·공제의 필요 여부와 위법 의심은 법령 담당 모듈이 판단."
+      },
+      "items": [],
+      "warnings": [],
+      "template_profile": "general",
+      "template_candidates": [],
+      "template_selection_requires_confirmation": true
+    },
+    "source_format": "pdf",
+    "location_basis": "pdf_page",
+    "source_locations": [],
+    "reader_backend": "pypdf_rapidocr",
+    "precision_suggestion": {
+      "recommended": false,
+      "reasons": [],
+      "target_pages": [],
+      "target_blocks": [],
+      "requires_conversion": false,
+      "next_action": "use_basic_result",
+      "automatic_execution": false,
+      "note": "항목 미기재만으로 정밀 분석을 권하지 않습니다. 제안은 판독·구조 확인용이며 위법 판단이 아닙니다."
+    }
+  },
+  "sources": [],
+  "missing_inputs": [],
+  "error": null
+}

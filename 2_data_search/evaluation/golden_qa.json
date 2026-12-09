@@ -1,0 +1,700 @@
+[
+  {
+    "id": "overtime-unpaid",
+    "split": "core",
+    "question": "야근비를 못 받았어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "night-allowance",
+    "split": "core",
+    "question": "밤 10시까지 일했는데 야간수당이 없어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "holiday-work",
+    "split": "core",
+    "question": "휴일에 나갔는데 특근비를 안 줘요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조", "제55조"]
+  },
+  {
+    "id": "minimum-wage",
+    "split": "core",
+    "question": "최저시급보다 적게 받는 것 같아요",
+    "categories": ["급여·수당"],
+    "expect_law": "최저임금법",
+    "expect_any": ["제6조", "제5조"]
+  },
+  {
+    "id": "weekly-holiday",
+    "split": "core",
+    "question": "주휴수당을 못 받았어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제55조"]
+  },
+  {
+    "id": "annual-leave-unused",
+    "split": "core",
+    "question": "연차를 못 쓰고 그냥 끝났어요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제60조", "제61조"]
+  },
+  {
+    "id": "shutdown-allowance",
+    "split": "core",
+    "question": "회사 사정으로 쉬게 했는데 월급이 줄었어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제46조"]
+  },
+  {
+    "id": "delay-interest",
+    "split": "core",
+    "question": "밀린 월급에 이자가 붙나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제37조"]
+  },
+  {
+    "id": "payslip",
+    "split": "core",
+    "question": "급여명세서를 안 줘요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "probation-minimum-wage",
+    "split": "core",
+    "question": "수습기간에 최저임금을 깎아도 되나요",
+    "categories": ["급여·수당"],
+    "expect_law": "최저임금법",
+    "expect_any": ["제5조"]
+  },
+  {
+    "id": "dismissal-notice",
+    "split": "core",
+    "question": "갑자기 오늘부터 나오지 말래요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제26조"]
+  },
+  {
+    "id": "severance",
+    "split": "core",
+    "question": "퇴직금을 안 주려고 해요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로자퇴직급여 보장법",
+    "expect_any": ["제8조", "제9조"]
+  },
+  {
+    "id": "injury-report",
+    "split": "core",
+    "question": "일하다 다쳤는데 산재 처리를 안 해줘요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제37조"]
+  },
+  {
+    "id": "injury-leave-benefit",
+    "split": "core",
+    "question": "산재로 쉬는 동안 휴업급여는 얼마인가요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제52조"]
+  },
+  {
+    "id": "contract-in-writing",
+    "split": "core",
+    "question": "근로계약서를 안 써줬어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제17조"]
+  },
+  {
+    "id": "workplace-bullying",
+    "split": "core",
+    "question": "병원에서 태움을 당했어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제76조의2"]
+  },
+  {
+    "id": "inclusive-wage",
+    "split": "core",
+    "question": "포괄임금으로 야근수당이 포함됐다는데요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "explicit-article-56",
+    "split": "core",
+    "question": "근로기준법 제56조",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "worker-classification",
+    "split": "core",
+    "question": "3.3% 떼는데 출근시간을 정해요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제2조"]
+  },
+  {
+    "id": "annual-leave-promotion",
+    "split": "core",
+    "question": "연차 촉진 메일을 받았어요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제61조"]
+  },
+  {
+    "id": "shortened-shift",
+    "split": "core",
+    "question": "매장 손님이 없으면 꺾기를 시켜요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제46조"]
+  },
+  {
+    "id": "travel-expense-policy-only",
+    "split": "core",
+    "question": "일비를 아직 못 받았어요",
+    "categories": ["급여·수당"],
+    "expect_empty": true
+  },
+  {
+    "id": "out-of-scope-citation",
+    "split": "core",
+    "question": "민법 제2조",
+    "categories": [],
+    "expect_empty": true
+  },
+  {
+    "id": "wage-arrears-report",
+    "split": "holdout",
+    "question": "임금체불로 신고하고 싶어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제43조", "제36조"]
+  },
+  {
+    "id": "rest-time",
+    "split": "holdout",
+    "question": "점심시간 없이 계속 일해요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제54조"]
+  },
+  {
+    "id": "long-working-hours",
+    "split": "holdout",
+    "question": "근무시간이 너무 길어요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제50조", "제53조"]
+  },
+  {
+    "id": "weekly-52-hours",
+    "split": "holdout",
+    "question": "주 52시간을 넘게 일해요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제50조", "제53조"]
+  },
+  {
+    "id": "annual-leave-days",
+    "split": "holdout",
+    "question": "연차가 며칠인지 궁금해요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제60조"]
+  },
+  {
+    "id": "minimum-wage-low",
+    "split": "holdout",
+    "question": "시급이 최저임금보다 낮아요",
+    "categories": ["급여·수당"],
+    "expect_law": "최저임금법",
+    "expect_any": ["제6조", "제5조"]
+  },
+  {
+    "id": "probation-90-percent",
+    "split": "core",
+    "question": "수습기간에 90%만 줘요",
+    "categories": ["급여·수당"],
+    "expect_law": "최저임금법",
+    "expect_any": ["제5조"]
+  },
+  {
+    "id": "dismissal-written-notice",
+    "split": "holdout",
+    "question": "해고 통지를 서면으로 받지 못했어요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제23조", "제27조"]
+  },
+  {
+    "id": "unfair-dismissal",
+    "split": "holdout",
+    "question": "부당해고라고 생각해요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제23조", "제28조"]
+  },
+  {
+    "id": "severance-one-year",
+    "split": "holdout",
+    "question": "1년 넘게 일했는데 퇴직금이 없어요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로자퇴직급여 보장법",
+    "expect_any": ["제8조", "제9조"]
+  },
+  {
+    "id": "payslip-items",
+    "split": "holdout",
+    "question": "급여명세서에 수당 내역이 없어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "ordinary-wage-fixed",
+    "split": "holdout",
+    "question": "고정수당도 통상임금에 들어가나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "disability-grade",
+    "split": "holdout",
+    "question": "산재 장해등급을 받았어요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제57조"]
+  },
+  {
+    "id": "survivor-benefit",
+    "split": "holdout",
+    "question": "산재로 사망하면 유족급여는 얼마인가요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제62조", "제63조"]
+  },
+  {
+    "id": "travel-injury",
+    "split": "holdout",
+    "question": "출장 가다가 다쳤어요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제37조"]
+  },
+  {
+    "id": "bullying-verbal-abuse",
+    "split": "holdout",
+    "question": "상사의 폭언이 계속돼요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제76조의2"]
+  },
+  {
+    "id": "contract-terms-written",
+    "split": "holdout",
+    "question": "근로계약서에 임금을 안 적었어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제17조"]
+  },
+  {
+    "id": "holiday-work-holiday",
+    "split": "core",
+    "question": "공휴일에 출근했어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제55조", "제56조"]
+  },
+  {
+    "id": "freelancer-control",
+    "split": "holdout",
+    "question": "프리랜서인데 출퇴근을 관리해요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제2조"]
+  },
+  {
+    "id": "weekly-holiday-calc",
+    "split": "holdout",
+    "question": "주휴수당은 어떻게 계산하나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제55조"]
+  },
+  {
+    "id": "inclusive-wage-again",
+    "split": "holdout",
+    "question": "야근수당을 월급에 포함해서 줬대요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제56조"]
+  },
+  {
+    "id": "holiday-substitute-leave",
+    "split": "holdout",
+    "question": "휴일에 일했는데 대휴를 주겠대요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제55조", "제56조", "제57조"]
+  },
+  {
+    "id": "annual-leave-cash",
+    "split": "holdout",
+    "question": "연차를 다 못 써서 돈으로 받고 싶어요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제60조", "제61조"]
+  },
+  {
+    "id": "trip-working-time",
+    "split": "holdout",
+    "question": "출장 중 이동시간도 근무시간인가요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제50조", "제53조"]
+  },
+  {
+    "id": "injury-treated-as-company-case",
+    "split": "core",
+    "question": "산재로 다쳤는데 회사가 공상으로 처리하래요",
+    "categories": ["산재·사고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제79조"]
+  },
+  {
+    "id": "dismissal-notice-allowance",
+    "split": "holdout",
+    "question": "해고예고수당을 받을 수 있나요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제26조"]
+  },
+  {
+    "id": "weekly-holiday-under-15-hours",
+    "split": "holdout",
+    "question": "주 15시간 미만인데 주휴수당을 받을 수 있나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제55조"]
+  },
+  {
+    "id": "contract-rest-time",
+    "split": "holdout",
+    "question": "근로계약서에 휴게시간을 안 적었어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제17조"]
+  },
+  {
+    "id": "bullying-report-retaliation",
+    "split": "core",
+    "question": "직장 내 괴롭힘을 신고했는데 불이익을 받았어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제76조의3"]
+  },
+  {
+    "id": "severance-14-days",
+    "split": "core",
+    "question": "퇴직금을 14일 안에 못 받았어요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로자퇴직급여 보장법",
+    "expect_any": ["제9조", "제8조"]
+  },
+  {
+    "id": "worktime-exemption-security",
+    "split": "core",
+    "question": "경비원인데 감시단속적 근로라서 근로시간 적용을 빼달래요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제63조"]
+  },
+  {
+    "id": "rules-detrimental-change",
+    "split": "holdout",
+    "question": "취업규칙을 우리에게 불리하게 바꿨어요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제94조"]
+  },
+  {
+    "id": "worker-roster",
+    "split": "holdout",
+    "question": "근로자 명부는 회사가 꼭 만들어야 하나요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제41조"]
+  },
+  {
+    "id": "employment-certificate",
+    "split": "holdout",
+    "question": "경력증명서를 달라고 했는데 안 줘요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제39조"]
+  },
+  {
+    "id": "wage-claim-prescription",
+    "split": "core",
+    "question": "3년 전에 못 받은 월급도 지금 받을 수 있나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제49조"]
+  },
+  {
+    "id": "dismissal-during-injury-leave",
+    "split": "holdout",
+    "question": "산재로 요양 중인데 회사가 해고했어요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제23조"]
+  },
+  {
+    "id": "maternity-leave",
+    "split": "holdout",
+    "question": "출산 전후로 쉬는 휴가는 며칠인가요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제74조"]
+  },
+  {
+    "id": "penalty-for-quitting",
+    "split": "holdout",
+    "question": "그만두면 위약금을 내라고 해요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제20조"]
+  },
+  {
+    "id": "monthly-pay-frequency",
+    "split": "core",
+    "question": "월급을 두 달에 한 번씩 줘요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제43조"]
+  },
+  {
+    "id": "workplace-violence",
+    "split": "core",
+    "question": "사장이 직원을 때려요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제8조"]
+  },
+  {
+    "id": "out-of-scope-divorce",
+    "split": "holdout",
+    "question": "이혼 합의금은 얼마인가요",
+    "categories": [],
+    "expect_out_of_scope": true
+  },
+  {
+    "id": "out-of-scope-traffic-accident",
+    "split": "holdout",
+    "question": "교통사고 합의금을 받고 싶어요",
+    "categories": [],
+    "expect_out_of_scope": true
+  },
+  {
+    "id": "out-of-scope-inheritance",
+    "split": "holdout",
+    "question": "상속 포기는 어떻게 하나요",
+    "categories": [],
+    "expect_out_of_scope": true
+  },
+  {
+    "id": "fixed-term-two-years",
+    "split": "holdout",
+    "question": "기간제로 2년 넘게 일했는데 계속 계약을 연장해요",
+    "categories": ["근로계약"],
+    "expect_law": "기간제 및 단시간근로자 보호 등에 관한 법률",
+    "expect_any": ["제4조", "제5조"]
+  },
+  {
+    "id": "part-time-overtime-forced",
+    "split": "holdout",
+    "question": "단시간인데 초과근로를 강요해요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "기간제 및 단시간근로자 보호 등에 관한 법률",
+    "expect_any": ["제6조"]
+  },
+  {
+    "id": "fixed-term-pay-discrimination",
+    "split": "holdout",
+    "question": "계약직이라서 정규직보다 수당을 적게 줘요",
+    "categories": ["급여·수당"],
+    "expect_law": "기간제 및 단시간근로자 보호 등에 관한 법률",
+    "expect_any": ["제8조"]
+  },
+  {
+    "id": "out-of-scope-lease-citation",
+    "split": "holdout",
+    "question": "주택임대차보호법 제3조",
+    "categories": [],
+    "expect_out_of_scope": true
+  },
+  {
+    "id": "rules-filing-duty",
+    "split": "holdout",
+    "question": "취업규칙을 만들어서 어디에 신고해야 하나요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제93조"]
+  },
+  {
+    "id": "wage-advance-offset",
+    "split": "core",
+    "question": "월급을 미리 당겨 썼더니 다음 달 월급에서 다 깎았어요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제21조"]
+  },
+  {
+    "id": "job-placement-fee",
+    "split": "core",
+    "question": "알바 소개비를 달라고 해요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제9조"]
+  },
+  {
+    "id": "contract-document-retention",
+    "split": "core",
+    "question": "계약서 보관 기간은 몇 년인가요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제42조"]
+  },
+  {
+    "id": "prenatal-check-time",
+    "split": "core",
+    "question": "태아 검진받으러 가는 시간도 근로시간인가요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제74조의2"]
+  },
+  {
+    "id": "injury-re-treatment",
+    "split": "core",
+    "question": "산재 재요양 신청을 하려는데요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제51조"]
+  },
+  {
+    "id": "minor-worker-hours",
+    "split": "core",
+    "question": "고등학생 아르바이트생도 하루 8시간 넘게 일할 수 있나요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제69조"]
+  },
+  {
+    "id": "pregnant-night-restriction",
+    "split": "core",
+    "question": "임산부 야간근로는 법으로 금지되나요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제70조"]
+  },
+  {
+    "id": "collective-dismissal",
+    "split": "core",
+    "question": "회사가 적자가 나서 인원을 줄이려고 해고한다는데요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제24조"]
+  },
+  {
+    "id": "dismissal-relief-deadline",
+    "split": "core",
+    "question": "해고가 부당하다며 노동위원회에 신청할 수 있나요",
+    "categories": ["퇴직·해고"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제28조"]
+  },
+  {
+    "id": "wage-payment-method",
+    "split": "core",
+    "question": "월급을 현금으로 줘야 하나요, 통장에 넣어도 되나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제43조"]
+  },
+  {
+    "id": "nursing-time",
+    "split": "core",
+    "question": "출산 후에 모유수유 시간을 회사에서 보장해 주나요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제75조"]
+  },
+  {
+    "id": "flexible-work-hours",
+    "split": "core",
+    "question": "회사가 탄력근로제를 도입하자는데 동의해야 하나요",
+    "categories": ["근로시간·휴게"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제51조"]
+  },
+  {
+    "id": "injury-medical-benefit",
+    "split": "core",
+    "question": "산재로 인정되면 진료비를 얼마나 지원받나요",
+    "categories": ["산재·사고"],
+    "expect_law": "산업재해보상보험법",
+    "expect_any": ["제40조"]
+  },
+  {
+    "id": "severance-system",
+    "split": "core",
+    "question": "퇴직금제도를 두는 게 의무인가요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로자퇴직급여 보장법",
+    "expect_any": ["제4조"]
+  },
+  {
+    "id": "wage-ledger-record",
+    "split": "core",
+    "question": "회사가 임금기록을 남기지 않으면 문제가 되나요",
+    "categories": ["급여·수당"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "minimum-wage-scope",
+    "split": "core",
+    "question": "최저임금 산입 범위에 어떤 수당이 들어가나요",
+    "categories": ["급여·수당"],
+    "expect_law": "최저임금법",
+    "expect_any": ["제6조"]
+  },
+  {
+    "id": "labor-law-scope",
+    "split": "core",
+    "question": "근로기준법은 모든 사업장에 적용되나요",
+    "categories": ["근로계약"],
+    "expect_law": "근로기준법",
+    "expect_any": ["제11조"]
+  }
+]

@@ -1,0 +1,247 @@
+{
+  "test_only": true,
+  "model_called": false,
+  "note": "실제 저장된 동일 PNG 샘플의 두 엔진 결과와 별도의 테스트 변경값을 사용합니다.",
+  "saved_actual_comparison": {
+    "automatic_overwrite": false,
+    "baseline_preserved": true,
+    "authoritative_result": "basic_result",
+    "scope_pages": [
+      1
+    ],
+    "rows": [
+      {
+        "field": "break_time",
+        "page": 1,
+        "status": "same",
+        "basic_facts": [
+          {
+            "field": "break_time",
+            "value": "12:00~13:00",
+            "unit": null,
+            "raw_text": "휴게시간:12:00~13:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "break_time",
+            "value": "12:00~13:00",
+            "unit": null,
+            "raw_text": "휴게시간:12:00~13:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "두 결과가 같아도 원본 정확도·법적 적정성을 확정하지 않습니다."
+      },
+      {
+        "field": "monthly_salary",
+        "page": 1,
+        "status": "same",
+        "basic_facts": [
+          {
+            "field": "monthly_salary",
+            "value": "2500000",
+            "unit": "원/월",
+            "raw_text": "월급:2500000원",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "monthly_salary",
+            "value": "2500000",
+            "unit": "원/월",
+            "raw_text": "월급:2500000원",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "두 결과가 같아도 원본 정확도·법적 적정성을 확정하지 않습니다."
+      },
+      {
+        "field": "work_hours",
+        "page": 1,
+        "status": "same",
+        "basic_facts": [
+          {
+            "field": "work_hours",
+            "value": "09:00~18:00",
+            "unit": null,
+            "raw_text": "근무시간:09:00~18:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "work_hours",
+            "value": "09:00~18:00",
+            "unit": null,
+            "raw_text": "근무시간:09:00~18:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "두 결과가 같아도 원본 정확도·법적 적정성을 확정하지 않습니다."
+      }
+    ],
+    "issues": [],
+    "counts": {
+      "same": 3,
+      "different": 0,
+      "multiple_values": 0,
+      "only_basic": 0,
+      "only_precision": 0
+    },
+    "requires_confirmation": true,
+    "checklist_statuses_compared": false,
+    "note": "문서 전체 체크리스트와 부분 페이지의 기재 상태는 직접 비교하지 않습니다. 수동 확인 전 계산 입력을 변경하지 마세요."
+  },
+  "synthetic_changed_value_comparison": {
+    "automatic_overwrite": false,
+    "baseline_preserved": true,
+    "authoritative_result": "basic_result",
+    "scope_pages": [
+      1
+    ],
+    "rows": [
+      {
+        "field": "break_time",
+        "page": 1,
+        "status": "same",
+        "basic_facts": [
+          {
+            "field": "break_time",
+            "value": "12:00~13:00",
+            "unit": null,
+            "raw_text": "휴게시간:12:00~13:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "break_time",
+            "value": "12:00~13:00",
+            "unit": null,
+            "raw_text": "휴게시간:12:00~13:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "두 결과가 같아도 원본 정확도·법적 적정성을 확정하지 않습니다."
+      },
+      {
+        "field": "monthly_salary",
+        "page": 1,
+        "status": "different",
+        "basic_facts": [
+          {
+            "field": "monthly_salary",
+            "value": "2500000",
+            "unit": "원/월",
+            "raw_text": "월급:2500000원",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "monthly_salary",
+            "value": "2600000",
+            "unit": "원/월",
+            "raw_text": "[테스트 변경값] 월급 2600000원",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "값 또는 단위가 다릅니다. 원본과 두 근거를 대조하세요."
+      },
+      {
+        "field": "work_hours",
+        "page": 1,
+        "status": "same",
+        "basic_facts": [
+          {
+            "field": "work_hours",
+            "value": "09:00~18:00",
+            "unit": null,
+            "raw_text": "근무시간:09:00~18:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "precision_facts": [
+          {
+            "field": "work_hours",
+            "value": "09:00~18:00",
+            "unit": null,
+            "raw_text": "근무시간:09:00~18:00",
+            "page": 1,
+            "extraction_method": "ocr",
+            "needs_review": true
+          }
+        ],
+        "needs_review": true,
+        "selected_value": null,
+        "message": "두 결과가 같아도 원본 정확도·법적 적정성을 확정하지 않습니다."
+      }
+    ],
+    "issues": [],
+    "counts": {
+      "same": 2,
+      "different": 1,
+      "multiple_values": 0,
+      "only_basic": 0,
+      "only_precision": 0
+    },
+    "requires_confirmation": true,
+    "checklist_statuses_compared": false,
+    "note": "문서 전체 체크리스트와 부분 페이지의 기재 상태는 직접 비교하지 않습니다. 수동 확인 전 계산 입력을 변경하지 마세요."
+  },
+  "synthetic_suggestion": {
+    "recommended": true,
+    "reasons": [
+      {
+        "code": "different_values_for_field",
+        "message": "monthly_salary: 서로 다른 값이 발견됐습니다. 대상·기간 차이인지 확인하세요.",
+        "locations": [
+          1
+        ]
+      }
+    ],
+    "target_pages": [
+      1
+    ],
+    "target_blocks": [],
+    "requires_conversion": false,
+    "next_action": "request_precision",
+    "automatic_execution": false,
+    "note": "항목 미기재만으로 정밀 분석을 권하지 않습니다. 제안은 판독·구조 확인용이며 위법 판단이 아닙니다."
+  }
+}

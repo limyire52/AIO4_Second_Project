@@ -1,0 +1,56 @@
+OpenAI 고훼손 명세서 보완 평가 (2026-12-09 KST)
+
+Same synthetic generator, new seeds 20280319/20280907 and different per-type styles from preceding holdout; 24 originals x levels 4/5. No tuning after final scoring. Proposal quality, not automatically confirmed facts.
+Model: gpt-4.1-mini
+API: 48/48 success; no automatic retries
+Regression: 463 passed (existing 444 + added 19)
+
+단계별 동일 문서 비교 (충돌·누락은 오답, 정확한 단일 후보만 정답)
+Level 4
+  basic: critical 33/68 (48.5%), dates 62/64 (96.9%), item precision 68.2%, recall 55.0%, F1 60.9%
+  api: critical 40/68 (58.8%), dates 21/64 (32.8%), item precision 75.6%, recall 88.1%, F1 81.4%
+  merged: critical 48/68 (70.6%), dates 62/64 (96.9%), item precision 61.0%, recall 91.7%, F1 73.3%
+Level 5
+  basic: critical 1/68 (1.5%), dates 36/64 (56.2%), item precision 25.0%, recall 11.0%, F1 15.3%
+  api: critical 34/68 (50.0%), dates 7/64 (10.9%), item precision 53.3%, recall 58.7%, F1 55.9%
+  merged: critical 32/68 (47.1%), dates 34/64 (53.1%), item precision 41.6%, recall 61.5%, F1 49.6%
+항목 F1은 이름+금액 기준. 지급·공제 구분까지 포함한 F1은 다음과 같음:
+Level 4: category-aware item F1 60.9% -> 65.9%
+Level 5: category-aware item F1 15.3% -> 37.0%
+
+12종별 핵심 금액 (4·5단계 합산)
+annual_leave: basic 3/12 -> merged 6/12; item F1 58.3% -> 88.9%
+dismissal_notice_pay: basic 3/12 -> merged 9/12; item F1 52.6% -> 78.3%
+ind_acc_disability: basic 4/12 -> merged 9/12; item F1 42.9% -> 80.0%
+ind_acc_survivor: basic 3/12 -> merged 4/12; item F1 20.7% -> 38.3%
+industrial_accident: basic 4/12 -> merged 9/12; item F1 33.3% -> 50.0%
+license: basic 4/8 -> merged 5/8; item F1 81.8% -> 75.0%
+maternity_parental: basic 3/12 -> merged 5/12; item F1 42.1% -> 51.9%
+overtime_detail: basic 3/8 -> merged 3/8; item F1 33.3% -> 76.2%
+payroll: basic 1/12 -> merged 12/12; item F1 44.0% -> 71.5%
+severance: basic 3/12 -> merged 10/12; item F1 35.9% -> 57.1%
+shutdown_allowance: basic 1/12 -> merged 5/12; item F1 18.2% -> 25.6%
+travel: basic 2/12 -> merged 3/12; item F1 29.6% -> 51.2%
+
+남은 개선 우선순위
+1. 날짜 라벨과 이미지 근거의 의미 일치 검증: 발행일·지급일·귀속월의 혼동을 줄이고 충돌을 수동 해결.
+2. 표의 구분 열을 별도로 확인하여 지급·공제 및 산정기초·가산임금 등 항목 분류와 중복을 정리.
+3. 최종 요약 금액의 후보 충돌·직인 겹침·작은 글자에 대한 검토용 확대 영역과 추가 근거 검사.
+단일 숫자 후보 정확도는 GT에 지정된 핵심 필드 기준이며, 나머지 API 필드 전체의 정확도를 의미하지 않음.
+
+API 후보 충돌 29건, 근거/좌표/판독 불명 거부 3건
+자동 덮어쓰기 없음. 후보의 이미지 근거는 모델 자체 전사이며 독립 검증이 아니다. 모든 후보 수동 검토 필요.
+상단 개인정보를 넓게 가리면서 일부 날짜도 가려졌으므로 날짜는 기본 OCR을 유지한다.
+같은 생성기의 다른 seed·서식 평가이며 실제 신규 기관 서식의 일반화를 증명하지 않는다.
+원본 PDF·원시 OCR은 외부 전송하지 않음. 영역 밖 개인정보 제거는 실제 문서에서 별도 검토 필요.
+GT는 채점과 합성 개인정보 위치 확인에만 사용하며 금액·날짜 정답은 요청에 포함하지 않음.
+기본 extract.py, document_check.py, calc.py, granite_reader.py, template_search.py는 이번 작업 시작 시점과 해시 일치.
+.env 수정 없음 (최종 수정 2026-12-08 17:25:19), Git ignore 확인.
+모든 평가 완료 후 동결 코드 해시 일치.
+
+48건 예상 API 비용 USD 0.2071; 개발 검증 포함 USD 0.2992 (공개 토큰 단가 추정, 실제 청구액 아님)
+단가 출처: https://developers.openai.com/api/docs/models/gpt-4.1-mini
+지연시간 중앙값 23.1초, p95 32.8초 (기본 OCR·마스킹 검증·API 포함)
+
+상세 오답·누락 및 쪽별 후보는 임시 평가 폴더 final/results/*.json에 보존됨.
+평가 작업 폴더: C:\Users\Playdata\AppData\Local\Temp\m3_vision_20261209_095449

@@ -1,0 +1,120 @@
+{
+  "test_only": true,
+  "runs_per_model": 1,
+  "sample_sha256": "ccb80a8d8a5e8305f317bf3a2f721c836d516e6270e457d247dfe4aa900ccf71",
+  "method": "순차 독립 프로세스, CPU float32, 전체 페이지 <doclang>, greedy, max_new_tokens=16384",
+  "accuracy_scope": "월급·근무시간·휴게시간 3개 정답 필드의 정확 일치. 전체 OCR·다양한 계약서 정확도 아님.",
+  "memory_scope": "프로세스 수명 전체 PeakWorkingSetSize (모델 로딩·추론 포함), 시스템 전체 메모리 아님.",
+  "inference_speedup_500m": 9.19,
+  "peak_memory_reduction_percent": 70.0,
+  "observations": {
+    "2b": {
+      "document_kind": "contract",
+      "facts": [
+        {
+          "field": "monthly_salary",
+          "value": "2500000",
+          "unit": "원/월"
+        },
+        {
+          "field": "work_hours",
+          "value": "09:00~18:00",
+          "unit": null
+        },
+        {
+          "field": "break_time",
+          "value": "12:00~13:00",
+          "unit": null
+        }
+      ]
+    },
+    "500m": {
+      "document_kind": "unknown",
+      "facts": [
+        {
+          "field": "monthly_salary",
+          "value": "2500000",
+          "unit": "원/월"
+        },
+        {
+          "field": "work_hours",
+          "value": "09:00~18:00",
+          "unit": null
+        }
+      ]
+    }
+  },
+  "models": {
+    "2b": {
+      "model_id": "ibm-granite/granite-docling-v2-2b",
+      "downloaded_revision": "1188de9c73d1944d15bbd03ea8691fffe9d1ac09",
+      "expected_revision": "1188de9c73d1944d15bbd03ea8691fffe9d1ac09",
+      "device": "cpu",
+      "threads": 4,
+      "model_load_seconds": 14.5,
+      "test_only": true,
+      "remote_inference": false,
+      "packages": {
+        "torch": "2.15.0+cpu",
+        "torchvision": "0.29.2+cpu",
+        "transformers": "5.26.0",
+        "docling-core": "2.109.0"
+      },
+      "cases": [
+        {
+          "sample": "privacy_contract.png",
+          "status": "success",
+          "elapsed_seconds": 244.28,
+          "sample_sha256": "ccb80a8d8a5e8305f317bf3a2f721c836d516e6270e457d247dfe4aa900ccf71",
+          "field_checks": {
+            "monthly_salary": true,
+            "work_hours": true,
+            "break_time": true
+          },
+          "correct_fields": 3,
+          "expected_fields": 3,
+          "expected_salary_found": true,
+          "sample_privacy_values_absent": true,
+          "peak_working_set_mib": 11446.0,
+          "passed": true
+        }
+      ]
+    },
+    "500m": {
+      "model_id": "ibm-granite/granite-docling-v2-500m",
+      "downloaded_revision": "5c755096c2bda47ca448794fb842f758dd959a58",
+      "expected_revision": "5c755096c2bda47ca448794fb842f758dd959a58",
+      "device": "cpu",
+      "threads": 4,
+      "measured_at_utc": "2026-12-07T07:48:26.006185+00:00",
+      "model_load_seconds": 9.96,
+      "test_only": true,
+      "remote_inference": false,
+      "packages": {
+        "torch": "2.15.0+cpu",
+        "torchvision": "0.29.2+cpu",
+        "transformers": "5.26.0",
+        "docling-core": "2.109.0"
+      },
+      "cases": [
+        {
+          "sample": "privacy_contract.png",
+          "status": "success",
+          "elapsed_seconds": 26.59,
+          "sample_sha256": "ccb80a8d8a5e8305f317bf3a2f721c836d516e6270e457d247dfe4aa900ccf71",
+          "field_checks": {
+            "monthly_salary": true,
+            "work_hours": true,
+            "break_time": false
+          },
+          "correct_fields": 2,
+          "expected_fields": 3,
+          "expected_salary_found": true,
+          "sample_privacy_values_absent": true,
+          "peak_working_set_mib": 3430.4,
+          "passed": false
+        }
+      ]
+    }
+  }
+}

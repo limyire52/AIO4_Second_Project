@@ -1,0 +1,397 @@
+"""M1 단일 Agent의 단계별 실행과 근거 검증 흐름."""
+from __future__ import annotations
+
+import logging
+from time import perf_counter
+from functools import lru_cache
+from typing import Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from .citation_guard import validate_response
+from .matched_results import match_results
+from .narrative_facts import extract_narrative_facts, find_fact_conflicts
+from .openai_explainer import generate_explanations
+from .tools import get_registered_tools
+from .action_planner import choose_action
+
+# 설계 참고 (코드 복사 없음):
+# https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
+# https://github.com/langchain-ai/langgraph (MIT, StateGraph 조건부 분기)
+# 현재 M1의 파일 접근·승인·계산 정책은 그대로 적용한다.
+logger = logging.getLogger(__name__)
+timing_logger = logging.getLogger("uvicorn.error")
+
+
+class WorkflowState(TypedDict, total=False):
+    payload: dict[str, Any]
+    registered_tools: dict[str, Any] | None
+    explanation_generator: Any
+    response: dict[str, Any]
+    reviewed: bool
+    confirmed: dict[str, Any]
+    tools: dict[str, Any]
+    documents: dict[str, Any]
+    source_text: str
+    law: Any
+    valid_issues: bool
+    progress_callback: Any
+    action_selector: Any
+    next_action: str
+    last_action: str
+    law_attempts: int
+    observations: list[dict[str, Any]]
+    decisions: list[dict[str, str]]
+
+
+def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
+    """Expose only predefined progress labels, never private text or chain of thought."""
+    callback = state.get("progress_callback")
+    if callback is not None:
+        try:
+            callback({"stage": stage, "status": status, "message": message})
+        except Exception:
+            logger.warning("진행 이벤트 전송 실패")
+
+
+def _prepare(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    payload = state["payload"]
+    response = {
+        "status": "failed", "summary_items": [], "issue_links": [], "calculations": [], "documents": [],
+        "precedents": [], "missing_inputs": [], "matched_issues": [], "highlight_text": "",
+        "narrative_facts": [], "fact_conflicts": [], "overall_assessment": "needs_review",
+        "matched_concepts": [],
+        "disclaimer": existing.DISCLAIMER,
+    }
+    reviewed = existing.valid_review(payload.get("review_id"), payload) if payload.get("review_id") else False
+    confirmed = (payload.get("confirmed_inputs") or {}) if reviewed else {}
+    if payload.get("confirmed_inputs") and not reviewed:
+        response["missing_inputs"].append("승인된 검토 기록 필요")
+    elif payload.get("review_id") and not reviewed:
+        response["missing_inputs"].append("검토 기록 만료·불일치")
+    try:
+        tools = state.get("registered_tools")
+        if tools is None:
+            tools = get_registered_tools()
+    except Exception as exc:
+        logger.error("Tool 등록 실패: type=%s", type(exc).__name__)
+        tools = {}
+    _emit(state, "request", "completed", "질문과 파일 접근 권한을 확인했습니다.")
+    return {"response": response, "reviewed": reviewed, "confirmed": confirmed,
+            "tools": tools, "law_attempts": 0, "observations": [], "decisions": [],
+            "last_action": "prepare"}
+
+
+def _documents(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    payload, response = state["payload"], state["response"]
+    _emit(state, "documents", "running", "문서에서 확인할 사실을 정리하고 있습니다.")
+    try:
+        documents = existing._extract_documents(payload, state["tools"], state["confirmed"], response,
+                                                cache_enabled=state.get("registered_tools") is None) \
+            if payload.get("file_ids") else {}
+    except Exception as exc:
+        logger.error("문서 Tool 처리 실패: type=%s", type(exc).__name__)
+        _emit(state, "documents", "failed", "문서 사실 확인에 실패했습니다.")
+        return {"documents": {}, "response": response, "valid_issues": False,
+                "last_action": "documents", "observations": [{"tool": "extract_document_facts", "status": "error"}]}
+    _emit(state, "documents", "completed", "문서에서 확인할 사실을 정리했습니다.")
+    return {"documents": documents, "response": response, "valid_issues": True,
+            "last_action": "documents", "observations": [{"tool": "extract_document_facts",
+                                                       "status": "success" if documents else "empty"}]}
+
+
+def _decide(state: WorkflowState) -> dict[str, Any]:
+    """Choose M2/M3 work from the last observation; retry only once on an empty law result."""
+    last = state.get("last_action")
+    law = state.get("law")
+    status = law.status if law is not None else "none"
+    attempts = state.get("law_attempts", 0)
+    plan = law.data.get("analytics_plan") if law is not None and isinstance(law.data, dict) else None
+    has_plan = isinstance(plan, dict) and bool(plan.get("calculations"))
+    reviewed = bool(state.get("reviewed"))
+    if not state.get("tools") or state.get("valid_issues") is False:
+        options, fallback = ["finish"], "finish"
+    elif last == "documents" and state["payload"].get("file_ids") and not state.get("documents"):
+        state["response"]["status"] = "needs_input"
+        options, fallback = ["finish"], "finish"
+    elif last == "documents":
+        options, fallback = ["laws"], "laws"
+    elif last == "laws" and status == "empty" and attempts < 2:
+        options, fallback = ["laws", "assemble"], "laws"
+    elif last == "laws" and status in {"success", "empty"}:
+        options, fallback = ["assemble"], "assemble"
+    elif last == "assemble" and has_plan and reviewed:
+        options, fallback = ["calculate", "explain"], "calculate"
+    elif last == "assemble" and has_plan:
+        # M3 checks missing approvals/inputs; M1 never forwards unreviewed document values.
+        options, fallback = ["calculate"], "calculate"
+    elif last == "assemble":
+        options, fallback = ["explain"], "explain"
+    elif last == "calculate":
+        options, fallback = ["explain"], "explain"
+    else:
+        options, fallback = ["finish"], "finish"
+    selector = state.get("action_selector")
+    if selector is not None:
+        proposed = selector(options, status, has_plan, reviewed, attempts)
+        action = proposed if proposed in options else fallback
+        reason = "retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough"
+    elif state.get("registered_tools") is None:
+        decision = choose_action(options, law_status=status, has_plan=has_plan,
+                                 reviewed=reviewed, retry_count=attempts, fallback=fallback)
+        action, reason = decision.action, decision.reason_code
+    else:
+        action = fallback
+        reason = "retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough"
+    labels = {"laws": "관련 법령 Tool을 선택했습니다.", "assemble": "조회 결과를 확인했습니다.",
+              "calculate": "계산 가능 조건 확인 Tool을 선택했습니다.",
+              "explain": "확인된 근거로 설명을 정리합니다.", "finish": "추가 확인 필요 여부를 판단했습니다."}
+    _emit(state, "decision", "completed", labels[action])
+    decisions = [*state.get("decisions", []), {"action": action, "reason_code": reason}]
+    return {"next_action": action, "response": state["response"], "decisions": decisions}
+
+
+def _route_decision(state: WorkflowState) -> str:
+    return state["next_action"]
+
+
+def _laws(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    payload, response = state["payload"], state["response"]
+    question = payload.get("question", "")
+    note = payload.get("additional_note")
+    source_text = f"{question}\n추가 참고사항: {note}" if note else question
+    response["highlight_text"] = source_text
+    response["narrative_facts"] = extract_narrative_facts(source_text)
+    topics = []
+    for document in state["documents"].values():
+        kind = document.data.get("kind")
+        if kind == "contract":
+            topics.append("근로계약")
+        elif kind == "payslip":
+            topics.append("급여명세서")
+        fields = {fact.get("field") for fact in document.data.get("facts", []) if isinstance(fact, dict)}
+        if "work_hours" in fields:
+            topics.append("근로시간")
+        if fields.intersection({"overtime_pay", "night_pay", "holiday_pay"}):
+            topics.append("연장수당")
+    topics = list(dict.fromkeys(topics))[:3]
+    search_issue = source_text + ("\n문서 확인 쟁점: " + " ".join(topics) if topics else "")
+    attempts = state.get("law_attempts", 0) + 1
+    if attempts > 1:
+        search_issue += "\n관련 법령 재확인: " + " ".join(topics or payload.get("categories") or ["근로기준법"])
+    _emit(state, "laws", "running", "관련 법령·판례를 조회하고 있습니다." if attempts == 1 else "조회 결과가 부족해 법령을 다시 확인하고 있습니다.")
+    started = perf_counter()
+    try:
+        law = existing._valid_result(state["tools"]["search_law_articles"](
+            issue=search_issue, reference_date=payload.get("reference_date", ""),
+            categories=payload.get("categories", []), include_cases=True))
+    except Exception as exc:
+        logger.error("법령 Tool 처리 실패: type=%s", type(exc).__name__)
+        _emit(state, "laws", "failed", "법령 조회에 실패했습니다.")
+        return {"law": None, "response": response, "source_text": source_text,
+                "law_attempts": attempts, "last_action": "laws"}
+    finally:
+        timing_logger.info("M1 law lookup duration=%.3fs", perf_counter() - started)
+    response["missing_inputs"].extend(law.missing_inputs)
+    if law.status == "error":
+        response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
+    elif law.status == "missing_input":
+        response["status"] = "needs_input"
+    _emit(state, "laws", "completed" if law.status in {"success", "empty"} else "failed",
+          "법령 조회 결과를 확인했습니다." if law.status == "success" else
+          "조회 결과가 부족해 다음 행동을 판단합니다." if law.status == "empty" else "법령 조회 조건을 확인해야 합니다.")
+    observations = [*state.get("observations", []), {"tool": "search_law_articles", "status": law.status}]
+    return {"law": law, "response": response, "source_text": source_text,
+            "law_attempts": attempts, "last_action": "laws", "observations": observations}
+
+
+def _assemble(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    response, law = state["response"], state["law"]
+    issues = law.data.get("issue_links", [])
+    if not isinstance(issues, list):
+        return {"response": response, "valid_issues": False, "last_action": "assemble"}
+    for issue in issues:
+        if not isinstance(issue, dict) or not isinstance(issue.get("issue_id"), int) or not issue.get("label"):
+            return {"response": response, "valid_issues": False, "last_action": "assemble"}
+        safe_issue = {**issue, "law_refs": [ref for ref in issue.get("law_refs", []) if existing._verified(ref)]}
+        try:
+            safe_issue["concept_ids"] = state["tools"]["map_law_issue"](safe_issue)
+        except (KeyError, TypeError, ValueError):
+            safe_issue["concept_ids"] = []
+        response["issue_links"].append(safe_issue)
+        response["summary_items"].append(existing._summary(safe_issue))
+        for case in issue.get("precedents", []):
+            if isinstance(case, dict) and all(isinstance(case.get(k), str) and case[k]
+                                              for k in ("case_no", "summary", "url")):
+                if case not in response["precedents"]:
+                    response["precedents"].append(case)
+    if not response["summary_items"] and law.sources:
+        refs = [ref for ref in law.sources if existing._verified(ref)]
+        if refs:
+            response["summary_items"].append({
+                "topic_id": 1, "severity": "warning", "title": "관련 법령",
+                "description": "기준일의 법령 근거와 사실관계를 확인하세요.",
+                "law_refs": refs, "source_highlights": [],
+            })
+    law_concepts = {
+        concept for issue in response["issue_links"]
+        for concept in issue.get("concept_ids", [])
+    }
+    document_concepts = set()
+    for document in response["documents"]:
+        facts = document.get("facts", [])
+        if not isinstance(facts, list):
+            continue
+        try:
+            mapped = state["tools"]["map_document_facts"](facts)
+        except (KeyError, TypeError, ValueError):
+            mapped = facts
+        document["facts"] = mapped
+        document_concepts.update(
+            concept for fact in mapped if isinstance(fact, dict)
+            for concept in fact.get("concept_ids", [])
+        )
+        details = document.get("statement_details") or {}
+        if isinstance(details, dict):
+            from .term_mapping import map_statement_details
+            document["mapped_statement_items"] = map_statement_details(details)
+            document_concepts.update(
+                concept for item in document["mapped_statement_items"]
+                for concept in item["concept_ids"]
+            )
+    response["matched_concepts"] = sorted(law_concepts & document_concepts)
+    _emit(state, "observation", "completed", "조회 결과와 문서 사실을 대조했습니다.")
+    return {"response": response, "valid_issues": True, "last_action": "assemble"}
+
+
+def _calculate(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    payload, response = state["payload"], state["response"]
+    confirmed = state["confirmed"]
+    if state["reviewed"] and not existing.valid_review(payload.get("review_id"), payload):
+        confirmed = {}
+        response["missing_inputs"].append("검토 파일 변경·검토 기록 확인")
+    _emit(state, "calculation", "running", "계산 가능 조건을 확인하고 있습니다.")
+    existing._calculate_planned(payload, state["law"], state["tools"],
+                                state["documents"], confirmed, response)
+    if not state["reviewed"]:
+        response["calculations"] = []
+    _emit(state, "calculation", "completed", "계산 결과와 부족한 조건을 확인했습니다.")
+    observations = [*state.get("observations", []),
+                    {"tool": "calculate_labor", "status": "success" if response["calculations"] else "missing_input"}]
+    return {"response": response, "confirmed": confirmed, "last_action": "calculate",
+            "observations": observations}
+
+
+def _explain(state: WorkflowState) -> dict[str, Any]:
+    response = state["response"]
+    _emit(state, "explanation", "running", "확인된 근거를 바탕으로 설명을 정리하고 있습니다.")
+    if any(item["law_refs"] for item in response["summary_items"]):
+        generator = state.get("explanation_generator") or (
+            generate_explanations if state.get("registered_tools") is None else None)
+        if generator is not None:
+            started = perf_counter()
+            try:
+                descriptions = generator(response["summary_items"])
+                for item in response["summary_items"]:
+                    if item["topic_id"] in descriptions:
+                        item["description"] = descriptions[item["topic_id"]]
+            except Exception as exc:
+                logger.error("OpenAI 설명 생성 실패: type=%s", type(exc).__name__)
+                response["missing_inputs"].append("AI 설명 생성 확인")
+            finally:
+                timing_logger.info("M1 explanation duration=%.3fs", perf_counter() - started)
+    _emit(state, "explanation", "completed", "근거 설명을 정리했습니다.")
+    return {"response": response, "last_action": "explain"}
+
+
+def _match(state: WorkflowState) -> dict[str, Any]:
+    from . import graph as existing
+
+    response, law = state["response"], state["law"]
+    payload = state["payload"]
+    if law.data.get("warnings"):
+        response["missing_inputs"].append("일부 법령·사례 조회 확인")
+    if state["reviewed"] and not existing.valid_review(payload.get("review_id"), payload):
+        response["calculations"] = []
+        response["missing_inputs"].append("검토 파일 변경·검토 기록 확인")
+    response["fact_conflicts"] = find_fact_conflicts(response["narrative_facts"], response["documents"])
+    if response["fact_conflicts"]:
+        response["missing_inputs"].append("사용자 설명과 문서 수치가 다릅니다. 원본과 대상 기간을 확인하세요.")
+    response["matched_issues"] = match_results(
+        response["issue_links"], response["summary_items"], response["documents"],
+        response["calculations"], state["source_text"], response["narrative_facts"],
+        response["fact_conflicts"])
+    assessments = [item["assessment"]["status"] for item in response["matched_issues"]]
+    response["overall_assessment"] = (
+        "issue_suspected" if "issue_suspected" in assessments else
+        "needs_review" if "needs_review" in assessments or not assessments or
+        response["fact_conflicts"] or
+        any(doc.get("kind") == "unknown" or doc.get("status") != "success"
+            for doc in response["documents"]) else "no_issue_found")
+    response["missing_inputs"] = list(dict.fromkeys(response["missing_inputs"]))
+    if law.status == "empty" and not response["summary_items"]:
+        response["status"] = "needs_input" if response["missing_inputs"] else "out_of_scope"
+    elif any(item["law_refs"] for item in response["summary_items"]):
+        response["status"] = "partial" if response["missing_inputs"] else "completed"
+    else:
+        response["status"] = "partial" if law.status == "success" or response["summary_items"] else "out_of_scope"
+    _emit(state, "matching", "completed", "문서 사실과 법령 근거를 연결했습니다.")
+    return {"response": response, "last_action": "match"}
+
+
+def _validate(state: WorkflowState) -> dict[str, Any]:
+    _emit(state, "validation", "running", "출처와 인용을 검증하고 있습니다.")
+    response = validate_response(state["response"])
+    _emit(state, "validation", "completed", "확인된 결과를 최종 검토했습니다.")
+    return {"response": response, "last_action": "validate"}
+
+
+def _finish(state: WorkflowState) -> dict[str, Any]:
+    status = state["response"].get("status")
+    _emit(state, "final", "completed", "분석을 완료하지 못해 확인이 필요합니다." if status == "failed"
+          else "추가 정보가 필요한 항목을 정리했습니다." if status == "needs_input"
+          else "분석 결과를 준비했습니다.")
+    return {"response": state["response"]}
+
+
+@lru_cache(maxsize=1)
+def build_workflow():
+    builder = StateGraph(WorkflowState)
+    for name, node in (("prepare", _prepare), ("documents", _documents), ("decide", _decide), ("laws", _laws),
+                       ("assemble", _assemble), ("calculate", _calculate),
+                       ("explain", _explain), ("match", _match),
+                       ("validate", _validate), ("finish", _finish)):
+        builder.add_node(name, node)
+    builder.add_edge(START, "prepare")
+    builder.add_edge("prepare", "documents")
+    builder.add_edge("documents", "decide")
+    builder.add_conditional_edges("decide", _route_decision,
+                                  {name: name for name in ("laws", "assemble", "calculate", "explain", "finish")})
+    builder.add_edge("laws", "decide")
+    builder.add_edge("assemble", "decide")
+    builder.add_edge("calculate", "decide")
+    builder.add_edge("explain", "match")
+    builder.add_edge("match", "validate")
+    builder.add_edge("validate", "finish")
+    builder.add_edge("finish", END)
+    return builder.compile()
+
+
+def run_workflow(payload: dict[str, Any], registered_tools: dict[str, Any] | None = None,
+                 explanation_generator: Any = None, progress_callback: Any = None,
+                 action_selector: Any = None) -> dict[str, Any]:
+    state = build_workflow().invoke({"payload": payload, "registered_tools": registered_tools,
+                                     "explanation_generator": explanation_generator,
+                                     "progress_callback": progress_callback,
+                                     "action_selector": action_selector})
+    return state["response"]

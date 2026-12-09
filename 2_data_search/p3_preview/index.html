@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P3 쟁점 연결 검증</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f2f5f8; color: #14283d; font: 16px/1.6 system-ui, sans-serif }
+  main { max-width: 1000px; margin: 2.5rem auto; padding: 0 1rem }
+  h1 { margin: 0 0 1.2rem }
+  .layout { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 2.5fr); gap: 1.2rem }
+  nav, article { background: white; border: 1px solid #d5dee9; border-radius: 12px; padding: 1.15rem }
+  nav h2, article h2 { margin: 0 0 .8rem; font-size: 1.2rem }
+  button { display: block; width: 100%; margin: .4rem 0; padding: .6rem; text-align: left; border: 1px solid #c4d0db; background: #fff; color: inherit; border-radius: 7px; font: inherit; cursor: pointer }
+  button[aria-pressed="true"] { background: #133e59; border-color: #133e59; color: white }
+  #question { white-space: pre-wrap; background: #f2f5f8; padding: .85rem; border-radius: 7px }
+  mark { background: #ffe283; color: #1b2632; text-decoration: underline; text-underline-offset: .18em }
+  a { color: #0f5577; overflow-wrap: anywhere }
+  ul { padding-left: 1.3rem }
+  @media (max-width: 640px) { .layout { grid-template-columns: 1fr } }
+</style>
+<main>
+  <h1>P3 쟁점 연결 검증</h1>
+  <p id="snapshot-date"></p>
+  <div class="layout">
+    <nav aria-labelledby="issues-heading"><h2 id="issues-heading">쟁점</h2><div id="issues"></div></nav>
+    <article aria-labelledby="selected">
+      <h2 id="selected"></h2>
+      <h3>질문 원문</h3><p id="question"></p>
+      <h3>관련 조문</h3><ul id="laws"></ul>
+      <h3>확인 질문</h3><ul id="clarifications"></ul>
+      <h3>판례·행정해석</h3><ul id="cases"></ul>
+    </article>
+  </div>
+</main>
+<script type="application/json" id="m2-data">
+{
+  "question": "📄 근로기준법 제56조도 궁금하고, 회사에서 태움을 당했어요. 고정ＯＴ도 확인하고 싶어요.",
+  "reference_date": "2026-12-07",
+  "issue_links": [
+    {
+      "issue_id": 1,
+      "kind": "citation",
+      "label": "근로기준법 제56조",
+      "highlights": [
+        {
+          "start": 2,
+          "end": 12,
+          "text": "근로기준법 제56조"
+        }
+      ],
+      "clarifications": [
+        "실제 근무 시간대와 급여명세서의 수당 항목·금액이 어떻게 되나요?",
+        "회사가 이동 방법과 시간을 정했나요? 이동 중 맡은 업무나 대기 의무가 있었나요?",
+        "근무 전에 휴일을 다른 날로 바꿨나요, 근무 후 수당 대신 휴가를 받았나요?",
+        "상여금의 지급 조건과 통상임금을 산정할 근로 기간은 언제인가요?"
+      ],
+      "case_status": "success",
+      "law_refs": [
+        {
+          "law": "근로기준법",
+          "article": "제56조",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C56%EC%A1%B0"
+        }
+      ],
+      "precedents": [
+        {
+          "case_no": "2022다227114",
+          "title": "임금·임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=615693"
+        },
+        {
+          "case_no": "2020다247190",
+          "title": "임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=600537"
+        },
+        {
+          "case_no": "2019다223389",
+          "title": "임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=241531"
+        },
+        {
+          "case_no": "2018다206899",
+          "title": "임금·임금·임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=239473"
+        },
+        {
+          "case_no": "2020도15393",
+          "title": "근로기준법위반·근로자퇴직급여보장법위반[1주간 12시간의 연장근로한도 위반 여부가 문제된 사건]",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=238199"
+        }
+      ],
+      "administrative_cases": [
+        {
+          "case_no": "근로기준과-779",
+          "title": "1년간의 연장·야간·휴일근로시간을 계산하여 다음연도에 선택적 보상휴가를 부여하고 미사용분에 대하여 그 다음연도에 금전보상하는 내용의 노사합의가 유효한지",
+          "url": "https://www.law.go.kr/중앙부처1차해석/1%EB%85%84%EA%B0%84%EC%9D%98%20%EC%97%B0%EC%9E%A5%C2%B7%EC%95%BC%EA%B0%84%C2%B7%ED%9C%B4%EC%9D%BC%EA%B7%BC%EB%A1%9C%EC%8B%9C%EA%B0%84%EC%9D%84%20%EA%B3%84%EC%82%B0%ED%95%98%EC%97%AC%20%EB%8B%A4%EC%9D%8C%EC%97%B0%EB%8F%84%EC%97%90%20%EC%84%A0%ED%83%9D%EC%A0%81%20%EB%B3%B4%EC%83%81%ED%9C%B4%EA%B0%80%EB%A5%BC%20%EB%B6%80%EC%97%AC%ED%95%98%EA%B3%A0%20%EB%AF%B8%EC%82%AC%EC%9A%A9%EB%B6%84%EC%97%90%20%EB%8C%80%ED%95%98%EC%97%AC%20%EA%B7%B8%20%EB%8B%A4%EC%9D%8C%EC%97%B0%EB%8F%84%EC%97%90%20%EA%B8%88%EC%A0%84%EB%B3%B4%EC%83%81%ED%95%98%EB%8A%94%20%EB%82%B4%EC%9A%A9%EC%9D%98%20%EB%85%B8%EC%82%AC%ED%95%A9%EC%9D%98%EA%B0%80%20%EC%9C%A0%ED%9A%A8%ED%95%9C%EC%A7%80/(%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EA%B3%BC-779)"
+        },
+        {
+          "case_no": "근기 68207-1909",
+          "title": "A/S업무를 담당하는 근로자가 A/S업무 수행을 위해 이동하는 시간이 근로시간에 해당하는지",
+          "url": "https://www.law.go.kr/중앙부처1차해석/A%2FS%EC%97%85%EB%AC%B4%EB%A5%BC%20%EB%8B%B4%EB%8B%B9%ED%95%98%EB%8A%94%20%EA%B7%BC%EB%A1%9C%EC%9E%90%EA%B0%80%20A%2FS%EC%97%85%EB%AC%B4%20%EC%88%98%ED%96%89%EC%9D%84%20%EC%9C%84%ED%95%B4%20%EC%9D%B4%EB%8F%99%ED%95%98%EB%8A%94%20%EC%8B%9C%EA%B0%84%EC%9D%B4%20%EA%B7%BC%EB%A1%9C%EC%8B%9C%EA%B0%84%EC%97%90%20%ED%95%B4%EB%8B%B9%ED%95%98%EB%8A%94%EC%A7%80/(%EA%B7%BC%EA%B8%B0%2068207-1909)"
+        },
+        {
+          "case_no": "",
+          "title": "건설현장 일용근로자의 공휴일 유급수당 지급 관련 질의",
+          "url": "https://www.law.go.kr/중앙부처1차해석/%EA%B1%B4%EC%84%A4%ED%98%84%EC%9E%A5%20%EC%9D%BC%EC%9A%A9%EA%B7%BC%EB%A1%9C%EC%9E%90%EC%9D%98%20%EA%B3%B5%ED%9C%B4%EC%9D%BC%20%EC%9C%A0%EA%B8%89%EC%88%98%EB%8B%B9%20%EC%A7%80%EA%B8%89%20%EA%B4%80%EB%A0%A8%20%EC%A7%88%EC%9D%98"
+        }
+      ]
+    },
+    {
+      "issue_id": 2,
+      "kind": "topic",
+      "label": "직장 내 괴롭힘",
+      "highlights": [
+        {
+          "start": 25,
+          "end": 27,
+          "text": "태움"
+        }
+      ],
+      "clarifications": [
+        "누가 언제 어떤 행동을 했나요? 당시 업무 상황, 직장 내 관계와 회사의 신고 처리 내역을 확인할 수 있나요?"
+      ],
+      "case_status": "success",
+      "law_refs": [
+        {
+          "law": "근로기준법",
+          "article": "제76조의2",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C76%EC%A1%B0%EC%9D%982"
+        },
+        {
+          "law": "근로기준법",
+          "article": "제76조의3",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C76%EC%A1%B0%EC%9D%983"
+        },
+        {
+          "law": "근로기준법",
+          "article": "제11조",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C11%EC%A1%B0"
+        }
+      ],
+      "precedents": [],
+      "administrative_cases": [
+        {
+          "case_no": "근로기준정책과-6467",
+          "title": "구조조정, 성과압박, 노조탄압 등이 직장 내 괴롭힘에 해당하는지",
+          "url": "https://www.law.go.kr/중앙부처1차해석/%EA%B5%AC%EC%A1%B0%EC%A1%B0%EC%A0%95%2C%20%EC%84%B1%EA%B3%BC%EC%95%95%EB%B0%95%2C%20%EB%85%B8%EC%A1%B0%ED%83%84%EC%95%95%20%EB%93%B1%EC%9D%B4%20%EC%A7%81%EC%9E%A5%20%EB%82%B4%20%EA%B4%B4%EB%A1%AD%ED%9E%98%EC%97%90%20%ED%95%B4%EB%8B%B9%ED%95%98%EB%8A%94%EC%A7%80/(%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EC%A0%95%EC%B1%85%EA%B3%BC-6467)"
+        },
+        {
+          "case_no": "근로기준정책과-1127",
+          "title": "「근로기준법」 제76조의2 “직장에서의 지위 또는 관계 등의 우위를 이용”에 대한 해석",
+          "url": "https://www.law.go.kr/중앙부처1차해석/%E3%80%8C%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95%E3%80%8D%20%EC%A0%9C76%EC%A1%B0%EC%9D%982%20%E2%80%9C%EC%A7%81%EC%9E%A5%EC%97%90%EC%84%9C%EC%9D%98%20%EC%A7%80%EC%9C%84%20%EB%98%90%EB%8A%94%20%EA%B4%80%EA%B3%84%20%EB%93%B1%EC%9D%98%20%EC%9A%B0%EC%9C%84%EB%A5%BC%20%EC%9D%B4%EC%9A%A9%E2%80%9D%EC%97%90%20%EB%8C%80%ED%95%9C%20%ED%95%B4%EC%84%9D/(%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EC%A0%95%EC%B1%85%EA%B3%BC-1127)"
+        }
+      ]
+    },
+    {
+      "issue_id": 3,
+      "kind": "topic",
+      "label": "연장근로",
+      "highlights": [
+        {
+          "start": 35,
+          "end": 39,
+          "text": "고정ＯＴ"
+        }
+      ],
+      "clarifications": [
+        "실제 근무 시간대와 급여명세서의 수당 항목·금액이 어떻게 되나요?"
+      ],
+      "case_status": "success",
+      "law_refs": [
+        {
+          "law": "근로기준법",
+          "article": "제56조",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C56%EC%A1%B0"
+        },
+        {
+          "law": "근로기준법",
+          "article": "제48조",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C48%EC%A1%B0"
+        },
+        {
+          "law": "근로기준법",
+          "article": "제43조",
+          "url": "https://www.law.go.kr/법령/%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95/(20261008,21533,20260407)/%EC%A0%9C43%EC%A1%B0"
+        }
+      ],
+      "precedents": [
+        {
+          "case_no": "2022다227114",
+          "title": "임금·임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=615693"
+        },
+        {
+          "case_no": "2020다247190",
+          "title": "임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=600537"
+        },
+        {
+          "case_no": "2019다223389",
+          "title": "임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=241531"
+        },
+        {
+          "case_no": "2018다206899",
+          "title": "임금·임금·임금",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=239473"
+        },
+        {
+          "case_no": "2020도15393",
+          "title": "근로기준법위반·근로자퇴직급여보장법위반[1주간 12시간의 연장근로한도 위반 여부가 문제된 사건]",
+          "url": "https://www.law.go.kr/LSW/precInfoP.do?precSeq=238199"
+        }
+      ],
+      "administrative_cases": [
+        {
+          "case_no": "근로기준과-779",
+          "title": "1년간의 연장·야간·휴일근로시간을 계산하여 다음연도에 선택적 보상휴가를 부여하고 미사용분에 대하여 그 다음연도에 금전보상하는 내용의 노사합의가 유효한지",
+          "url": "https://www.law.go.kr/중앙부처1차해석/1%EB%85%84%EA%B0%84%EC%9D%98%20%EC%97%B0%EC%9E%A5%C2%B7%EC%95%BC%EA%B0%84%C2%B7%ED%9C%B4%EC%9D%BC%EA%B7%BC%EB%A1%9C%EC%8B%9C%EA%B0%84%EC%9D%84%20%EA%B3%84%EC%82%B0%ED%95%98%EC%97%AC%20%EB%8B%A4%EC%9D%8C%EC%97%B0%EB%8F%84%EC%97%90%20%EC%84%A0%ED%83%9D%EC%A0%81%20%EB%B3%B4%EC%83%81%ED%9C%B4%EA%B0%80%EB%A5%BC%20%EB%B6%80%EC%97%AC%ED%95%98%EA%B3%A0%20%EB%AF%B8%EC%82%AC%EC%9A%A9%EB%B6%84%EC%97%90%20%EB%8C%80%ED%95%98%EC%97%AC%20%EA%B7%B8%20%EB%8B%A4%EC%9D%8C%EC%97%B0%EB%8F%84%EC%97%90%20%EA%B8%88%EC%A0%84%EB%B3%B4%EC%83%81%ED%95%98%EB%8A%94%20%EB%82%B4%EC%9A%A9%EC%9D%98%20%EB%85%B8%EC%82%AC%ED%95%A9%EC%9D%98%EA%B0%80%20%EC%9C%A0%ED%9A%A8%ED%95%9C%EC%A7%80/(%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EA%B3%BC-779)"
+        },
+        {
+          "case_no": "근기 68207-1909",
+          "title": "A/S업무를 담당하는 근로자가 A/S업무 수행을 위해 이동하는 시간이 근로시간에 해당하는지",
+          "url": "https://www.law.go.kr/중앙부처1차해석/A%2FS%EC%97%85%EB%AC%B4%EB%A5%BC%20%EB%8B%B4%EB%8B%B9%ED%95%98%EB%8A%94%20%EA%B7%BC%EB%A1%9C%EC%9E%90%EA%B0%80%20A%2FS%EC%97%85%EB%AC%B4%20%EC%88%98%ED%96%89%EC%9D%84%20%EC%9C%84%ED%95%B4%20%EC%9D%B4%EB%8F%99%ED%95%98%EB%8A%94%20%EC%8B%9C%EA%B0%84%EC%9D%B4%20%EA%B7%BC%EB%A1%9C%EC%8B%9C%EA%B0%84%EC%97%90%20%ED%95%B4%EB%8B%B9%ED%95%98%EB%8A%94%EC%A7%80/(%EA%B7%BC%EA%B8%B0%2068207-1909)"
+        },
+        {
+          "case_no": "",
+          "title": "건설현장 일용근로자의 공휴일 유급수당 지급 관련 질의",
+          "url": "https://www.law.go.kr/중앙부처1차해석/%EA%B1%B4%EC%84%A4%ED%98%84%EC%9E%A5%20%EC%9D%BC%EC%9A%A9%EA%B7%BC%EB%A1%9C%EC%9E%90%EC%9D%98%20%EA%B3%B5%ED%9C%B4%EC%9D%BC%20%EC%9C%A0%EA%B8%89%EC%88%98%EB%8B%B9%20%EC%A7%80%EA%B8%89%20%EA%B4%80%EB%A0%A8%20%EC%A7%88%EC%9D%98"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script>
+  const { question, reference_date, issue_links: issues } = JSON.parse(document.getElementById("m2-data").textContent);
+  document.getElementById("snapshot-date").textContent = `M2 실조회 스냅샷 · 법령 기준일 ${reference_date}`;
+  const characters = Array.from(question);
+  const buttons = new Map();
+
+  function renderQuestion(spans) {
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+      const { start, end, text } = span;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < cursor
+          || end <= start || end > characters.length
+          || characters.slice(start, end).join("") !== text) continue;
+      fragment.append(characters.slice(cursor, start).join(""));
+      const mark = document.createElement("mark");
+      mark.textContent = text;
+      fragment.append(mark);
+      cursor = end;
+    }
+    fragment.append(characters.slice(cursor).join(""));
+    document.getElementById("question").replaceChildren(fragment);
+  }
+
+  function renderList(id, entries, label, emptyMessage) {
+    const list = document.getElementById(id);
+    list.replaceChildren();
+    if (!entries.length) {
+      const row = document.createElement("li");
+      row.textContent = emptyMessage;
+      list.append(row);
+      return;
+    }
+    for (const entry of entries) {
+      const row = document.createElement("li");
+      if (entry.url) {
+        const link = document.createElement("a");
+        link.href = entry.url;
+        link.textContent = label(entry);
+        row.append(link);
+      } else {
+        row.textContent = label(entry);
+      }
+      list.append(row);
+    }
+  }
+
+  function select(issue) {
+    for (const [id, button] of buttons) button.setAttribute("aria-pressed", String(id === issue.issue_id));
+    document.getElementById("selected").textContent = issue.label;
+    renderQuestion(issue.highlights);
+    renderList("laws", issue.law_refs, ref => `${ref.law} ${ref.article}`, "조회된 조문이 없습니다.");
+    renderList("clarifications", issue.clarifications, value => value, "확인 질문이 없습니다.");
+    const caseMessages = {
+      error: "사례 조회에 실패했습니다.",
+      not_requested: "사례 조회가 요청되지 않았습니다.",
+      empty: "조회된 사례가 없습니다."
+    };
+    renderList("cases", [...issue.precedents, ...issue.administrative_cases],
+      entry => [entry.case_no, entry.title].filter(Boolean).join(" · "),
+      caseMessages[issue.case_status] || "조회된 사례가 없습니다.");
+  }
+
+  for (const issue of issues) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = `issue-${issue.issue_id}`;
+    button.textContent = issue.label;
+    button.addEventListener("click", () => select(issue));
+    document.getElementById("issues").append(button);
+    buttons.set(issue.issue_id, button);
+  }
+  if (issues.length) select(issues[0]);
+</script>
+</html>

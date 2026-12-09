@@ -1,0 +1,20 @@
+{
+  "checked_on": "2026-12-07",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-1340P",
+  "logical_processors": 16,
+  "installed_ram_gib": 31.6,
+  "available_ram_gib_before_load": 14.7,
+  "gpu": "Intel(R) Iris(R) Xe Graphics",
+  "cuda_available": false,
+  "disk_free_gib_before_install": 301.1,
+  "python": "3.12.16",
+  "model_id": "ibm-granite/granite-docling-v2-2b",
+  "revision": "1188de9c73d1944d15bbd03ea8691fffe9d1ac09",
+  "weights_bytes": 5367138000,
+  "packages": {
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "transformers": "5.26.0",
+    "docling-core": "2.109.0"
+  }
+}

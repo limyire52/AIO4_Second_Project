@@ -1,0 +1,22 @@
+{
+  "note": "개념 조합 규칙(COMBINATIONS)을 만들 때 관찰한 블라인드 문항의 겹침 기록. 블라인드는 고정이라 고치지 않고 기록만 남기며, 여기에 없는 새 겹침이 생기면 --validate가 실패한다. 이 문항들의 결과는 조합 규칙과 무관한 검증값이 아니므로 지표에서 [blind-clean]으로 따로 센다.",
+  "recorded": [
+    "b-minor-working-hours: '18세' ← 조합 판별어(근로기준법 제69조)",
+    "b-pregnant-night-work: '임신' ← 조합 판별어(근로기준법 제70조)",
+    "b-unfair-dismissal-deadline: '구제' ← 조합 판별어(근로기준법 제28조)",
+    "b-collective-dismissal: '경영' ← 조합 판별어(근로기준법 제24조)",
+    "b-nursing-time: '수유' ← 조합 판별어(근로기준법 제75조)",
+    "b-nursing-time: '생후' ← 조합 판별어(근로기준법 제75조)",
+    "b-flexible-work-hours: '탄력' ← 조합 판별어(근로기준법 제51조)",
+    "b-wage-ledger-items: 조합 규칙이 근로기준법 제48조를 가리킵니다.",
+    "b-minor-working-hours: 조합 규칙이 근로기준법 제69조를 가리킵니다.",
+    "b-pregnant-night-work: 조합 규칙이 근로기준법 제70조를 가리킵니다.",
+    "b-unfair-dismissal-deadline: 조합 규칙이 근로기준법 제28조를 가리킵니다.",
+    "b-minimum-wage-inclusions: 조합 규칙이 최저임금법 제6조를 가리킵니다.",
+    "b-wage-payment-method: 조합 규칙이 근로기준법 제43조를 가리킵니다.",
+    "b-collective-dismissal: 조합 규칙이 근로기준법 제24조를 가리킵니다.",
+    "b-nursing-time: 조합 규칙이 근로기준법 제75조를 가리킵니다.",
+    "b-injury-medical-benefit: 조합 규칙이 산업재해보상보험법 제40조를 가리킵니다.",
+    "b-flexible-work-hours: 조합 규칙이 근로기준법 제51조를 가리킵니다."
+  ]
+}
