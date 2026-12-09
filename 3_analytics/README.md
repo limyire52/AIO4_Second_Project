@@ -1,5 +1,89 @@
 # M3 문서 추출 Tool
 
+## 근무일지 날짜·행 단위 추출
+
+기존 기본 Tool/CLI에서 근무일지·근태기록·출퇴근기록·근무기록·출근부를 읽으면
+`data.work_log`에 날짜·출근·퇴근·휴게 구간을 행 단위로 반환합니다. 공통 5개 키,
+기존 facts와 kind(contract/payslip/unknown), 공개 함수와 의존성은 유지합니다.
+근무일지는 기존 kind가 unknown일 수 있으며 work_log.applied/document_type으로 구분합니다.
+새 Agent나 API 호출은 추가하지 않았고, 법적 판단·연장근로 분류·수당 계산은 하지 않습니다.
+
+지원 입력은 날짜와 명시적 출근/퇴근/휴게 라벨이 있는 한 줄, 구간 표기(09:00~18:00),
+머리글이 있는 파이프/탭 표, 기존 DOCX 표, 날짜 토큰·열 머리글이 있는 OCR 표입니다.
+OCR은 평탄한 텍스트 순서보다 같은 행·열의 좌표를 사용하며 비고 열의 시각은 퇴근에 대입하지 않습니다.
+연도까지 있는 날짜를 기본으로 지원하고 월/일만 있으면 문서에 명시된 연도가 하나일 때만 연결합니다.
+연도·열·시각을 확정할 수 없으면 null과 확인 사유를 남깁니다.
+머리글 없는 표, 줄바꿈으로 행이 분리된 표, 날짜가 없거나 여러 개인 OCR 행은 완전 복원하지 않습니다.
+
+work_log.records의 각 행은 row_id, date/date_raw, check_in/check_out,
+check_in_day_offset/check_out_day_offset, breaks, page/row, source_location/token_ids,
+마스킹된 raw_text, extraction_method, needs_review/review_reasons를 포함합니다.
+row_id는 위치 기준·쪽(또는 DOCX 블록)·행 식별자이며 동일 날짜·시각의 반복 행도 보존합니다.
+DOCX의 page는 실제 인쇄 쪽수가 아닌 기존 논리 블록 번호이며 source_location에서 표·행을 확인합니다.
+
+익일/다음날/24:00이 명시된 퇴근은 다음날 후보로 기록하고 확인 필요로 표시합니다.
+퇴근 시각이 출근보다 이르지만 익일 표시가 없으면 자정 넘김 후보로만 표시하고 day_offset은 null입니다.
+복수 휴게시간은 모든 구간을 보존하고 multiple_breaks_confirmation을 표시합니다.
+breaks의 crosses_midnight/next_day_explicit은 해당 구간의 시각 관계와 명시 표현만 나타냅니다.
+퇴근 빈칸·누락은 missing_check_out과 null, 잘못된 시각은 invalid_check_out으로 구분합니다.
+같은 출퇴근 시각, 해석하지 못한 휴게 표기, OCR·DOCX의 행 대응도 확인 필요로 표시합니다.
+없는 휴게를 0분으로 가정하거나 날짜·퇴근 시각·실제 근로시간을 생성하지 않습니다.
+
+기록이 있으면 facts가 없어도 success일 수 있습니다. 확인 사유는 missing_inputs에도 반환합니다.
+페이지 읽기·시간 초과 시 기존 PDF 중간 결과 보존 경로에도 완료된 work_log 기록을 포함합니다.
+행 추출에 예외가 생기면 기존 facts를 보존하고 error로 표시합니다.
+통합 담당자는 work_log를 선택적 상세 정보로 처리하고 법령 매칭·계산 입력 확정은 중앙 Agent에서 수행합니다.
+
+## 급여 상세 추출과 선택적 OpenAI 연결
+
+기본 Tool은 로컬 분석을 유지합니다. `data.statement_details`에 문서 종류 후보,
+핵심 금액 후보 목록, 날짜, 지급·공제 항목과 산술 점검을 추가했습니다.
+날짜의 `payment_date`(지급일), `issue_date`(발행일), `pay_period`(귀속연월)는 별개입니다.
+항목에는 분류·명칭·금액·페이지·마스킹된 근거·확인 필요 여부가 있습니다.
+`arithmetic`은 기재 수치의 합계 관계만 점검하며 법적 지급 의무를 판단하지 않습니다.
+부분 인식·여러 금액 후보는 오류로 확정하지 않습니다. 기존 `kind`와 공통 응답 키는 유지합니다.
+
+12종 명세서 유형을 `statement_details.document_type`으로 구분하고 전용 금액 라벨을
+연결합니다. 문서 첫 표제를 본문의 수당 언급보다 우선하며 유형 후보·확인 필요 표시는 유지합니다.
+출장·휴업·휴가·요양의 시작/종료일, 퇴사·해고·재해·치유·사망일을 별도 날짜로 반환합니다.
+여비·가산임금·산재급여·연금·자격수당·조정 등의 분류 열도 항목 연결에 사용합니다.
+숫자가 여러 개인 행은 명시적인 금액 열로 좁히고, 근거가 없으면 자동 선택하지 않습니다.
+음수 조정 금액은 부호를 보존하며 원문 확인이 필요합니다. `z급`은 구분 열 머리글의
+위치 근거가 있을 때만 지급 후보로 연결합니다.
+개인정보 검사도 토큰 출현 위치를 사용하므로 사번 속 `0`과 별도 세액 `0`을 구분합니다.
+급여 외 11종은 각 3건의 무훼손 합성 PDF로 검증했습니다. 훼손 문서·실제 업무 서식이나
+모든 중복 행에 대한 정확도 보증은 아니며, 개인정보 자동 마스킹의 지원 범위도 동일합니다.
+
+훼손된 OCR 표는 일관된 글자 기울기가 확인되는 경우 연결용 좌표만 회전 보정합니다.
+`source_locations`에 공개하는 픽셀 좌표와 OCR 원문은 바꾸지 않습니다.
+긴 금액·날짜 라벨은 높은 유사도와 다른 필드와의 구분이 있을 때만 후보로 연결합니다.
+이때 숫자가 다른 라벨은 연결하지 않으며, `ocr_label_corrections`에 확인 필요 표시를 남깁니다.
+짧거나 모호한 라벨·읽히지 않는 숫자는 추측하지 않습니다. 단계 1~5의 평가는 동일한 12종
+내용에 훼손만 바꾼 60건의 개발 표본이며, 특히 심한 훼손의 OCR 결과는 원본 대조가 필요합니다.
+같은 이름·금액·페이지의 반복 기재는 중복 제거하므로 반복 지급 행의 개수는 원본 대조하세요.
+
+API 설정은 `C:\Second_Project\3_analytics\.env`에서 읽습니다. 기존 파일을 덮어쓰지 말고
+`OPENAI_API_KEY`, `M3_OPENAI_MODEL`을 추가하세요. 다른 경로는 `--env-file`로 지정합니다.
+환경변수가 파일보다 우선하며 `.env` 내용을 환경변수로 자동 주입하지 않습니다.
+기존 루트 `.gitignore`의 `.env` 규칙이 하위 파일에도 적용됩니다. 키를 코드·로그·채팅에 남기지 마세요.
+OpenAI 연결은 표준 라이브러리를 사용하므로 SDK 추가 설치가 필요 없습니다.
+
+```powershell
+# 로컬 검토용 마스킹 텍스트 생성. 기존 출력 파일은 덮어쓰지 않습니다.
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\precision.py "C:\문서\급여.pdf" --prepare-openai "$env:TEMP\payroll-review.txt"
+# 생성 파일을 직접 열어 이름·사번·주소 등 잔여 개인정보를 제거하고 검토한 다음 실행
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\precision.py "C:\문서\급여.pdf" --openai --reviewed-text "$env:TEMP\payroll-review.txt" --privacy-reviewed --timeout 60
+```
+
+키가 있어도 기본 Tool은 API를 호출하지 않습니다. 위의 명시적 요청은 실제 과금될 수 있습니다.
+전송하는 것은 검토·재마스킹한 텍스트뿐이며 PDF·이미지는 업로드하지 않습니다.
+Responses API에 `store=false`를 요청하지만 서비스의 별도 보관 정책까지 의미하지는 않습니다.
+마스킹은 지원 패턴에 한정되므로 검토 확인 플래그를 자동으로 켜지 마세요.
+API 결과는 `data.api_result`의 확인 필요 후보이며 `basic_result`를 자동 덮어쓰지 않습니다.
+인증·모델·네트워크·응답 근거 검증 실패 시 기본 결과를 보존합니다.
+`api_failure_stage`, `http_status`, 허용된 `api_error_code`만 진단에 사용하고 HTTP 본문은 출력하지 않습니다.
+프로그램에서는 `precision.analyze_document_with_openai`를 명시적으로 호출할 수 있습니다.
+
 `extract_document_facts(file_id, file_path=None)` 시그니처와 공통 응답 5개 키를 유지합니다.
 현재 기준 규칙 파일은 루트 `RULES.md`입니다. 이전 `GIT_RULES.md`는 없습니다.
 
@@ -22,19 +106,51 @@
 기존 공개 함수 이름·인자·공통 응답·CLI와 samples/tests의 실행 파일 이름을 유지했습니다.
 배포 설명은 이 문서 하단에 통합했습니다. reference·샘플·결과·테스트 자료는 보존합니다.
 
-## 실행
+## 기본 분석: 설치와 실행
 
-프로젝트 루트에서 공통 requirements의 패키지를 설치한 Python으로 실행합니다.
+아래 명령은 모두 PowerShell의 `C:\Second_Project`에서 실행합니다.
+현재 기본 환경은 `3_analytics/.venv`, 선택 Granite 환경은 그 안의
+`granite-runtime`이며 둘 다 Python 3.12.16입니다. 실행 파일을 직접 지정하므로
+가상환경 활성화는 필요하지 않습니다. 현재 기본 환경에는 pip 모듈이 없으므로
+`python -m pip` 대신 설치된 `uv`의 `uv pip`를 사용합니다.
+
+### 새 PC에서 기본 환경 설치
+
+Python 3.12와 uv를 먼저 준비하고 `uv --version`으로 확인합니다.
+아래 환경 생성은 `.venv`가 없는 새 PC에서만 실행합니다.
+기존 환경에는 생성 명령을 다시 실행하지 말고 다음 실행 절차를 사용합니다.
 
 ```powershell
-python 3_analytics/extract.py "실제 문서 경로" --file-id f_local_001
+Set-Location C:\Second_Project
+uv venv .\3_analytics\.venv --python 3.12
+uv pip install --python .\3_analytics\.venv\Scripts\python.exe -r .\3_analytics\requirements.txt --cache-dir .\3_analytics\.venv\uv-cache
 ```
 
-M3 전용 가상환경을 사용한다면:
+`3_analytics/requirements.txt`는 M3 단독 분석·테스트에 필요한 설치 명세입니다.
+루트 `requirements.txt`는 팀 공통 명세로 별도 관리합니다. Granite 추가 패키지는
+기본 설치에 포함하지 않습니다. 기본 분석은 OpenAI·LangSmith API 키가 필요 없습니다.
+OCR 모델이 없는 PC에서는 첫 OCR 실행에 모델 다운로드와 인터넷 연결이 필요합니다.
+
+### 현재 설치된 기본 환경에서 실행
 
 ```powershell
-.\3_analytics\.venv\Scripts\python.exe .\3_analytics\extract.py "실제 문서 경로"
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\extract.py .\3_analytics\samples\privacy_contract.pdf --file-id f_local_001
+# 실제 문서를 사용할 때는 PDF 경로를 자신의 파일 경로로 교체
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\extract.py "C:\문서\근로계약서.pdf" --file-id f_local_001
 ```
+
+두 번째 경로는 예시이므로 실제 파일이 있어야 합니다. 결과는 터미널의 JSON에서
+`status`, `data.facts`, `missing_inputs`, `error`를 확인합니다.
+
+### 설치 상태와 회귀 테스트 확인
+
+```powershell
+uv pip check --python .\3_analytics\.venv\Scripts\python.exe --cache-dir .\3_analytics\.venv\uv-cache
+.\3_analytics\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --basetemp=3_analytics/.venv/readme-test-tmp 3_analytics/tests
+```
+
+실제 OCR 통합 테스트까지 포함하려면 테스트 전에 `$env:RUN_OCR_INTEGRATION = "1"`을
+설정하고 끝난 뒤 `Remove-Item Env:\RUN_OCR_INTEGRATION`으로 해제합니다.
 
 CLI는 원문 전체 대신 마스킹 후 추출한 근로 관련 사실만 표시합니다.
 제품 코드에는 고정 샘플 응답이 없습니다. 계산은 `calc.py`에서 별도 수행합니다.
@@ -43,8 +159,9 @@ CLI는 원문 전체 대신 마스킹 후 추출한 근로 관련 사실만 표�
 
 1. Input: Pydantic으로 파일 ID·경로 검사. ID만 받으면 경로 보완 요청.
 2. _validate_file: PDF/JPG/JPEG/PNG/DOCX·20MB 제한과 형식별 검사.
-3. _read_document: PDF는 기존 PyPDFLoader, 이미지는 OCR, DOCX는 본문·표 읽기.
+3. _read_document: PDF는 pypdf 직접 추출, 이미지는 OCR, DOCX는 본문·표 읽기.
 4. PDF 텍스트가 없는 페이지와 이미지는 기본 RapidOCR PP-OCRv5 한국어 모델로 읽기.
+   일부 텍스트와 큰 이미지가 함께 있으면 기존 결과를 보존하고 OCR 확인 대상으로 표시.
 5. _mask_pages: 이름·주민번호·전화·이메일·계좌·주소의 지원 패턴 가리기.
    페이지에서 발견한 이름은 다른 페이지에서도 가립니다.
 6. _facts: 마스킹된 텍스트에서 임금·시간·기간을 규칙으로 추출.
@@ -98,7 +215,7 @@ DOCX의 삽입 이미지·텍스트 상자·특수 콘텐츠·중첩 표·각주
 결과는 samples/results/document_formats의 png_analysis.json / jpg_analysis.json /
 docx_analysis.json에 저장됩니다. facts의 월급 2500000원, 마스킹 여부,
 source_format/location_basis/source_locations, reader_backend를 확인하세요.
-기본 분석에는 추가 패키지·OpenAI 키가 필요하지 않습니다.
+기본 의존성 설치 후에는 형식별 추가 패키지·OpenAI 키가 필요하지 않습니다.
 
 ## 선택 기능: Granite Docling V2 2B
 
@@ -141,16 +258,45 @@ script는 로딩 시간·분석 시간·최대 작업 메모리·월급 추출·
 environment.json은 실제 PC·설치 버전 기록, png_analysis.json은 마스킹된 공통 응답,
 report.json은 성공 여부·처리 시간·최대 작업 메모리 기록입니다.
 
-실제 Granite를 시험하려면 별도 환경을 기존 무시 대상 .venv 아래에 만듭니다(uv 사용).
+### 새 PC에서 선택 Granite 환경 설치
+
+기본 환경 설치 후 별도 환경이 없을 때만 첫 줄을 실행합니다.
+CPU용 Torch를 먼저 설치하고 M3 기본 명세와 Granite 추가 명세를 함께 설치합니다.
+다음은 새 환경을 구성하는 명령이며, 현재 설치된 환경의 버전을 변경하라는 뜻이 아닙니다.
 
 ```powershell
 uv venv .\3_analytics\.venv\granite-runtime --python .\3_analytics\.venv\Scripts\python.exe
-  uv pip install --python .\3_analytics\.venv\granite-runtime\Scripts\python.exe torch==2.15.0 torchvision==0.29.2 --index https://download.pytorch.org/whl/cpu
-uv pip install --python .\3_analytics\.venv\granite-runtime\Scripts\python.exe -r requirements.txt -r .\3_analytics\requirements-granite.txt
-  .\3_analytics\.venv\granite-runtime\Scripts\hf.exe download ibm-granite/granite-docling-v2-2b --revision 1188de9c73d1944d15bbd03ea8691fffe9d1ac09 --local-dir .\3_analytics\.venv\granite-model
+uv pip install --python .\3_analytics\.venv\granite-runtime\Scripts\python.exe torch==2.15.0 torchvision==0.29.2 --index https://download.pytorch.org/whl/cpu --cache-dir .\3_analytics\.venv\uv-cache
+uv pip install --python .\3_analytics\.venv\granite-runtime\Scripts\python.exe -r .\3_analytics\requirements.txt -r .\3_analytics\requirements-granite.txt --cache-dir .\3_analytics\.venv\uv-cache
+.\3_analytics\.venv\granite-runtime\Scripts\hf.exe download ibm-granite/granite-docling-v2-2b --revision 1188de9c73d1944d15bbd03ea8691fffe9d1ac09 --include "*.json" --include "*.jinja" --include "*.safetensors" --local-dir .\3_analytics\.venv\granite-model --cache-dir .\3_analytics\.venv\hf-cache
+```
+
+### 현재 설치된 Granite 환경에서 직접 실행
+
+이미 환경과 모델이 있으면 재설치·재다운로드 없이 아래만 실행합니다.
+
+```powershell
 $env:M3_GRANITE_MODEL_DIR = (Resolve-Path .\3_analytics\.venv\granite-model).Path
 $env:M3_GRANITE_DEVICE = "cpu"
 .\3_analytics\.venv\granite-runtime\Scripts\python.exe -B .\3_analytics\extract.py .\3_analytics\samples\privacy_contract.png --ocr-backend granite
+```
+
+이 명령은 기본 분석과 별개인 직접 실험이며 CPU에서 수 분 걸릴 수 있습니다.
+기본 결과를 보존하며 비교하려면 아래 `precision.py --run` 절차를 사용합니다.
+
+### 2026-12-08 로컬 설치 대조 결과
+
+기본 환경의 기본 명세 설치를 `uv pip install ... --dry-run --offline`으로 검증했을 때
+변경 예정 패키지가 없었습니다. 현재 기본 환경에는 과거 IDE 확인용 Granite 패키지도
+설치되어 있지만 기본 분석에서는 이를 불러오지 않습니다.
+Granite 환경의 CPU Torch 설치도 변경 예정이 없었습니다.
+후속 설치 작업에서 Granite 환경의 NumPy를 2.5.4 → 2.5.5로 맞추고
+reportlab 4.4.9를 추가했습니다. 두 명세를 함께 적용하는 dry-run 결과도
+변경 예정 패키지가 없으며, 설치된 패키지의 호환성 검사를 통과했습니다.
+두 requirements 파일의 버전은 변경하지 않았습니다.
+
+```powershell
+uv pip check --python .\3_analytics\.venv\granite-runtime\Scripts\python.exe --cache-dir .\3_analytics\.venv\uv-cache
 ```
 
 공식 예제의 최소 Transformers 버전은 5.23.0입니다. 장치별 Torch 설치와 메모리·처리 시간은
@@ -205,6 +351,22 @@ automatic_overwrite=false이고 기본 facts를 수정하거나 계산 입력으
 실패·시간 초과·사용 중·서버 설정 누락에도 basic_result는 남습니다.
 precision_state에서 completed/incomplete/disabled/unavailable/busy/timed_out/failed 등을 구분합니다.
 분석 중 파일이 바뀌면 비교하지 않습니다. M1은 업로드 원본을 변경 불가하게 관리해야 합니다.
+
+원본 SHA-256은 기본 분석 **시작 전**에 만들고, 기본 분석 직후·정밀 분석 직전·
+정밀 실행 슬롯 획득 후 프로세스 시작 직전·정밀 분석 직후·비교 결과 반환 전에 확인합니다.
+정밀 분석 후 해시를 새 기준으로 삼지 않고 최초 해시와 계속 대조합니다.
+해시를 읽는 동안 파일 식별 정보·크기·수정 시각이 바뀌어도 변경으로 처리합니다.
+
+변경 감지는 status=error, data.precision_state=source_changed로 반환합니다.
+삭제·권한 오류 등으로 해시를 확인하지 못하면 source_unavailable로 반환합니다.
+두 경우 모두 data.basic_result의 기존 facts·쪽 번호·마스킹·부분 실패 정보를 그대로 보존하고,
+precision_result와 comparison은 null, automatic_overwrite는 false로 유지합니다.
+오류·missing_inputs에는 원본 재확인·재업로드를 안내하고 예외 원문·파일 경로는 복제하지 않습니다.
+정밀 작업 자체가 시간 초과나 오류로 끝나도 원본 변경 여부를 확인합니다.
+기본 분석 전부터 원본을 읽지 못한 경우에는 보존할 기본 결과가 없습니다.
+
+해시 검사는 검사 시점의 내용을 대조하는 방식입니다. 검사 사이에 변경됐다가 같은 내용으로
+복구되는 모든 상황을 감지하는 파일 잠금은 아니므로 M1의 원본 불변 보관도 함께 필요합니다.
 
 모델을 다시 실행하지 않는 빠른 차이 확인:
 
@@ -606,7 +768,7 @@ $env:RUN_OCR_INTEGRATION = "1"
 Remove-Item Env:\RUN_OCR_INTEGRATION
 ```
 
-사용 기술: Pydantic, PyPDFLoader/pypdf, RapidOCR/ONNX Runtime, pypdfium2/Pillow, pytest.
+사용 기술: Pydantic, pypdf, RapidOCR/ONNX Runtime, pypdfium2/Pillow, pytest.
 공통 requirements에 이미 있는 의존성만 사용합니다. 테스트용 PDF 제작에는 Codex의
 번들 ReportLab만 사용했으며 제품 실행에 ReportLab은 필요하지 않습니다.
 
@@ -807,7 +969,8 @@ ZIP의 라벨별 표현 목록·근접 값 탐색 구조를 참고했고 외부 
 
 같은 페이지·field·단위·값이 같으면 별칭 때문에 facts를 중복 추가하지 않습니다.
 값이 다르면 기존 값을 덮어쓰지 않고 모두 보존하며 관련 값에 확인 필요를 표시합니다.
-별칭이 미적용·종전·폐기·예시 문맥에 있으면 후보에서 제외하고 warnings에 남깁니다.
+금액의 미적용·과거·폐기·예시 문맥은 표준 라벨과 별칭에 같은 규칙을 적용합니다.
+미지급·미정산 금액은 과거 문맥이 있어도 확인 필요 후보로 보존합니다.
 금액의 천 단위 쉼표와 만원 단위는 기존 MONEY/_value 처리를 재사용합니다.
 문서에 없는 값을 추정하지 않으며, 다른 항목명을 건너뛰어 다음 숫자를 가져오지 않습니다.
 표의 공간상 셀 대응·복잡한 문맥 해석은 이번 기능에 포함하지 않습니다.
@@ -850,7 +1013,8 @@ OCR 호출로 받습니다. 공개 읽기 함수는 문자열과 호환되는 �
 `linked`는 좌표상 연결 후보가 하나라는 뜻입니다. OCR facts는 여전히 `needs_review=true`이며
 법적 성격이나 계산 입력이 확정됐다는 뜻이 아닙니다. `needs_review`는 해석·점수·연결 확인 필요,
 `excluded`는 미적용·과거·예시 문맥으로 해당 좌표 연결을 제외했다는 뜻입니다.
-기존 텍스트 후보는 보존하며, 다른 금액을 발견하면 함께 반환하고 경고합니다.
+다른 유효 금액을 발견하면 기존 텍스트 후보와 함께 보존하고 경고합니다.
+명시적인 미적용 금액으로 확인한 경우에는 텍스트·좌표 경로 모두 facts에서 제외합니다.
 따라서 모호한 좌표 연결에 선택값이 없어도 이전 텍스트 후보가 facts에 있을 수 있습니다.
 계산의 기존 confirmed_fact_fields 확인 절차는 유지합니다.
 
@@ -869,3 +1033,168 @@ OCR 호출로 받습니다. 공개 읽기 함수는 문자열과 호환되는 �
 본봉·월급 2개는 위치상 단일 연결, 잔업대·심야대·특근대 3개는 의미 확인 필요였습니다.
 정확도 상승을 증명하는 수치는 아니며, 다중 후보·점수 누락·낮은 점수·다른 행·기존 값 충돌은 별도 테스트로 검증합니다.
 실제 처리 시간과 동일 OCR 결과의 후처리 20회 평균은 보고서에 기록합니다.
+
+### OCR 좌표 경로의 마스킹 재노출 방지
+
+좌표 연결 전에 기존 NAME/SENSITIVE/식별번호 규칙을 OCR 토큰에도 적용합니다.
+문서 전체·페이지별 토큰 문맥에서 마스킹 범위와 겹치는 토큰은 연결용 텍스트를 비워
+금액 후보, facts.raw_text, table_links.candidates/value로 재노출되지 않게 합니다.
+여러 토큰으로 분리된 식별번호와 다른 페이지에서 발견한 이름도 검사합니다.
+동일 문자열이 개인정보 문맥에도 등장하면 보수적으로 해당 토큰을 제외할 수 있습니다.
+제외 사실은 개인정보 값 없이 warnings에 표시하고 위치에는 기존 좌표·인식 점수만 남깁니다.
+입력 토큰 객체는 변경하지 않으며, 정상 금액·페이지·좌표·공통 응답 필드는 유지합니다.
+
+이 수정은 기존 마스킹 대상의 OCR 좌표 경로 재노출을 막는 범위입니다.
+라벨 없는 이름 등 기존 마스킹 규칙의 미탐지 문제를 모두 해결한 것은 아닙니다.
+masked=true와 privacy_review_required=true의 의미 및 외부 전송 전 확인 경계는 유지합니다.
+
+### 복합 이름 라벨 마스킹
+
+`extract.py`의 NAME_LABEL은 '근로자 성명', '대표자 성명', '직원 이름', '사용자 성명' 같은
+긴 라벨을 짧은 라벨보다 먼저 인식합니다. 라벨 내 공백·줄바꿈과 (갑)/(을) 표기를 처리하며,
+기존 '성명/직원명/이름/대표자/근로자' 형식도 유지합니다.
+이름 후보 수집을 `_name_candidates`에서 재사용하여 텍스트 마스킹과 OCR 좌표 보호에 같은 기준을 적용합니다.
+라벨 단어 자체는 이름으로 등록하지 않고, 미작성 이름 다음의 '기본급: 금액' 같은 기재도 이름 후보에서 제외합니다.
+확인된 이름은 같은 문서의 다른 페이지·DOCX 블록에서도 가립니다.
+공통 응답·facts·CLI·정상 금액 및 시간 추출·privacy_review_required 표시를 유지합니다.
+한글 및 기존 패턴에 맞는 영문 이름을 대상으로 하며, 라벨 없는 이름·모든 언어의 이름 탐지를 보장하지 않습니다.
+
+### 미적용·과거 금액과 미지급 금액 구분
+
+`extract.py`의 `_amount_context`와 `_amount_state`를 표준 라벨·동의어·OCR 좌표 연결에서 재사용합니다.
+대상 금액의 행·절과 인접 항목을 구분해, 같은 문서의 다른 현재 금액까지 제외하지 않도록 합니다.
+
+- 미적용·종전·과거·변경 전·폐기·예시·참고용으로 명시된 금액은 facts에서 제외하고 사유만 warnings에 남깁니다.
+- 미지급·미정산·체불 표현이 있으면 과거 문맥이 함께 있어도 금액을 보존하고 needs_review=true로 표시합니다.
+- '미적용 아님', 적용 여부 확인 필요, 기존·이전 금액처럼 해석이 불명확한 경우도 확인 필요 후보로 보존합니다.
+- 같은 페이지에서 과거 금액과 현재 금액이 함께 나오면 각각의 인접 문맥을 검사합니다.
+- OCR에서 제외된 금액이 좌표 경로로 다시 추가되지 않게 페이지 텍스트의 상태도 함께 확인합니다.
+  같은 금액에 여러 적용 문맥이 있거나 텍스트와 좌표 문맥이 다르면 자동 제외·선택 대신 확인 필요로 남깁니다.
+
+예: '종전 기본급 240만원 / 현재 본봉 250만원'은 현재 250만원 후보만,
+'종전 미지급 기본급 240만원'은 확인 필요 240만원 후보를 반환합니다.
+여기서 '미지급'은 문서에 적힌 표현이며 실제 체불·지급 의무를 판정한 결과가 아닙니다.
+제외된 금액의 좌표 후보는 table_links의 excluded 상태로 추적할 수 있지만 일반 facts로 사용하지 않습니다.
+모든 금액이 제외되면 기존 empty 상태를 사용합니다. 공통 5개 키·공개 함수·CLI·의존성은 유지합니다.
+복잡한 자연어의 적용 범위를 모두 이해하는 기능은 아니므로 원문 및 확인 필요 사유를 대조해야 합니다.
+
+### 같은 항목의 서로 다른 금액
+
+`extract.py`의 `_mark_amount_conflicts`가 표준 라벨·동의어·OCR 좌표 연결을 마친 금액 후보를
+field별로 확인합니다. 페이지나 DOCX 블록이 달라도 같은 항목에 서로 다른 금액·단위가 있으면
+해당 항목의 모든 facts에 needs_review=true를 표시하고 warnings에 확인 사유를 한 번 남깁니다.
+기간별 정상적인 금액 차이일 수도 있으므로 오류·위법으로 단정하지 않습니다.
+
+원래 값·단위·raw_text·페이지·추출 방법·목록 순서를 보존하며 최신값·최대값·첫 값을 자동 선택하지 않습니다.
+Decimal 비교로 '250만원'과 '2,500,000.00원'을 같은 금액으로 봅니다. 비교를 위한 정규화가 원래 값을 바꾸지는 않습니다.
+기본급과 월급처럼 field가 다르면 서로 상충한다고 묶지 않습니다.
+명시적 미적용·과거 금액을 제외한 뒤 최종 후보를 검사하며, 기존 OCR·동의어의 확인 필요 표시도 유지합니다.
+새 응답 키·의존성·공개 함수는 추가하지 않았습니다. 기존 공통 5개 키와 facts 형식을 사용합니다.
+계산은 기존 절차대로 확인된 값이 필요하며, confirmed_fact_fields에 항목명을 넣었더라도 서로 다른 금액을 자동 채택하지 않습니다.
+
+### 일반 근로시간과 별도 시간 항목의 구분
+
+`extract.py`의 RULES.work_hours는 소정근로시간·근로시간·근무시간·출퇴근시간을 읽습니다.
+소정근로시간은 짧은 근로시간 라벨보다 먼저 인식해 raw_text에 전체 라벨을 보존합니다.
+`_general_work_hours_label`은 바로 앞의 연장·야간·휴일·초과·잔업·특근 수식어를 확인하여
+이런 별도 항목을 일반 work_hours로 잘못 추출하지 않게 합니다.
+붙임·공백·줄바꿈과 괄호/표 구분자로 분리된 수식어도 확인하며, 제외 사유는 warnings에 남깁니다.
+같은 문서에 정상 근로시간과 연장근로시간이 있으면 정상 근로시간만 work_hours로 반환합니다.
+휴게시간·임금·페이지 정보·마스킹·OCR 확인 필요 표시·공통 응답은 유지합니다.
+연장·야간·휴일 시간의 새 fact를 추정하거나 이를 계산 입력으로 자동 변환하지 않습니다.
+별도 시간만 있고 다른 지원 사실이 없으면 기존 empty 상태를 사용합니다.
+이 규칙은 라벨의 명시적인 수식어 구분이며, 복잡한 자연어에서 근로시간의 법적 성격을 판단하지 않습니다.
+
+### 서식 점검 실패 시 facts 보존
+
+`extract.py`는 읽기·마스킹·사실 추출 이후의 계약서 점검, 급여명세서 점검,
+정밀 분석 제안을 각각 분리해 실행합니다. 자료 누락·해시 불일치·손상 JSON·점검 응답 형식 오류가
+발생해도 이미 추출한 facts·페이지·위치·마스킹 표시와 성공한 다른 점검 결과를 보존합니다.
+점검 모듈 자체를 불러오지 못한 경우에도 추출 결과는 유지합니다.
+
+부분 실패는 최상위 status=error, 일반화된 error, missing_inputs, data.warnings로 표시합니다.
+실패한 review는 applied=false, document_status=unreadable, items=[]와 자료 점검 실패 사유를 반환합니다.
+여기서 unreadable은 해당 점검을 완료하지 못했다는 뜻이며 원본 문서를 못 읽었다는 뜻으로 단정하면 안 됩니다.
+점검 실패를 항목 누락·법적 위반으로 바꾸거나, 실패한 점검의 항목을 정상 결과처럼 생성하지 않습니다.
+원문·경로가 포함될 수 있는 예외 메시지를 출력하지 않고 점검 종류와 예외 타입만 로그에 남깁니다.
+마스킹 실패나 읽기·추출 자체의 예외를 무조건 성공으로 바꾸는 기능은 아닙니다.
+전체 점검에 실패하고 facts가 없어도 empty로 숨기지 않고 error를 유지합니다.
+계산 Tool의 기존 '성공한 문서 응답만 입력 후보로 사용' 경계도 변경하지 않았습니다.
+
+### 기본 분석 시간 제한·동시 실행 제한
+
+`extract_document_facts`와 기본 `extract.py` CLI는 별도 Python 프로세스에서 분석합니다.
+PDF·OCR뿐 아니라 같은 기본 Tool로 읽는 이미지·DOCX에도 실행 제한을 적용합니다.
+공개 함수 인자·기존 실행 명령·공통 응답 5개 키·의존성 버전은 유지합니다.
+
+| 환경 변수 | 기본값 | 의미 |
+| --- | --- | --- |
+| M3_BASIC_TIMEOUT_SECONDS | 120 | 프로세스 시작부터 완료까지 제한 초, 정수 1~1800 |
+| M3_BASIC_MAX_CONCURRENT | 2 | 같은 기본 작업 경로의 동시 실행 수, 정수 1~8 |
+| M3_BASIC_WORK_DIR | 3_analytics/.venv/basic-work | 슬롯 잠금 파일을 두는 쓰기 가능한 경로 |
+
+```powershell
+$env:M3_BASIC_TIMEOUT_SECONDS = "120"
+$env:M3_BASIC_MAX_CONCURRENT = "2"
+.\3_analytics\.venv\Scripts\python.exe -B .\3_analytics\extract.py .\3_analytics\samples\privacy_contract.pdf
+```
+
+PDF는 각 페이지 처리가 끝날 때 마스킹·사실 추출·서식 점검을 거친 중간 응답을
+프로세스 간 파이프로 전달합니다. 원문이나 OCR 토큰 텍스트를 체크포인트 파일에 저장하지 않습니다.
+시간 초과 시 실행 중인 자식 프로세스 트리를 종료하고, 마지막 완결된 중간 응답의
+facts·실제 쪽 번호·OCR 위치 정보를 보존하여 status=error로 반환합니다.
+error·missing_inputs·data.warnings에 중단 사유를 표시하고, 미완료 페이지를 누락으로 확정하지 않습니다.
+페이지 내부에서 아직 처리 중이던 내용은 복구하지 않으며, 완료된 체크포인트가 없으면 data={}입니다.
+이미지·DOCX는 현재 전체 읽기 단위이므로 완료 전 중단 시 페이지별 중간 결과가 없습니다.
+
+슬롯이 모두 사용 중이면 작업을 새로 시작하지 않고 error와 재시도 안내를 반환합니다.
+자식 작업 종료·정리 후 슬롯을 반환하며, 종료 정리에는 제한 시간 외에 추가 시간이 들 수 있습니다.
+OS 파일 잠금은 같은 호스트·동일 작업 경로를 사용하는 프로세스 사이에서 공유됩니다.
+모든 API 워커가 동일한 슬롯 수와 작업 경로를 사용해야 합니다. 여러 서버·컨테이너 전체의
+작업 수 제한이나 대기열은 배포 담당자가 별도로 구성해야 합니다.
+읽기 전용 배포 환경에서는 M3_BASIC_WORK_DIR과 OCR 모델 캐시 경로를 쓰기 가능한 위치로 설정합니다.
+API·프록시·화면 요청 시간 제한도 함께 맞춰야 하며, 오래 걸리는 요청에는 작업 상태 조회 방식을 권장합니다.
+
+요청별 프로세스 격리로 시작 비용과 OCR 모델 재로딩 비용이 추가됩니다.
+기본 분석에서 Granite 모델은 실행하지 않으며, Granite 정밀 분석의 기존 제한·잠금은 별도로 유지합니다.
+개발용 `--ocr-backend granite` 직접 실험 경로에는 이 기본 실행 제한을 적용하지 않습니다.
+테스트는 읽기 규칙 단위 검사와 실제 프로세스의 시간 초과·종료·교차 프로세스 잠금을 구분해 검증합니다.
+
+### 일부 텍스트가 있는 스캔 PDF의 OCR 확인
+
+비어 있지 않은 PDF 페이지는 기존 텍스트 추출을 유지합니다. 공백 제외 80자 이하이거나
+대체 문자(�)가 3개 이상인 페이지에 가로·세로 각각 400픽셀 이상, 총 25만 화소 이상의
+이미지가 있으면 OCR 확인 후보로 표시합니다. 일반 이미지와 Form 안의 이미지 자원을
+최대 4단계까지 확인하며, 이미지 디코딩·OCR·Granite 추론을 자동 실행하지 않습니다.
+짧은 텍스트만 있는 페이지나 작은 로고만 있는 페이지는 이 사유로 표시하지 않습니다.
+이미지 자원 확인 자체가 실패하면 기존 텍스트를 보존하고 수동 확인 대상으로 표시합니다.
+
+기존 facts의 값·근거·쪽 번호·text 추출 방식을 유지하고 해당 쪽의 needs_review를 true로 표시합니다.
+source_locations[].ocr_review, missing_inputs, precision_suggestion의 partial_text_ocr_review와
+target_pages에서 확인할 쪽을 찾을 수 있습니다. 공통 5개 키와 공개 함수·CLI는 유지합니다.
+이 제안만으로 status를 error로 변경하지 않으며, facts가 없으면 empty일 수 있으므로
+Agent·화면은 success뿐 아니라 empty 응답의 확인 항목과 정밀 분석 제안도 확인해야 합니다.
+판별 기준은 휴리스틱이며 모든 혼합 PDF의 미인식 내용을 찾아낸다는 의미는 아닙니다.
+확인 후 기존 정밀 분석 도구로 비교할 수 있고, 기본 결과는 자동 교체하지 않습니다.
+
+### LangChain 지원 종료 경고 처리
+
+PyPDFLoader import에서 발생하던 langchain-community의 DeprecationWarning을 확인했습니다.
+경고 필터로 숨기지 않고, 기존 로더 내부와 동일한 pypdf의 plain 텍스트 추출을 직접 사용하도록 변경했습니다.
+페이지 단위 추출, 빈 페이지 RapidOCR, 1부터 시작하는 쪽 번호, OCR 좌표 전달과 파일 닫기 처리를 유지합니다.
+기본 PDF 경로는 LangChain·Torch·Granite를 import하지 않습니다.
+이미 설치되어 있는 pypdf를 사용하므로 패키지 추가·업그레이드는 하지 않았습니다.
+팀 공통 설치 명세와의 관계를 유지하기 위해 기존 requirements의 LangChain 항목도 이번에 삭제하지 않았습니다.
+### 고훼손 PDF·이미지의 선택적 OpenAI 이미지 보완
+
+`analyze_document_images_with_openai`는 기본 분석을 유지하면서 검토한 마스킹 PNG만 Responses API에 전송합니다. 훼손 단계는 실제 문서에서 자동 판별하지 않으므로, 누락이 있는 문서를 선택하여 명시적으로 실행합니다. `.env`의 기존 OpenAI 키·모델을 사용합니다.
+
+1. 개인정보 영역을 직접 확인하고 쪽별 좌표 JSON을 작성합니다. 좌표는 `[왼쪽, 위, 오른쪽, 아래]`, 범위는 0~1입니다. 예: `{"1":[[0,0,1,0.25],[0.4,0.88,1,1]]}`. 예시 좌표를 실제 문서에 그대로 적용하지 마세요.
+2. `python precision.py 문서.pdf --prepare-images 검토폴더 --redactions 좌표.json`으로 로컬 마스킹 초안을 만듭니다. 전송은 없습니다. 생성된 모든 PNG에서 개인정보가 제거됐는지 확인합니다. 최대 3쪽을 지원합니다.
+3. `python precision.py 문서.pdf --openai-images 검토폴더/review.json --privacy-reviewed --timeout 120`으로 실행합니다. 기본값은 `3_analytics/.env`이고 `--env-file`로 바꿀 수 있습니다.
+
+이미지·원본 해시, 마스킹 영역의 검은색 픽셀, 쪽·경로·크기를 검증합니다. 승인 PNG에서만 전체 페이지와 겹치는 확대 뷰를 만들고 메타데이터를 제거합니다. 원본 PDF나 원시 OCR 텍스트는 이미지 요청에 포함하지 않습니다. 단, 지정 영역 밖의 개인정보까지 자동으로 탐지·제거했다는 보장은 없으므로 이미지 검토가 필수입니다. 자동 재시도는 하지 않습니다.
+
+응답의 `basic_result`는 보존하고 `api_result`와 `supplemented_details`에 후보를 제공합니다. 충돌 금액·날짜는 두 후보를 유지하며 `conflicts`에 수동 확인을 표시합니다. 모든 API 후보는 `needs_review=true`입니다. 이미지 근거 문구는 모델 자신의 전사 결과이며, 픽셀과 일치함을 독립적으로 검증한 값이 아닙니다. 숫자 토큰·날짜·좌표 검사는 있지만 환각을 완전히 차단하지 못합니다. 외부 API 비용·응답 시간은 `usage`와 모델에 따라 달라집니다. 호출 실패 시에도 기본 결과를 보존합니다.
+
+이미지 경로는 `M3_OPENAI_VISION_MODEL`로 별도 모델을 지정할 수 있으며 기본값은 `gpt-4.1-mini`입니다. 같은 이름의 환경변수가 `.env`보다 우선합니다. 기존 `M3_OPENAI_MODEL`은 텍스트 API 경로에 계속 적용합니다. 실제 `.env`와 API 키는 코드 변경 과정에서 수정하지 않습니다.

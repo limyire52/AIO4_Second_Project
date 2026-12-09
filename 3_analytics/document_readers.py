@@ -194,3 +194,25 @@ def recognize_image(path: Path) -> str:
                     background.paste(rgba, mask=rgba.getchannel("A"))
                     background.thumbnail((3000, 3000), Image.Resampling.LANCZOS)
                     return _recognize_with_positions(background)
+
+
+def render_review_pages(path,pages):
+    """전송 검토용 로컬 RGB 렌더. 메타데이터·원본 PDF 바이트는 포함하지 않는다."""
+    import pypdfium2 as pdfium
+    from PIL import ImageOps
+    if path.suffix.lower()=='.pdf':
+        with pdfium.PdfDocument(str(path)) as pdf:
+            if any(type(n) is not int or not 1<=n<=len(pdf) for n in pages):raise ValueError('검토 쪽 번호 오류')
+            for number in pages:
+                with closing(pdf[number-1]) as page:
+                    scale=min(200/72,3000/max(page.get_size()))
+                    with closing(page.render(scale=scale)) as bitmap:
+                        with bitmap.to_pil() as image:yield number,image.convert('RGB')
+    else:
+        if pages!=[1]:raise ValueError('이미지는 1쪽만 지원합니다.')
+        with Image.open(path) as source:
+            with ImageOps.exif_transpose(source) as oriented:
+                image=Image.new('RGB',oriented.size,'white')
+                with oriented.convert('RGBA') as rgba:image.paste(rgba,mask=rgba.getchannel('A'))
+                image.thumbnail((3000,3000),Image.Resampling.LANCZOS)
+                yield 1,image

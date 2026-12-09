@@ -8,6 +8,20 @@ from test_extract import ROOT, load, assert_contract, m3
 calc = load(ROOT / "3_analytics/calc.py", "test_m3_calc")
 
 
+def test_conflicting_extracted_salary_is_not_auto_selected_even_if_field_confirmed():
+    document=m3._result(['근로계약서\n월급 250만원','월 보수 300만원'],['text','text'],[])
+    original=deepcopy(document)
+    v=inputs()
+    del v['ordinary_hourly_wage']
+    v.update(document_result=document,confirmed_fact_fields=['monthly_salary'],
+        ordinary_monthly_basis_hours=209,base_salary_is_monthly_ordinary_wage=True)
+    result=calc.calculate_labor('overtime',v)
+    assert_contract(result)
+    assert result['status']=='missing_input' and 'expected_amount' not in result['data']
+    assert any('상충값' in item for item in result['missing_inputs'])
+    assert document==original
+
+
 def law_result(article="제56조", law="근로기준법"):
     return {"status":"success", "data":{"reference_date":"2026-12-07"},
             "sources":[{"law":law, "article":article, "verified":"verified", "effective_date":"2026-10-08",

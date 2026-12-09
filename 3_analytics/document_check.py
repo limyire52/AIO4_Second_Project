@@ -292,6 +292,42 @@ def check_payslip(texts, methods, kind, failures, common):
         "마스킹된 식별정보는 기재 유무만 확인하며 실제 값·동일인 여부는 판단하지 않습니다.",
     ]).model_dump()
 
+def check_statement_arithmetic(amounts,items):
+    """문서 기재 수치의 산술 관계만 점검한다. 지급 의무·법적 적정성은 판단하지 않는다."""
+    def unique(key):
+        try:
+            values={Decimal(i['value']) for i in amounts.get(key,[])}
+            return values.pop() if len(values)==1 else None
+        except (InvalidOperation,KeyError,TypeError):return None
+    gross,deduction,net=(unique(k) for k in ('gross_pay','total_deduction','net_pay'))
+    checks=[]
+    if all(v is not None for v in (gross,deduction,net)):
+        checks.append(dict(check='gross_minus_deductions',status='matches' if gross-deduction==net else 'mismatch',
+                           expected=str(gross-deduction),actual=str(net),needs_review=True))
+    else:checks.append(dict(check='gross_minus_deductions',status='incomplete',needs_review=True))
+    grouped = defaultdict(list)
+    for item in items:
+        if item.get('name'):
+            grouped[(re.sub(r'\s+', '', item['name']), Decimal(item['amount']), item.get('unit', '원'))].append(item)
+    blocked = {i['category'] for group in grouped.values() if len(group)>1 for i in group}
+    blocked.update(i['category'] for i in items if i.get('automatic_sum_allowed') is False)
+    for category,total in (('지급',gross),('공제',deduction)):
+        found=[i for i in items if i['category']==category]
+        if category in blocked:
+            checks.append(dict(check='item_sum_'+category,status='incomplete',observed_sum=None,
+                               declared_total=str(total) if total is not None else None,needs_review=True,
+                               reason='repeated_item_requires_confirmation',automatic_sum_allowed=False))
+            continue
+        summed=sum((Decimal(i['amount']) for i in found),Decimal(0))
+        # 인식한 항목의 완전성을 보증하지 않으므로 합계 미달은 산술 오류로 확정하지 않는다.
+        checks.append(dict(check='item_sum_'+category,status='matches' if found and total==summed else 'incomplete',
+                           observed_sum=str(summed),declared_total=str(total) if total is not None else None,needs_review=True))
+    mismatch=any(c['status']=='mismatch' for c in checks)
+    return dict(status='mismatch' if mismatch else 'consistent' if all(c['status']=='matches' for c in checks) else 'incomplete',
+                detected_error=True if mismatch else False if all(c['status']=='matches' for c in checks) else None,
+                checks=checks,legal_judgment_performed=False,repeat_review_required=bool(blocked))
+
+
 # ── 정밀 분석 제안·결과 비교 ──
 def suggest_precision(texts, methods, failures, facts, source_format, locations):
     reasons = []
@@ -311,6 +347,8 @@ def suggest_precision(texts, methods, failures, facts, source_format, locations)
         if len({str(f['value']).replace(' ','') for f in group})>1:
             add('different_values_for_field',f'{field}: 서로 다른 값이 발견됐습니다. 대상·기간 차이인지 확인하세요.',[f['page'] for f in group])
     for loc in locations:
+        if loc.get('ocr_review', {}).get('required'):
+            add('partial_text_ocr_review','부분 텍스트와 이미지가 있거나 이미지 검사가 미완료입니다. 기존 결과를 보존하고 OCR 필요 여부를 확인하세요.',[loc['page']])
         if loc.get('kind')=='table_row' and (loc.get('column_count',0)>2 or loc.get('merged_cells')):
             add('complex_table','다열·병합 표의 항목 대응을 확인해야 합니다.',[loc['page']])
     if failures:
