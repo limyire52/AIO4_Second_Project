@@ -5,9 +5,11 @@ const state = { selectedFiles: [], uploaded: [], request: null, busy: false, pre
 const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx"]);
 const maxFileCount = 5;
 const maxFileBytes = 20 * 1024 * 1024;
+const progressStepIntervalMs = 2000;
+const resultTabIds = ["summary-tab", "missing-tab", "evidence-tab"];
 const statusText = {
   completed: "분석이 완료됐습니다. 문서 수치와 적용 조건은 원본으로 확인해 주세요.",
-  partial: "일부만 확인됐습니다. 아래 추가 확인 항목을 살펴보세요.",
+  partial: "일부만 확인됐습니다. ‘추가 확인’ 탭을 살펴보세요.",
   needs_input: "분석에 필요한 입력이 더 있습니다.",
   out_of_scope: "현재 제공 범위에서 확인할 결과가 없습니다.",
   failed: "분석에 실패했습니다. 요청 또는 서버 상태를 확인해 주세요."
@@ -178,26 +180,30 @@ function addFiles(files) {
 function selectedCategories() {
   return Array.from(document.querySelectorAll('input[name="category"]:checked')).map((node) => node.value);
 }
-function showProgress(step, filename) {
-  $("progress").hidden = false;
+function showProgress() {
+  const progress = $("progress");
+  progress.hidden = false;
+  $("progress-animation").hidden = false;
+  $("progress-message").hidden = false;
+  $("progress-confirm").hidden = true;
   $("results").hidden = true;
+  text("progress-title", "AI가 문서를 살펴보고 있습니다");
   text("results-link-message", "");
   const files = $("progress-files");
-  text("progress-icon", filename ? filename.split(".").pop().toUpperCase() : "문서");
+  const firstFile = state.selectedFiles[0];
+  text("progress-icon", firstFile ? firstFile.name.split(".").pop().toUpperCase() : "문서");
   clear(files);
   state.selectedFiles.forEach((file) => files.append(element("div", "result-file", file.name)));
   if (!state.selectedFiles.length) appendMessage(files, "첨부 문서 없음 · 질문으로 분석합니다.");
   const steps = $("progress-steps");
   clear(steps);
-  const labels = state.selectedFiles.length ? ["파일 업로드·판독"] : [];
-  labels.forEach((label, index) => {
-    const item = element("li", index < step ? "done" : index === step ? "active" : "", label);
-    steps.append(item);
-  });
-  text("progress-message", filename
-    ? filename + " 업로드·판독 응답을 기다리는 중입니다."
+  const uploadStep = firstFile ? element("li", "active", "파일 업로드·판독") : null;
+  if (uploadStep) steps.append(uploadStep);
+  text("progress-message", firstFile
+    ? firstFile.name + " 업로드·판독 응답을 기다리는 중입니다."
     : "분석 단계를 확인하고 있습니다.");
-  $("progress").scrollIntoView({ behavior: "smooth", block: "start" });
+  progress.scrollIntoView({ block: "start" });
+  return uploadStep;
 }
 async function uploadFile(file) {
   const form = new FormData();
@@ -229,22 +235,31 @@ async function cleanupUploads() {
 }
 // Streaming reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
 // Show only server-approved progress labels; never show model reasoning or document contents.
-function renderProgressEvent(event) {
-  if (event.type !== "progress" || !["running", "completed", "failed"].includes(event.status)) return;
-  if (typeof event.message !== "string" || !event.message) return;
+async function renderProgressEvent(event, lastStepShownAt) {
+  if (!["running", "completed", "failed"].includes(event.status)) return lastStepShownAt;
+  if (typeof event.message !== "string" || !event.message) return lastStepShownAt;
   const list = $("progress-steps");
-  let item = event.status === "running" ? null :
-    [...list.children].reverse().find((node) => node.dataset.stage === event.stage && node.classList.contains("active"));
-  if (!item) {
-    item = element("li", "", "");
-    item.dataset.stage = event.stage || "step";
-    list.append(item);
+  const current = list.firstElementChild;
+  const updatesCurrent = current && event.status !== "running" && current.dataset.stage === event.stage &&
+    current.classList.contains("active");
+  if (!updatesCurrent) {
+    if (lastStepShownAt !== null) {
+      const remaining = Math.ceil(progressStepIntervalMs - (performance.now() - lastStepShownAt));
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    }
   }
+  const item = updatesCurrent ? current : element("li", "", "");
   item.className = event.status === "running" ? "active" : event.status === "completed" ? "done" : "error";
   item.textContent = event.message;
-  text("progress-message", event.message);
+  if (!updatesCurrent) {
+    item.dataset.stage = event.stage || "step";
+    list.replaceChildren(item);
+    lastStepShownAt = performance.now();
+  }
+  $("progress-message").hidden = true;
+  return lastStepShownAt;
 }
-async function streamAnalysis(request) {
+async function streamAnalysis(request, lastStepShownAt) {
   const response = await fetch("/v1/analyze/stream", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request), cache: "no-store"
@@ -258,10 +273,10 @@ async function streamAnalysis(request) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = "", result = null;
-  function consume(line) {
+  async function consume(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
-    if (event.type === "progress") renderProgressEvent(event);
+    if (event.type === "progress") lastStepShownAt = await renderProgressEvent(event, lastStepShownAt);
     else if (event.type === "result") result = event.data;
     else if (event.type === "error") throw new Error(event.message || "분석에 실패했습니다.");
   }
@@ -272,12 +287,12 @@ async function streamAnalysis(request) {
       if (pending.length > 4_000_000) throw new Error("분석 응답이 너무 큽니다.");
       let newline;
       while ((newline = pending.indexOf("\n")) >= 0) {
-        consume(pending.slice(0, newline));
+        await consume(pending.slice(0, newline));
         pending = pending.slice(newline + 1);
       }
       if (done) break;
     }
-    consume(pending);
+    await consume(pending);
   } finally {
     reader.releaseLock();
   }
@@ -291,14 +306,16 @@ async function analyze(event) {
   await cleanupUploads();
   try {
     makeRequest();
-    showProgress(0, state.selectedFiles[0]?.name);
+    const uploadStep = showProgress();
+    const lastStepShownAt = uploadStep ? performance.now() : null;
     for (const file of state.selectedFiles) {
       text("progress-message", file.name + " 업로드·판독 응답을 기다리는 중입니다.");
       state.uploaded.push(await uploadFile(file));
     }
-    showProgress(state.selectedFiles.length ? 1 : 0);
+    if (uploadStep) uploadStep.className = "done";
+    text("progress-message", "분석 단계를 확인하고 있습니다.");
     state.request = makeRequest();
-    const result = await streamAnalysis(state.request);
+    const result = await streamAnalysis(state.request, lastStepShownAt);
     renderResult(result);
   } catch (error) {
     const message = errorMessage(error);
@@ -318,8 +335,9 @@ function renderFailure(message) {
   banner.dataset.state = "failed";
   banner.textContent = message;
   text("result-question", $("question").value.trim());
-  ["result-files", "summary-list", "missing-list", "calculation-list", "evidence-list", "law-ref-list", "document-list"].forEach((id) => clear($(id)));
-  $("missing-panel").hidden = true;
+  ["result-files", "summary-list", "calculation-list", "evidence-list", "law-ref-list", "document-list"].forEach((id) => clear($(id)));
+  renderMissingInputs([]);
+  selectResultTab("summary-tab");
   $("calculation-panel").hidden = true;
   $("document-details").hidden = true;
   $("results").scrollIntoView({ behavior: "smooth" });
@@ -428,8 +446,29 @@ async function openPreview(fileId, page, rawText = "", scroll = false) {
     if (sequence === state.previewSeq) text("preview-status", errorMessage(error));
   }
 }
+function selectResultTab(selectedId) {
+  resultTabIds.forEach((id) => {
+    const tab = $(id);
+    const selected = id === selectedId;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !selected;
+  });
+}
+function renderMissingInputs(values) {
+  const items = displayMissingInputs(Array.isArray(values) ? values : [], state.request?.review_id);
+  $("missing-list").replaceChildren(...items.map((item) => element("li", "", item)));
+  $("missing-content").hidden = items.length === 0;
+  $("missing-empty").hidden = items.length > 0;
+}
 function renderResult(result) {
-  $("progress").hidden = true;
+  $("progress-animation").hidden = true;
+  $("progress-message").hidden = true;
+  text("progress-title", "AI 문서 분석 진행 내역");
+  if (result.status === "completed" || result.status === "partial") {
+    $("progress-steps").replaceChildren(element("li", "analysis-complete", "문서 분석이 완료되었습니다."));
+    $("progress-confirm").hidden = false;
+  }
   $("results").hidden = false;
   const banner = $("result-state");
   banner.dataset.state = result.status || "partial";
@@ -468,13 +507,8 @@ function renderResult(result) {
   });
   if (!uniqueItems.length) appendMessage(summary, "확인된 요약 항목이 없습니다.");
 
-  const missing = displayMissingInputs(
-    Array.isArray(result.missing_inputs) ? result.missing_inputs : [], state.request?.review_id
-  );
-  $("missing-panel").hidden = missing.length === 0;
-  const missingList = $("missing-list");
-  clear(missingList);
-  missing.forEach((item) => missingList.append(element("li", "", item)));
+  renderMissingInputs(result.missing_inputs);
+  selectResultTab("summary-tab");
 
   renderCalculations(result.calculations);
   renderSources(uniqueItems);
@@ -484,7 +518,6 @@ function renderResult(result) {
   if (initialEvidence) openPreview(initialEvidence.file_id, Number(initialEvidence.page), initialEvidence.raw_text);
   else if (state.uploaded.length) openPreview(state.uploaded[0].file_id, 1, "");
   else clearPreview();
-  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function renderCalculations(calculations) {
   const list = $("calculation-list");
@@ -767,6 +800,26 @@ for (const id of ["question-link", "results-link"]) {
   });
 }
 $("lookup-form").addEventListener("submit", lookup);
+resultTabIds.forEach((id, index) => {
+  $(id).addEventListener("click", () => selectResultTab(id));
+  $(id).addEventListener("keydown", (event) => {
+    const count = resultTabIds.length;
+    const target = {
+      ArrowLeft: resultTabIds[(index + count - 1) % count],
+      ArrowRight: resultTabIds[(index + 1) % count],
+      Home: resultTabIds[0],
+      End: resultTabIds[count - 1]
+    }[event.key];
+    if (typeof target !== "string") return;
+    event.preventDefault();
+    selectResultTab(target);
+    $(target).focus();
+  });
+});
+$("progress-confirm").addEventListener("click", () => {
+  $("result-title").focus({ preventScroll: true });
+  $("results").scrollIntoView({ block: "start" });
+});
 $("new-question").addEventListener("click", newQuestion);
 $("preview-prev").addEventListener("click", () => {
   if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1);
