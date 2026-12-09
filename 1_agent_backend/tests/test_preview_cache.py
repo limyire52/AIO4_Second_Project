@@ -102,7 +102,7 @@ def test_preview_routes_require_file_token(monkeypatch):
 
 def test_real_upload_reuses_extraction_and_serves_preview(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    app = import_module("dev.frontend_app").app
+    app = import_module("dev.app").app
     monkeypatch.setenv("M1_UPLOAD_DIR", str(tmp_path))
     sample = Path(__file__).resolve().parents[2] / "3_analytics" / "samples" / "privacy_contract.png"
     client = TestClient(app)
@@ -130,7 +130,7 @@ def test_real_upload_reuses_extraction_and_serves_preview(tmp_path, monkeypatch)
 
 def test_real_docx_upload_shows_extracted_image_and_location(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    app = import_module("dev.frontend_app").app
+    app = import_module("dev.app").app
     monkeypatch.setenv("M1_UPLOAD_DIR", str(tmp_path))
     sample = Path(__file__).resolve().parents[2] / "3_analytics" / "samples" / "privacy_contract.docx"
     client = TestClient(app)

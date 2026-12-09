@@ -18,13 +18,12 @@ REF = {"law": "근로기준법", "article": "제48조", "summary": "명세서 �
 
 
 class AssessmentFlowTests(unittest.TestCase):
-    def test_flattened_payslip_table_is_a_review_candidate(self):
+    def test_ambiguous_statement_requires_document_type_confirmation(self):
         text = "2025년 9월 명세서\n기본급\n2,500,000\n공제합계\n200,000\n지급합계\n2,300,000"
         result = m3_extract._result([text], ["text"], [])
-        self.assertEqual(result["data"]["kind"], "payslip")
-        base = next(f for f in result["data"]["facts"] if f["field"] == "base_salary")
-        self.assertEqual(base["value"], "2500000")
-        self.assertTrue(base["needs_review"])
+        self.assertEqual(result["data"]["kind"], "unknown")
+        self.assertIn("문서 종류 확인: 근로계약서 / 급여명세서 / 기타", result["missing_inputs"])
+        self.assertFalse(any(f["field"] == "base_salary" for f in result["data"]["facts"]))
 
     def test_text_facts_are_candidates_with_exact_spans(self):
         text = "직원 12명이고 연장근로 20시간, 기본급은 250만원, 연장수당은 24만원입니다."
