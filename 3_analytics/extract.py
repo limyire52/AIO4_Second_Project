@@ -1240,7 +1240,7 @@ CONTRACT_TEXT_FIELDS = {
     'holidays': r'휴일|주휴일',
     'wage_basis': r'임금\s*기준|임금\s*산정\s*기준',
 }
-CONTRACT_DATE = r'\d{4}\s*(?:년|[-./])\s*\d{1,2}\s*(?:월|[-./])\s*\d{1,2}\s*일?'
+CONTRACT_DATE = r'\d{4}\s*(?:년|[-./])\s*\d{1,2}\s*(?:월|[-./])\s*\d{1,2}\s*(?:일|\.)?'
 CONTRACT_MONEY_FIELDS = {'base_hourly_wage', 'weekly_holiday_allowance', 'stated_hourly_total'}
 
 
@@ -1256,9 +1256,12 @@ def _contract_value_facts(texts, methods, locations, facts):
 
     def add(field, value, raw, page, method, unit=None):
         key = field, value, unit, page
-        if field=='contract_period' and any(f.field==field and f.page==page and
-                re.sub(r'\s+', '', f.value)==value for f in facts):
-            return
+        if field=='contract_period':
+            for existing in facts:
+                if existing.field==field and existing.page==page and re.sub(r'\s+', '', existing.value)==value:
+                    # 기존 value는 유지하고 기간 뒤의 수습·갱신 조건까지 근거에 보존한다.
+                    existing.raw_text=raw
+                    return
         if key not in keys:
             facts.append(Fact(field=field, value=value, unit=unit, raw_text=raw, page=page,
                               extraction_method=method, needs_review=True))
@@ -1269,17 +1272,21 @@ def _contract_value_facts(texts, methods, locations, facts):
     for index, (page, line, method) in enumerate(rows):
         previous = rows[index-1][1] if index else ''
         if re.search(r'근로\s*계약\s*기간|계약\s*기간', line+' '+previous):
-            period = re.search('('+CONTRACT_DATE+r')\s*(?:부터|[~∼〜–-])\s*('+CONTRACT_DATE+')', line)
+            period_source=line
+            # 바로 다음 줄이 종료 날짜 자체로 시작할 때만 연결한다. 작성일 등은 합치지 않는다.
+            if index+1<len(rows) and re.match(r'^\s*'+CONTRACT_DATE, rows[index+1][1]):
+                period_source+='\n'+rows[index+1][1]
+            period = re.search('('+CONTRACT_DATE+r')\s*(?:부터|[~∼〜–-])\s*('+CONTRACT_DATE+')', period_source)
             if period:
                 try:
                     start, end = [date(*map(int, re.findall(r'\d+', value))).isoformat() for value in period.groups()]
                     if start > end:
                         raise ValueError('계약기간 역전')
-                    add('contract_period', start+'~'+end, line, page, method)
+                    add('contract_period', start+'~'+end, period_source, page, method)
                 except ValueError:
                     warnings.append(f'{page}쪽/블록 계약기간의 날짜 또는 순서 확인 필요')
         for field, label in CONTRACT_TEXT_FIELDS.items():
-            match = re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]\s*(.+)', line)
+            match = re.search(r'(?:^\s*(?:[①-⑳]|\d+[.)])?\s*|\s+)(?:'+label+r')\s*[:：]\s*(.+)', line)
             if not match:
                 continue
             value = re.split(r'\s+(?=(?:'+labels+r')\s*[:：])', match.group(1), maxsplit=1)[0].strip()
@@ -1296,6 +1303,24 @@ def _contract_value_facts(texts, methods, locations, facts):
             if continuation:
                 value += '\n'+'\n'.join(continuation)
             add(field, value, line+('\n'+'\n'.join(continuation) if continuation else ''), page, method)
+        # 시/분 표기도 명시된 구간만 정규화하며, 부가 조건은 raw_text에 유지한다.
+        for field,label in [('work_hours',r'소정\s*근로시간|근로시간|근무시간'),('break_time',r'휴게\s*시간')]:
+            if re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]',line):
+                for existing in facts:
+                    if existing.field==field and existing.page==page and existing.value in line:
+                        if existing.raw_text in line:
+                            existing.raw_text=line
+                        else:
+                            # '소정\n근로시간'처럼 줄바꿈된 기존 라벨은 줄이지 않는다.
+                            suffix=line.split(existing.value,1)[1]
+                            if suffix and not existing.raw_text.endswith(suffix):
+                                existing.raw_text+=suffix
+            match=re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]\s*'
+                           r'([01]?\d|2[0-3])시\s*(?:([0-5]?\d)분)?\s*(?:부터|[~∼〜–-])\s*'
+                           r'([01]?\d|2[0-3])시\s*(?:([0-5]?\d)분)?',line)
+            if match:
+                sh,sm,eh,em=match.groups()
+                add(field,f'{int(sh):02d}:{int(sm or 0):02d}~{int(eh):02d}:{int(em or 0):02d}',line,page,method)
         if re.match(r'^\s*(?:[①-⑳])?\s*시급\b', line) and '주휴수당' in line:
             add('wage_basis', line.strip(), line, page, method)
         if re.match(r'^\s*(?:[①-⑳])?\s*임금은\s*', line):
@@ -1310,11 +1335,30 @@ def _contract_value_facts(texts, methods, locations, facts):
                 clauses.append(following)
             if clauses:
                 add('wage_conditions', '\n'.join(clauses), line+'\n'+'\n'.join(clauses), page, method)
+    # 세로형 표는 셀 2개, 시급 단위가 명확한 라벨만 연결한다.
+    for location in locations:
+        if location.get('kind')!='table_row' or location.get('column_count')!=2 or location.get('merged_cells'):
+            continue
+        page=location['page']
+        cells=texts[page-1].split(' : ')
+        if len(cells)!=2:
+            continue
+        header=re.sub(r'\s+','',cells[0])
+        field={'기본시급':'base_hourly_wage','총시급':'stated_hourly_total'}.get(header)
+        # 주휴수당은 월액일 수도 있으므로 같은 표에 시급 기준이 명시된 경우에만 연결한다.
+        if header=='주휴수당' and any(l.get('kind')=='table_row' and
+                (l.get('part'),l.get('table'))==(location.get('part'),location.get('table')) and
+                re.match(r'^\s*기본\s*시급\s*:',texts[l['page']-1]) for l in locations):
+            field='weekly_holiday_allowance'
+        match=re.fullmatch(MONEY,cells[1].strip())
+        if field and match and _amount_state(texts[page-1])[0]!='excluded':
+            add(field,_value(match,field),texts[page-1],page,methods[page-1],'원/시간')
     # DOCX의 동일 표에서 인접한 머리글 행과 값 행을 대응시킨다.
     for index in range(1, len(texts)):
         head = next((l for l in locations if l['page']==index), {})
         body = next((l for l in locations if l['page']==index+1), {})
         if not (head.get('kind')==body.get('kind')=='table_row' and
+                not head.get('merged_cells') and not body.get('merged_cells') and
                 (head.get('part'),head.get('table'))==(body.get('part'),body.get('table')) and
                 body.get('row')==head.get('row',0)+1):
             continue

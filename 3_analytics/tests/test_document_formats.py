@@ -14,6 +14,109 @@ NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CONTENT_TYPES = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
 
 
+@pytest.mark.parametrize('period', [
+    '2026. 12. 1. ~ 2027. 12. 1.',
+    '2026/12/01부터 2027/12/01까지',
+    '2026-12-01 ~ 2027-12-01 (갱신은 별도 합의)',
+    '2026년 12월 1일부터\n2027년 12월 1일까지 (수습 3개월)',
+])
+def test_contract_period_formats_preserve_source(period):
+    result=m3._result(['근로계약서\n계약기간: '+period],['text'],[])
+    assert_contract(result)
+    periods=[f for f in result['data']['facts'] if f['field']=='contract_period']
+    assert len(periods)==1
+    assert periods[0]['value'].replace(' ','')=='2026-12-01~2027-12-01'
+    assert period in periods[0]['raw_text']
+
+
+def test_contract_vertical_table_and_inline_terms(tmp_path):
+    path=tmp_path/'vertical.docx'
+    write_docx(path,p('근로계약서')+table([
+        ['계약기간','2026.12.01. ~ 2027.12.01. (갱신 별도 합의)'],
+        ['근무장소','가상센터 (업무상 필요시 협의하여 변경)'],
+        ['담당업무','교육 지원; 세부 업무는 별도 합의'],
+        ['근로일','스케줄에 따른다'],['휴일','스케줄에 따르되 주휴일은 별도 확인'],
+        ['근로시간','09시 30분부터 18시 30분까지 (탄력 변경시 사전 협의)'],
+        ['휴게시간','12시부터 13시까지'],
+        ['기본시급','10,320 원'],['주휴수당','2,064 원'],['총시급','12,384 원'],
+    ])+p('근무장소: 별관 업무내용: 교육 보조'))
+    result=m3.extract_document_facts('vertical',str(path))
+    assert_contract(result)
+    facts=result['data']['facts']
+    for field,value in [('contract_period','2026-12-01~2027-12-01'),
+                        ('workplace','가상센터 (업무상 필요시 협의하여 변경)'),
+                        ('job_description','교육 지원; 세부 업무는 별도 합의'),
+                        ('working_days','스케줄에 따른다'),('work_hours','09:30~18:30'),
+                        ('break_time','12:00~13:00'),('base_hourly_wage','10320'),
+                        ('weekly_holiday_allowance','2064'),('stated_hourly_total','12384'),
+                        ('job_description','교육 보조')]:
+        assert any(f['field']==field and f['value']==value for f in facts),(field,facts)
+    work=next(f for f in facts if f['field']=='work_hours')
+    assert '탄력 변경시 사전 협의' in work['raw_text']
+
+
+@pytest.mark.parametrize('headers,values', [
+    (['총시급','주휴수당','기본시급'],['12,384 원','2,064 원','10,320 원']),
+    (['주휴수당','기본시급','합계'],['2,064 원','10,320 원','12,384 원']),
+])
+def test_contract_reordered_horizontal_wage_table(tmp_path,headers,values):
+    path=tmp_path/'horizontal.docx'
+    write_docx(path,p('근로계약서')+table([headers,values]))
+    facts=m3.extract_document_facts('horizontal',str(path))['data']['facts']
+    assert {f['field']:f['value'] for f in facts if f['field'] in m3.CONTRACT_MONEY_FIELDS}=={
+        'base_hourly_wage':'10320','weekly_holiday_allowance':'2064','stated_hourly_total':'12384'}
+
+
+def test_contract_open_period_and_unrelated_dates_are_not_joined():
+    result=m3._result(['근로계약서\n계약기간: 2026년 12월 1일부터 기간의 정함이 없음\n'
+                      '작성일: 2027년 12월 1일\n근무장소: 본관'],['text'],[])
+    assert not any(f['field']=='contract_period' for f in result['data']['facts'])
+
+
+@pytest.mark.parametrize('period', ['2026.12.01. ~ 2027.12.01.',
+                                  '2026/12/01부터 2027/12/01까지',
+                                  '2026년 12월 1일부터 2027년 12월 1일까지'])
+def test_contract_date_variants_in_real_pdf(tmp_path,period):
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfgen import canvas
+    pdfmetrics.registerFont(UnicodeCIDFont('HYSMyeongJo-Medium'))
+    path=tmp_path/'variant.pdf'
+    pdf=canvas.Canvas(str(path))
+    pdf.setFont('HYSMyeongJo-Medium',11)
+    for index,line in enumerate(['근로계약서','계약기간: '+period,
+                                 '근무장소: 가상센터 (변경시 협의)',
+                                 '근로시간: 09:00~18:00 (변경시 협의)',
+                                 '휴게시간: 12:00~13:00', '근로일: 스케줄에 따른다']):
+        pdf.drawString(45,780-index*24,line)
+    pdf.save()
+    result=m3.extract_document_facts('pdf_variant',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    facts={f['field']:f for f in result['data']['facts']}
+    assert facts['contract_period']['value'].replace(' ','')=='2026-12-01~2027-12-01'
+    assert facts['workplace']['value']=='가상센터 (변경시 협의)'
+    assert '변경시 협의' in facts['work_hours']['raw_text']
+    assert facts['working_days']['value']=='스케줄에 따른다'
+
+
+def test_vertical_weekly_allowance_without_hourly_basis_is_not_assumed(tmp_path):
+    path=tmp_path/'monthly.docx'
+    write_docx(path,p('근로계약서')+table([['월급','250만원'],['주휴수당','20만원']]))
+    result=m3.extract_document_facts('monthly',str(path))
+    assert not any(f['field']=='weekly_holiday_allowance' for f in result['data']['facts'])
+
+
+def test_contract_merged_wage_headers_are_not_positionally_guessed(tmp_path):
+    path=tmp_path/'merged.docx'
+    body=table([['기본시급','주휴수당','계'],['10,320 원','2,064 원','12,384 원']])
+    body=body.replace('<w:tc>','<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>',1)
+    write_docx(path,p('근로계약서')+body)
+    result=m3.extract_document_facts('merged',str(path))
+    assert not any(f['field'] in m3.CONTRACT_MONEY_FIELDS for f in result['data']['facts'])
+    assert result['data']['warnings']
+
+
 def test_daily_contract_korean_period_text_terms_and_wage_table(tmp_path):
     path=tmp_path/'daily-contract.docx'
     body=(p('일용직 근로계약서')+p('제1조 (근로계약기간)')+
