@@ -16,7 +16,7 @@ def _highlights(question, expressions):
         normalized = terms.compact(expression)
         if not normalized:
             continue
-        pattern = r"[\s·・]*".join(map(re.escape, normalized))
+        pattern = rf"[\s·・]*(?:{terms.PARTICLES})?[\s·・]*".join(map(re.escape, normalized))
         if normalized in {"공상", "일비", "꺾기", "태움", "반차"}:
             pattern = rf"(?<!\w){pattern}(?=(?:이|가|을|를|은|는|도|만|인데|이에요|이란)?(?!\w))"
         for match in re.finditer(pattern, normalized_question):
@@ -93,14 +93,15 @@ def _literal_highlights(question, text):
             for match in re.finditer(re.escape(text), question)] if text else []
 
 
-def attach_cases(api, groups):
+def attach_cases(api, groups, reference_date=None):
     # P4와 같은 조문 검증을 쓰고 분석 요청당 최대 세 개의 대표 조문을 조회한다.
     targets = list(dict.fromkeys(target for group in groups if group["kind"] != "document_clause"
                                  for target in _pairs(group["law_refs"][:1])))[:3]
     if not targets:
         return
     warnings_before = set(api.warnings)
-    precedents, interpretations = fetch.collect_article_cases(api, targets, limit=5)
+    precedents, interpretations = fetch.collect_article_cases(api, targets, limit=5,
+                                                              reference_date=reference_date)
     lookup_failed = bool(set(api.warnings) - warnings_before)
     for group in groups:
         verified = set(_pairs(group["law_refs"]))

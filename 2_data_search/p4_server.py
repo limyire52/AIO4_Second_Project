@@ -35,7 +35,8 @@ def dispatch(path: str, query: str) -> tuple[int, dict]:
     raw_limit = params.get("limit", ["5"])[0]
     if raw_limit not in {str(limit) for limit in range(1, 101)}:
         return HTTPStatus.BAD_REQUEST, law_api.response("error", error="limit는 1~100 사이의 정수여야 합니다.")
-    return HTTPStatus.OK, fetch.search_precedents(q, int(raw_limit))
+    reference_date = params.get("reference_date", [""])[0] or None
+    return HTTPStatus.OK, fetch.search_precedents(q, int(raw_limit), reference_date)
 
 
 class P4Handler(BaseHTTPRequestHandler):

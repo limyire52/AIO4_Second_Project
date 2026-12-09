@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 from importlib import import_module
 from typing import Any
 from urllib.parse import quote
@@ -12,6 +13,7 @@ statutes = import_module("2_data_search.statutes")
 drf = import_module("2_data_search.law_api")
 retrieval = import_module("2_data_search.workplace_retrieval")
 article_refs = import_module("2_data_search.article_references")
+scope = import_module("2_data_search.scope_guard")
 
 CASE_NUMBER = re.compile(r"\b\d{2,4}[가-힣]{1,3}\d{1,8}\b")
 CASE_TARGETS = {
@@ -28,6 +30,16 @@ _RENUMBERED = re.compile(
     rf"\s*(?:제\s*\d+\s*항\s*)?[\])]"
 )
 _CURRENT_ARTICLE = re.compile(rf"(?<!\w)현(?:행)?\s*(?P<ref>(?:{_LAW_NAME})\s*{_ARTICLE_LABEL})")
+
+
+def _case_date(value) -> date | None:
+    digits = re.sub(r"[^0-9]", "", value or "")
+    if len(digits) != 8:
+        return None
+    try:
+        return date(int(digits[:4]), int(digits[4:6]), int(digits[6:]))
+    except ValueError:
+        return None
 
 
 def fetch_law_article(law_name: str, article_no: str) -> dict[str, Any]:
@@ -188,7 +200,7 @@ def _related_articles(explicit, topics, matched_query, historical_only):
             for law, article in dict.fromkeys([*explicit, *hints]) if (law, article) not in historical_only]
 
 
-def _collect_cases(api, target, queries, limit, topics, case_number=""):
+def _collect_cases(api, target, queries, limit, topics, case_number="", reference_date=None):
     items = []
     seen = set()
     for record, matched_query in _case_lists(api, target, queries, limit, case_number):
@@ -196,6 +208,9 @@ def _collect_cases(api, target, queries, limit, topics, case_number=""):
         if identifier in seen:
             continue
         item = _case_item(api, target, record, matched_query, topics)
+        decided = _case_date(item["date"]) if item else None
+        if decided and reference_date and decided > reference_date:
+            continue  # 기준일 이후 결정은 그 날짜의 근거로 쓰지 않는다.
         if item:
             seen.add(identifier)
             items.append(item)
@@ -204,33 +219,45 @@ def _collect_cases(api, target, queries, limit, topics, case_number=""):
     return items
 
 
-def collect_article_cases(api, article_targets, limit):
+def collect_article_cases(api, article_targets, limit, reference_date=None):
+    as_of = drf.api_date(reference_date) if reference_date else None
     queries = [(article, law) for law, article in article_targets]
-    return (_collect_cases(api, "prec", queries, limit, []),
-            _collect_cases(api, "moelCgmExpc", queries, limit, []))
+    return (_collect_cases(api, "prec", queries, limit, [], reference_date=as_of),
+            _collect_cases(api, "moelCgmExpc", queries, limit, [], reference_date=as_of))
 
 
-def search_precedents(query: str, limit: int = 5) -> dict[str, Any]:
+def search_precedents(query: str, limit: int = 5, reference_date: str | None = None) -> dict[str, Any]:
     if not isinstance(query, str) or not query.strip():
         return drf.response("missing_input", missing=["query"])
     if type(limit) is not int or not 1 <= limit <= 100:
         return drf.response("error", error="limit는 1~100 사이의 정수여야 합니다.")
+    as_of = None
+    if reference_date not in (None, ""):
+        value = str(reference_date).strip()
+        as_of = drf.api_date(value) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
+        if as_of is None:
+            return drf.response("error", error="reference_date는 유효한 YYYY-MM-DD 날짜여야 합니다.")
     number = CASE_NUMBER.search(query)
     explicit, unsupported = article_refs.split_article_scope(article_refs.parse_article_references(query))
     scope_data = {"unsupported_references": unsupported} if unsupported else {}
+    if as_of:
+        scope_data["reference_date"] = as_of.isoformat()
     topics = [] if number else terms.matched_topics(query)
     workplace = [] if number else retrieval.retrieve_workplace_context(query)["matches"]
-    if unsupported and not (explicit or number or topics or workplace):
-        return drf.response("empty", {"precedents": [], "administrative_cases": [], **scope_data})
+    # 조문 검색과 같은 기준으로 범위 밖 질문은 조회 없이 안내만 반환한다.
+    excluded = scope.excluded(query, explicit, unsupported, topics, workplace)
+    if excluded:
+        return drf.response("empty", {"precedents": [], "administrative_cases": [],
+                                     "out_of_scope": excluded, **scope_data})
     try:
         api = drf.LawAPI()
         if number:
-            precedents = _collect_cases(api, "prec", [], limit, [], number[0])
+            precedents = _collect_cases(api, "prec", [], limit, [], number[0], as_of)
             cases = []
         else:
             queries = _case_queries(api, query, explicit, topics, workplace)
-            precedents = _collect_cases(api, "prec", queries, limit, topics)
-            cases = _collect_cases(api, "moelCgmExpc", queries, limit, topics)
+            precedents = _collect_cases(api, "prec", queries, limit, topics, reference_date=as_of)
+            cases = _collect_cases(api, "moelCgmExpc", queries, limit, topics, reference_date=as_of)
     except drf.LawAPIError as error:
         return drf.response("error", data=scope_data, error=str(error))
     found = precedents + cases

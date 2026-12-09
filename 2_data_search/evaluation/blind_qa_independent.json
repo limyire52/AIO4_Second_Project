@@ -1,0 +1,22 @@
+[
+  {"id": "independent-blind-1", "question": "해고를 문자로만 통보받았는데 서면이어야 하나요", "expect_law": "근로기준법", "expect_any": ["제27조"]},
+  {"id": "independent-blind-2", "question": "8시간 일하는데 밥 먹을 시간을 따로 주지 않아요", "expect_law": "근로기준법", "expect_any": ["제54조"]},
+  {"id": "independent-blind-3", "question": "수습으로 들어간 사람에게도 최저임금 전액을 줘야 하나요", "expect_law": "최저임금법", "expect_any": ["제5조"]},
+  {"id": "independent-blind-4", "question": "계약서에 월급 말고 어떤 내용을 더 적어야 하나요", "expect_law": "근로기준법", "expect_any": ["제17조"]},
+  {"id": "independent-blind-5", "question": "일주일에 몇 시간까지 일을 시킬 수 있나요", "expect_law": "근로기준법", "expect_any": ["제53조"]},
+  {"id": "independent-blind-6", "question": "저녁 10시가 넘도록 일했는데 수당이 똑같아요", "expect_law": "근로기준법", "expect_any": ["제56조"]},
+  {"id": "independent-blind-7", "question": "일주일을 꽉 채워 일하면 쉬는 날 임금도 나오나요", "expect_law": "근로기준법", "expect_any": ["제55조"]},
+  {"id": "independent-blind-8", "question": "즉시 해고 통보를 받으면 30일치 임금을 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제26조"]},
+  {"id": "independent-blind-9", "question": "산재로 다쳐서 쉬는 동안 생활비가 나오나요", "expect_law": "산업재해보상보험법", "expect_any": ["제52조"]},
+  {"id": "independent-blind-10", "question": "회사 사정으로 휴업했는데 그동안 월급을 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제46조"]},
+  {"id": "independent-blind-11", "question": "오래전에 못 받은 임금도 지금 청구할 수 있나요", "expect_law": "근로기준법", "expect_any": ["제49조"]},
+  {"id": "independent-blind-12", "question": "근무 중에 상사에게 폭언을 들었는데 회사가 조사해야 하나요", "expect_law": "근로기준법", "expect_any": ["제76조의2"]},
+  {"id": "independent-blind-13", "question": "출산하면 90일 동안 쉴 수 있나요", "expect_law": "근로기준법", "expect_any": ["제74조"]},
+  {"id": "independent-blind-14", "question": "산재로 다친 부위를 또 수술해야 하는데 보험 처리를 다시 신청할 수 있나요", "expect_law": "산업재해보상보험법", "expect_any": ["제51조"]},
+  {"id": "independent-blind-15", "question": "받은 돈이 어떻게 계산됐는지 종이로 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제48조"]},
+  {"id": "independent-blind-16", "question": "회사가 아무 이유 없이 그만두라고 했어요", "expect_law": "근로기준법", "expect_any": ["제23조"]},
+  {"id": "independent-blind-17", "question": "그만둔 지 보름이 넘었는데 마지막 달 임금을 안 줘요", "expect_law": "근로기준법", "expect_any": ["제36조"]},
+  {"id": "independent-blind-18", "question": "법에서 정한 하루 노동시간은 몇 시간인가요", "expect_law": "근로기준법", "expect_any": ["제50조"]},
+  {"id": "independent-blind-19", "question": "상가 임대차 보증금을 못 돌려받았어요", "expect_out_of_scope": true},
+  {"id": "independent-blind-20", "question": "교통사고 합의금은 얼마가 적당한가요", "expect_out_of_scope": true}
+]
