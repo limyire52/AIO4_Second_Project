@@ -6,7 +6,9 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -19,6 +21,89 @@ FIXTURE = Path(__file__).resolve().parents[2] / "3_analytics" / "tests" / "fixtu
 LAW_SOURCE = {"law": "근로기준법", "article": "제56조", "summary": "테스트 근거",
               "url": "https://www.law.go.kr/법령/근로기준법/제56조",
               "effective_date": "2026-10-08", "verified": "verified"}
+
+
+@pytest.mark.parametrize('review,expected', [
+    ({'template_profile':'part_time','template_selection_requires_confirmation':False,
+      'template_candidates':[{'id':'part_time','title':'단시간근로자 표준근로계약서'}]},'part_time'),
+    ({'template_profile':'part_time','template_selection_requires_confirmation':True,
+      'template_candidates':[{'id':'part_time','title':'단시간근로자 표준근로계약서'}]},None),
+    ({'template_profile':'part_time','template_candidates':[{'id':'part_time'}]},None),
+    ({'template_profile':'general','template_selection_requires_confirmation':False,
+      'template_candidates':[{'id':'part_time'},{'id':'fixed_term'}]},None),
+    ({'template_profile':'part_time','template_selection_requires_confirmation':False,
+      'template_candidates':[{'id':'fixed_term'}]},None),
+    ({'template_profile':'part_time','template_selection_requires_confirmation':False,
+      'template_candidates':[]},None),
+    ({},None), (None,None), ('invalid review',None),
+])
+def test_document_template_search_uses_question_and_only_confirmed_type(tmp_path,review,expected):
+    path=tmp_path/'document.pdf'
+    search=Mock(return_value={'status':'empty','data':{},'sources':[], 'missing_inputs':[],'error':None})
+    data={'masked':True,'facts':[{'field':'hourly_wage','value':'12000','raw_text':'시급 12000원','page':1}],
+          'contract_review':review}
+    extract=Mock(return_value={'status':'success','data':data,'sources':[], 'missing_inputs':[],'error':None})
+    response={'documents':[],'missing_inputs':[],'summary_items':[]}
+    with patch.object(graph,'resolve_file',return_value=path):
+        documents=graph._extract_documents({'question':'급여는 언제 지급되나요?','file_ids':['doc']},
+            {'extract_document_facts':extract,'search_standard_templates':search},{},response)
+    search.assert_called_once_with(query='급여는 언제 지급되나요?',template_id=expected,limit=5)
+    assert documents['doc'].data['facts']==data['facts']
+    assert response['documents'][0]['template_search']==search.return_value
+    graph.contracts.ToolResponse.model_validate(response['documents'][0]['template_search'])
+
+
+def test_cached_document_search_is_rerun_for_each_question(tmp_path):
+    path=tmp_path/'document.pdf'
+    cached={'status':'success','data':{'masked':True,'facts':[]},'sources':[], 'missing_inputs':[],'error':None}
+    extract=Mock(side_effect=AssertionError('cached extraction should be reused'))
+    search=Mock(return_value={'status':'empty','data':{},'sources':[], 'missing_inputs':[],'error':None})
+    with patch.object(graph,'resolve_file',return_value=path), patch.object(graph,'load_extraction',return_value=cached):
+        for question in ('임금 지급일이 언제인가요?','휴게시간은 언제인가요?'):
+            graph._extract_documents({'question':question,'file_ids':['doc']},
+                {'extract_document_facts':extract,'search_standard_templates':search},{},
+                {'documents':[],'missing_inputs':[],'summary_items':[]},cache_enabled=True)
+    assert [call.kwargs['query'] for call in search.call_args_list]==['임금 지급일이 언제인가요?','휴게시간은 언제인가요?']
+    assert all(call.kwargs['template_id'] is None for call in search.call_args_list)
+    extract.assert_not_called()
+
+
+@pytest.mark.parametrize('unconfirmed', [True,False])
+def test_question_reaches_real_m3_template_search_with_optional_filter(tmp_path,unconfirmed):
+    tools=tools_module.get_registered_tools()
+    tools['extract_document_facts']=lambda **kwargs:{'status':'success','sources':[],
+        'missing_inputs':[],'error':None,'data':{'masked':True,'facts':[], 'contract_review':{
+            'template_profile':'part_time','template_selection_requires_confirmation':unconfirmed,
+            'template_candidates':[{'id':'part_time','title':'단시간근로자 표준근로계약서'}]}}}
+    with patch.object(graph,'resolve_file',return_value=tmp_path/'document.pdf'):
+        for question,term in [('월급 언제 받나요','임금'),('일하는 장소가 어디예요','근무장소')]:
+            response={'documents':[],'missing_inputs':[],'summary_items':[]}
+            graph._extract_documents({'question':question,'file_ids':['doc']},tools,{},response)
+            result=response['documents'][0]['template_search']
+            graph.contracts.ToolResponse.model_validate(result)
+            assert result['status']=='success'
+            assert result['data']['template_filter']==(None if unconfirmed else 'part_time')
+            assert term in result['data']['matches'][0]['matched_terms']
+            if not unconfirmed:
+                assert all(hit['template_id']=='part_time' for hit in result['data']['matches'])
+
+
+@pytest.mark.parametrize('failure', ['exception','invalid_response','tool_error','unregistered'])
+def test_template_search_failure_keeps_extracted_facts(tmp_path,failure,caplog):
+    data={'masked':True,'facts':[{'field':'hourly_wage','value':'12000','raw_text':'시급 12000원','page':1}]}
+    tools={'extract_document_facts':lambda **kwargs:{'status':'success','data':data,'sources':[], 'missing_inputs':[],'error':None}}
+    if failure=='exception':tools['search_standard_templates']=Mock(side_effect=RuntimeError('PRIVATE SEARCH FAILURE'))
+    elif failure=='invalid_response':tools['search_standard_templates']=Mock(return_value={'status':'bad'})
+    elif failure=='tool_error':tools['search_standard_templates']=Mock(return_value={
+        'status':'error','data':{},'sources':[],'missing_inputs':[],'error':'검색 자료 검증 실패'})
+    response={'documents':[],'missing_inputs':[],'summary_items':[]}
+    with patch.object(graph,'resolve_file',return_value=tmp_path/'doc.pdf'):
+        documents=graph._extract_documents({'question':'임금','file_ids':['doc']},tools,{},response)
+    assert documents['doc'].data['facts']==data['facts']
+    assert response['documents'][0]['facts']==data['facts']
+    assert response['documents'][0]['template_search']['status']=='error'
+    assert '참고 서식 검색 확인' in response['missing_inputs']
+    assert 'PRIVATE SEARCH FAILURE' not in caplog.text+str(response)
 
 
 def law_response(**kwargs):

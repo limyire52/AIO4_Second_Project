@@ -147,19 +147,20 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
         documents[file_id] = document
 
         contract_review = document.data.get("contract_review") or {}
+        if not isinstance(contract_review, dict):
+            contract_review = {}
         template_candidates = contract_review.get("template_candidates") or []
-        query = ""
-
-        if template_candidates:
-            query_parts = []
-
-            for candidate in template_candidates:
-                if isinstance(candidate, dict):
-                    title = candidate.get("title")
-                    if title:
-                        query_parts.append(title)
-
-            query = " ".join(query_parts).strip()
+        query = payload.get("question", "")
+        template_id = None
+        # 표현 기반 후보 하나만으로 확정하지 않는다. 기존 확인 필요 상태가 해제되고
+        # 유일한 후보와 선택 프로필이 일치할 때만 검색 범위를 제한한다.
+        if (contract_review.get("template_selection_requires_confirmation") is False
+                and isinstance(template_candidates, list) and len(template_candidates) == 1
+                and isinstance(template_candidates[0], dict)):
+            profile = contract_review.get("template_profile")
+            if (isinstance(profile, str) and profile and profile != "general"
+                    and template_candidates[0].get("id") == profile):
+                template_id = profile
 
         response["missing_inputs"].extend(document.missing_inputs)
 
@@ -176,14 +177,23 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             "missing_inputs": document.missing_inputs,
         }
 
-        if query:
-            template_result = _valid_result(
-                tools["search_standard_templates"](
-                    query=query,
-                    limit=5,
+        if isinstance(query, str) and query.strip():
+            try:
+                template_result = _valid_result(
+                    tools["search_standard_templates"](
+                        query=query,
+                        template_id=template_id,
+                        limit=5,
+                    )
                 )
-            )
+            except Exception as exc:
+                # 선택적 참고 서식 검색 실패가 이미 추출한 문서 사실을 지우지 않게 한다.
+                logger.error("서식 검색 Tool 처리 실패: type=%s", type(exc).__name__)
+                template_result = contracts.ToolResponse(
+                    status="error", error="참고 서식 검색 결과를 확인하지 못했습니다.")
             document_response["template_search"] = template_result.model_dump()
+            if template_result.status == "error":
+                response["missing_inputs"].append("참고 서식 검색 확인")
 
         response["documents"].append(document_response)
         facts = document.data.get("facts", [])
