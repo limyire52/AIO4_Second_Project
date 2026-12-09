@@ -14,6 +14,85 @@ NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CONTENT_TYPES = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
 
 
+def test_daily_contract_korean_period_text_terms_and_wage_table(tmp_path):
+    path=tmp_path/'daily-contract.docx'
+    body=(p('일용직 근로계약서')+p('제1조 (근로계약기간)')+
+          p('2026년   12  월 1    일 부터 2027년 12 월 1 일 까지로 한다.')+
+          p('제2조 (근무장소 및 업무내용)')+
+          p('① 근무장소 : 가상교육센터 및 그 부속시설')+
+          p('② 업무내용 : (교육) 업무 및 관련 지원 업무')+
+          p('제3조 (근로시간 및 휴게시간)')+
+          p('① 근로시간 : 08:00~17:00로 한다.')+p('② 휴게시간 : 11:00~12:00로 한다.')+
+          p('제4조 (근로일 및 휴일)')+p('① 근로일 : “별도”의 스케쥴에 따른다.')+
+          p('② 휴일 : “별도”의 스케쥴에 따르되, 주휴수당 지급 조건은 별도 확인한다.')+
+          p('그 외의 휴일은 취업규칙에 따른다.')+p('제5조 (임금)')+
+          p('① 시급 12,384 원(주휴수당 선지급분 포함)으로 한다.')+
+          table([['구분','기본시급','주휴수당','계'],['','10,320 원','2,064 원','12,384 원']])+
+          p('② 임금은 매주 수요일까지 전주 월요일부터 일요일까지 근무를 기준으로 예금계좌에 지급한다.')+
+          p('제6조 (임금 관련 준수 사항)')+p('① 임금 관련 조건은 기재된 문구를 보존한다.')+p('제7조 (기타)'))
+    write_docx(path,body)
+    result=m3.extract_document_facts('daily_contract',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    facts={f['field']:f for f in result['data']['facts']}
+    assert facts['contract_period']['value']=='2026-12-01~2027-12-01'
+    assert facts['work_hours']['value']=='08:00~17:00' and facts['break_time']['value']=='11:00~12:00'
+    assert facts['workplace']['value']=='가상교육센터 및 그 부속시설'
+    assert facts['job_description']['value']=='(교육) 업무 및 관련 지원 업무'
+    assert facts['working_days']['value']=='“별도”의 스케쥴에 따른다.'
+    assert '스케쥴에 따르되' in facts['holidays']['value'] and '그 외의 휴일' in facts['holidays']['value']
+    assert facts['hourly_wage']['value']=='12384'
+    assert facts['base_hourly_wage']['value']=='10320'
+    assert facts['weekly_holiday_allowance']['value']=='2064'
+    assert facts['stated_hourly_total']['value']=='12384'
+    assert '선지급분 포함' in facts['wage_basis']['value']
+    assert '매주 수요일' in facts['payment_schedule']['value']
+    assert '전주 월요일부터 일요일까지' in facts['wage_calculation_basis']['value']
+    assert facts['wage_conditions']['value']=='① 임금 관련 조건은 기재된 문구를 보존한다.'
+    assert all(f['needs_review'] for f in facts.values())
+    location=next(l for l in result['data']['source_locations'] if l['page']==facts['base_hourly_wage']['page'])
+    assert location['table']==1 and location['row']==2 and result['data']['location_basis']=='docx_block'
+
+
+@pytest.mark.parametrize('period', ['2026년 2월 30일부터 2027년 12월 1일까지',
+                                  '2027년 12월 1일부터 2026년 12월 1일까지',
+                                  '년 월 일부터 년 월 일까지'])
+def test_invalid_or_blank_korean_contract_period_is_not_invented(period):
+    result=m3._result(['근로계약서\n계약기간: '+period],['text'],[])
+    assert not any(f['field']=='contract_period' for f in result['data']['facts'])
+
+
+def test_contract_wage_table_does_not_cross_tables_or_invent_values(tmp_path):
+    path=tmp_path/'unmatched-tables.docx'
+    write_docx(path,p('근로계약서')+table([['기본시급','주휴수당','계']])+
+               table([['10,320 원','2,064 원','12,384 원']]))
+    result=m3.extract_document_facts('separate_tables',str(path))
+    assert not any(f['field'] in m3.CONTRACT_MONEY_FIELDS for f in result['data']['facts'])
+
+
+def test_contract_text_fields_use_masked_input_and_keep_existing_values(monkeypatch,caplog):
+    text='근로계약서\n근로자 성명: 홍길동\n근무장소: 홍길동 담당 시설\n근로일: 스케쥴에 따른다\n시급 12000원'
+    result=m3._result([text],['text'],[])
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+    assert any(f['field']=='working_days' and f['value']=='스케쥴에 따른다' for f in result['data']['facts'])
+    def fail(*args):raise ValueError('PRIVATE contract source')
+    monkeypatch.setattr(m3,'_contract_value_facts',fail)
+    result=m3._result([text],['text'],[])
+    assert result['status']=='error' and any(f['field']=='hourly_wage' for f in result['data']['facts'])
+    assert 'PRIVATE' not in json.dumps(result,ensure_ascii=False)+caplog.text
+
+
+def test_contract_values_through_registered_m1_tool_and_common_model(tmp_path):
+    path=tmp_path/'registered-contract.docx'
+    write_docx(path,p('근로계약서')+p('근로계약기간')+p('2026년 12월 1일부터 2027년 12월 1일까지')+
+               p('근무장소: 가상시설')+p('근로일: 스케쥴에 따른다'))
+    registry=load(ROOT/'1_agent_backend/agent/tools.py','daily_m1_registry')
+    result=registry.get_registered_tools()['extract_document_facts']('f_registered',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    assert {f['field'] for f in result['data']['facts']} >= {'contract_period','workplace','working_days'}
+
+
 def p(text):
     return f'<w:p><w:r><w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>'
 

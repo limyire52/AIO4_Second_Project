@@ -451,7 +451,7 @@ def _mark_amount_conflicts(facts):
     """같은 금액 항목의 모든 원문 후보를 보존하며 선택하지 않는다."""
     grouped = {}
     for fact in facts:
-        if fact.field in RULES and RULES[fact.field][1]==MONEY:
+        if (fact.field in RULES and RULES[fact.field][1]==MONEY) or fact.field in CONTRACT_MONEY_FIELDS:
             grouped.setdefault(fact.field,[]).append(fact)
     warnings = []
     for field,group in grouped.items():
@@ -1233,6 +1233,106 @@ def _work_log(texts, methods, locations, basis):
     return result
 
 
+CONTRACT_TEXT_FIELDS = {
+    'workplace': r'근무\s*장소|근무지',
+    'job_description': r'업무\s*내용|업무의\s*내용|담당\s*업무',
+    'working_days': r'근로\s*일|근무\s*일|근무\s*요일',
+    'holidays': r'휴일|주휴일',
+    'wage_basis': r'임금\s*기준|임금\s*산정\s*기준',
+}
+CONTRACT_DATE = r'\d{4}\s*(?:년|[-./])\s*\d{1,2}\s*(?:월|[-./])\s*\d{1,2}\s*일?'
+CONTRACT_MONEY_FIELDS = {'base_hourly_wage', 'weekly_holiday_allowance', 'stated_hourly_total'}
+
+
+def _contract_value_facts(texts, methods, locations, facts):
+    """계약서의 명시된 값·문구·표 셀을 보존한다. 적용 조건과 합계는 판단하지 않는다."""
+    if _classify(texts) != 'contract':
+        return facts, []
+    from datetime import date
+    rows = [(page, line, methods[page-1]) for page, text in enumerate(texts, 1)
+            for line in text.splitlines() if line.strip()]
+    warnings = []
+    keys = {(f.field, f.value, f.unit, f.page) for f in facts}
+
+    def add(field, value, raw, page, method, unit=None):
+        key = field, value, unit, page
+        if field=='contract_period' and any(f.field==field and f.page==page and
+                re.sub(r'\s+', '', f.value)==value for f in facts):
+            return
+        if key not in keys:
+            facts.append(Fact(field=field, value=value, unit=unit, raw_text=raw, page=page,
+                              extraction_method=method, needs_review=True))
+            keys.add(key)
+
+    boundary = re.compile(r'^\s*(?:[①-⑳]|제\s*\d+\s*조|\d+[.)])')
+    labels = '|'.join(CONTRACT_TEXT_FIELDS.values())
+    for index, (page, line, method) in enumerate(rows):
+        previous = rows[index-1][1] if index else ''
+        if re.search(r'근로\s*계약\s*기간|계약\s*기간', line+' '+previous):
+            period = re.search('('+CONTRACT_DATE+r')\s*(?:부터|[~∼〜–-])\s*('+CONTRACT_DATE+')', line)
+            if period:
+                try:
+                    start, end = [date(*map(int, re.findall(r'\d+', value))).isoformat() for value in period.groups()]
+                    if start > end:
+                        raise ValueError('계약기간 역전')
+                    add('contract_period', start+'~'+end, line, page, method)
+                except ValueError:
+                    warnings.append(f'{page}쪽/블록 계약기간의 날짜 또는 순서 확인 필요')
+        for field, label in CONTRACT_TEXT_FIELDS.items():
+            match = re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]\s*(.+)', line)
+            if not match:
+                continue
+            value = re.split(r'\s+(?=(?:'+labels+r')\s*[:：])', match.group(1), maxsplit=1)[0].strip()
+            if not value or not re.sub(r'[_\s()（）.□-]', '', value):
+                continue
+            continuation = []
+            for _, following, _ in rows[index+1:index+4]:
+                if boundary.match(following) or re.search(r'(?:'+labels+r')\s*[:：]', following):
+                    break
+                if field == 'holidays' and following.lstrip().startswith('그 외'):
+                    continuation.append(following)
+                else:
+                    break
+            if continuation:
+                value += '\n'+'\n'.join(continuation)
+            add(field, value, line+('\n'+'\n'.join(continuation) if continuation else ''), page, method)
+        if re.match(r'^\s*(?:[①-⑳])?\s*시급\b', line) and '주휴수당' in line:
+            add('wage_basis', line.strip(), line, page, method)
+        if re.match(r'^\s*(?:[①-⑳])?\s*임금은\s*', line):
+            add('payment_schedule', line.strip(), line, page, method)
+            if re.search(r'근무를?\s*기준|근로를?\s*기준', line):
+                add('wage_calculation_basis', line.strip(), line, page, method)
+        if re.search(r'제\s*\d+\s*조\s*\(\s*임금\s*관련\s*준수\s*사항', line):
+            clauses = []
+            for _, following, _ in rows[index+1:]:
+                if re.match(r'^\s*제\s*\d+\s*조', following):
+                    break
+                clauses.append(following)
+            if clauses:
+                add('wage_conditions', '\n'.join(clauses), line+'\n'+'\n'.join(clauses), page, method)
+    # DOCX의 동일 표에서 인접한 머리글 행과 값 행을 대응시킨다.
+    for index in range(1, len(texts)):
+        head = next((l for l in locations if l['page']==index), {})
+        body = next((l for l in locations if l['page']==index+1), {})
+        if not (head.get('kind')==body.get('kind')=='table_row' and
+                (head.get('part'),head.get('table'))==(body.get('part'),body.get('table')) and
+                body.get('row')==head.get('row',0)+1):
+            continue
+        headers = re.split(r'\s*[:：|]\s*', texts[index-1])
+        values = re.split(r'\s*[:：|]\s*', texts[index])
+        compact = [re.sub(r'\s+', '', h) for h in headers]
+        if '기본시급' not in compact or len(headers)!=len(values):
+            continue
+        mapping = {'기본시급':'base_hourly_wage','주휴수당':'weekly_holiday_allowance',
+                   '계':'stated_hourly_total','합계':'stated_hourly_total','총시급':'stated_hourly_total'}
+        for header, value in zip(compact, values):
+            field = mapping.get(header)
+            match = re.fullmatch(MONEY, value.strip())
+            if field and compact.count(header)==1 and match and _amount_state(texts[index-1]+' '+texts[index])[0]!='excluded':
+                add(field, _value(match,field), texts[index-1]+'\n'+texts[index], index+1, methods[index], '원/시간')
+    return facts, warnings
+
+
 def _failed_review(message):
     return dict(applied=False, review_type='document_completeness',legal_judgment_performed=False,
         document_status='unreadable',reason=message,reference={},items=[],warnings=[message],
@@ -1276,6 +1376,13 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     safe_locations = _deskew_layout_locations(safe_locations)
     safe_locations = _normalize_ocr_labels(safe_locations)
     facts, source_locations, spatial_warnings = _spatial_facts(facts,safe_locations,masked)
+    contract_errors = []
+    try:
+        facts, contract_warnings = _contract_value_facts(masked, methods, safe_locations, facts)
+    except Exception as exc:
+        logger.warning('계약 조건 추출 실패: type=%s', type(exc).__name__)
+        contract_warnings = []
+        contract_errors.append('계약 조건 구조화 일부 실패: 기존 facts는 보존했으며 원본 확인이 필요합니다.')
     details = _statement_details(masked,methods,safe_locations,facts)
     work_log_errors = []
     try:
@@ -1311,6 +1418,7 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     warnings.extend(alias_warnings)
     warnings.extend(privacy_warnings)
     warnings.extend(spatial_warnings)
+    warnings.extend(contract_warnings)
     warnings.extend(work_log['warnings'])
     if work_log['applied']:
         warnings.append('근무일지는 기재된 날짜·시각·휴게 구간의 추출 결과입니다. 실제 근로시간·연장근로·수당 적용을 확정하지 않습니다.')
@@ -1324,6 +1432,7 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     reviews,suggestion,check_errors = _safe_document_checks(masked,methods,kind,failures,facts,
         source_format,source_locations or [],reader_backend)
     check_errors.extend(work_log_errors)
+    check_errors.extend(contract_errors)
     if details.get('arithmetic',{}).get('status')=='error':check_errors.append('급여 산술 점검 실패: 기존 사실 추출은 보존했습니다.')
     warnings.extend(check_errors)
     structured=details.get('document_type') not in ('contract','unknown') and any(
