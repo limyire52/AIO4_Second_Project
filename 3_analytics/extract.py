@@ -92,6 +92,7 @@ RULES = {
     "monthly_salary": (r"월급|월\s*급여", MONEY, "원/월"),
     "base_salary": (r"기본급", MONEY, "원"),
     "hourly_wage": (r"시급", MONEY, "원/시간"),
+    "bonus": (r"(?<![가-힣A-Za-z])상여금", MONEY, "원"),
     "overtime_pay": (r"연장(?:근로)?수당", MONEY, "원"),
     "night_pay": (r"야간(?:근로)?수당", MONEY, "원"),
     "holiday_pay": (r"휴일(?:근로)?수당", MONEY, "원"),
@@ -111,10 +112,12 @@ ALIASES = {
     'base_salary': (r'본봉', ''),
     'monthly_salary': (r'월\s*보수', ''),
     'hourly_wage': (r'시간당\s*임금', ''),
+    'bonus': (r'(?:정기|명절|특별)\s*상여금|보너스|상여', '상여금 후보이며 지급 조건·대상 기간·임금 성격 확인 필요'),
     'overtime_pay': (r'잔업\s*(?:수당|대)|연장\s*근무\s*수당', '연장 작업 수당인지 확인'),
     'night_pay': (r'심야\s*(?:수당|대)|야간\s*근무\s*수당', '야간 작업 수당인지 확인'),
     'holiday_pay': (r'특근\s*(?:수당|대)', '특근은 연장·휴일 작업 중 어느 의미인지 확인'),
-    'break_time': (r'새참(?:\s*시간)?|쉬는\s*시간', '실제로 자유롭게 쉴 수 있는 휴게시간인지 확인'),
+    'break_time': (r'새참(?:\s*시간)?|쉬는\s*시간|점심\s*시간|중식\s*시간|식사\s*시간', '실제로 자유롭게 쉴 수 있는 휴게시간인지 확인'),
+    'break_minutes': (r'새참(?:\s*시간)?|쉬는\s*시간|점심\s*시간|중식\s*시간|식사\s*시간', '기재된 분 단위 후보이며 실제 휴게 여부 확인 필요'),
 }
 ALIAS_NEGATIVE = re.compile(r'미\s*적용|적용\s*(?:하지\s*않|안\s*함)|종전|과거|변경\s*전|폐기|예시|참고\s*용')
 IDENTIFIER_PATTERN = r"(?<!\d)\d{2,6}(?:[-－]\d{2,6}){2,4}(?!\d)"
@@ -414,6 +417,8 @@ def _collect_facts(texts: list[str], methods: list[str]):
     for number, (text, method) in enumerate(zip(texts, methods), 1):
         for field, (label, pattern, unit) in RULES.items():
             for match in re.finditer(r"(?:" + label + r")\s*[:：]?\s*" + pattern, text):
+                if field=='bonus' and re.search(r'(?:정기|명절|특별)\s*$',text[max(0,match.start()-30):match.start()]):
+                    continue  # 한정 표현까지 포함한 별칭 경로에서 근거와 확인 필요 표시를 보존한다.
                 if pattern==MONEY and '\n' in text[match.start():match.start('value')]:
                     previous = text[:match.start()].rstrip().splitlines()
                     if previous and _money_labels(previous[-1]):
@@ -777,6 +782,8 @@ ITEM_NAMES = {'기본급':'지급','연장근로수당':'지급','야간근로�
               '중식비(비과세)':'지급','차량유지비(비과세)':'지급','보육수당(비과세)':'지급',
               '국민연금':'공제','건강보험':'공제','장기요양보험':'공제','고용보험':'공제',
               '소득세':'공제','지방소득세':'공제'}
+ITEM_ALIASES = {label:'상여금' for label in ('보너스','상여','정기상여금','명절상여금','특별상여금')}
+MEAL_BREAK_LABEL = r'(?:점심|중식|식사)\s*시간'
 
 
 def _ocr_label(token):
@@ -899,13 +906,20 @@ def _mark_repeated_items(items):
     """출현 위치를 보존하고 중복 지급 여부는 결정하지 않는다."""
     groups = {}
     for index, item in enumerate(items, 1):
+        name = re.sub(r'\s+', '', item['name'])
+        canonical = ITEM_ALIASES.get(name, item.get('canonical_name', name))
+        if name in ITEM_ALIASES:
+            item.update(canonical_name=canonical, needs_review=True)
+            reasons = item.setdefault('review_reasons', [])
+            if 'alias_requires_confirmation' not in reasons:
+                reasons.append('alias_requires_confirmation')
         try:
             amount = Decimal(str(item['amount']).replace(',', ''))
             normalized = format(amount.normalize(), 'f') if amount.is_finite() else str(item['amount'])
         except (ArithmeticError, ValueError, TypeError):
             normalized = str(item['amount'])
         item.setdefault('occurrence_id', f'item:{index}')
-        key = (re.sub(r'\s+', '', item['name']), normalized, item.get('unit', '원'))
+        key = (canonical, normalized, item.get('unit', '원'))
         groups.setdefault(key, []).append(item)
     repeated = []
     for (name, amount, unit), group in groups.items():
@@ -941,12 +955,12 @@ def _statement_items(texts,methods,locations):
             # 분류 열 자체(예: 고용보험)를 항목명으로 중복 추출하지 않는다.
             if category_token and category_token['id']==label['id'] and any(
                 _token_rect(t)[0]>=_token_rect(label)[2] and _money_token_match(t['text']) is None for t in row):continue
-            if name not in ITEM_NAMES:
+            if name not in ITEM_NAMES and name not in ITEM_ALIASES:
                 if category_token is None:continue
                 following=[t for t in row if _token_rect(t)[0]>=_token_rect(category_token)[2] and
                            _money_token_match(t['text']) is None]
                 if not following or following[0]['id']!=label['id']:continue
-            category=_statement_category(category_token,tokens) if category_token else ITEM_NAMES[name]
+            category=_statement_category(category_token,tokens) if category_token else ITEM_NAMES[ITEM_ALIASES.get(name,name)]
             matches=_cell_values(label,tokens,_money_token_match)
             if matches:
                 value,match=matches[0]
@@ -957,9 +971,12 @@ def _statement_items(texts,methods,locations):
     # 네이티브 텍스트/DOCX는 같은 행의 명시적 항목만 읽는다. OCR 좌표 결과와 중복하지 않는다.
     for page,(text,method) in enumerate(zip(texts,methods),1):
         if method=='ocr' and any(l['page']==page and l.get('ocr_tokens') for l in locations):continue
-        for name,category in ITEM_NAMES.items():
+        labels = {**ITEM_NAMES, **{alias:ITEM_NAMES[target] for alias,target in ITEM_ALIASES.items()}}
+        for name,category in labels.items():
             spaced=''.join(re.escape(char)+r'[ \t]*' for char in name)
             for m in re.finditer(r'(?<![가-힣])'+spaced+r'[ \t:：|]*'+MONEY,text):
+                if name=='상여금' and re.search(r'(?:정기|명절|특별)\s*$',text[max(0,m.start()-30):m.start()]):
+                    continue
                 if _amount_state(_amount_context(text,m.start(),m.end()))[0]!='excluded':
                     add(category,name,_value(m,'base_salary'),m.group(),page,method,
                         f'text:{page}:{m.start()}:{m.end()}',text.count('\n',0,m.start())+1)
@@ -1013,6 +1030,8 @@ WORK_RANGE = rf'({WORK_CLOCK})\s*[~∼〜–-]\s*({WORK_CLOCK})'
 
 def _work_role(value):
     compact = re.sub(r'\s+', '', value).strip(':：')
+    if re.fullmatch(MEAL_BREAK_LABEL, compact):
+        return 'break'
     if re.fullmatch(r'(?:휴게|휴식)(?:시간)?[1-9]?', compact):
         return 'break'
     for role, labels in {'date': ('일자', '날짜', '근무일', '근무일자'),
@@ -1103,6 +1122,9 @@ def _work_text_cells(line, header):
     if len(parts) > 1 and header:
         cells = {}
         for i, role in enumerate(header):
+            if role == 'meal_break':
+                role = 'break'
+                cells.setdefault('_issues', []).append('meal_time_requires_confirmation')
             if role and i < len(parts):
                 if role == 'break' and role in cells:
                     cells[role] += ', ' + parts[i].strip()
@@ -1111,11 +1133,13 @@ def _work_text_cells(line, header):
                 else:
                     cells.setdefault('_issues', []).append('repeated_time_label')
         return cells
-    labels = list(re.finditer(r'퇴근(?:시간|시각)?|출근(?:시간|시각)?|(?:휴게|휴식)(?:시간)?[1-9]?|쉬는시간', line))
+    labels = list(re.finditer(r'퇴근(?:시간|시각)?|출근(?:시간|시각)?|(?:휴게|휴식)(?:시간)?[1-9]?|쉬는시간|' + MEAL_BREAK_LABEL, line))
     if labels:
         cells = {}
         for i, label in enumerate(labels):
             role = _work_role(label.group())
+            if re.fullmatch(MEAL_BREAK_LABEL, label.group()):
+                cells.setdefault('_issues', []).append('meal_time_requires_confirmation')
             if role:
                 value = line[label.end():labels[i+1].start() if i+1 < len(labels) else len(line)].strip(' :：|')
                 if role in cells:
@@ -1175,6 +1199,8 @@ def _work_log(texts, methods, locations, basis):
                     heads = sorted([t for t in tokens if _same_row(nearest, t)], key=lambda t: _token_rect(t)[0])
                     for i, head in enumerate(heads):
                         role = _work_role(head['text'])
+                        if re.fullmatch(MEAL_BREAK_LABEL, head['text'].strip()):
+                            cells.setdefault('_issues', []).append('meal_time_requires_confirmation')
                         if not role or role == 'date':
                             continue
                         left = _token_rect(head)[0] - 2
@@ -1196,7 +1222,7 @@ def _work_log(texts, methods, locations, basis):
             parts = re.split(r'\s*\|\s*|\t|\s+:\s+', line)
             roles = [_work_role(p) for p in parts]
             if 'in' in roles and 'out' in roles:
-                header = roles
+                header = ['meal_break' if re.fullmatch(MEAL_BREAK_LABEL, p.strip()) else role for p,role in zip(parts,roles)]
                 continue
             found = re.match(r'\s*('+WORK_DATE+r')(?=\s|[|]|$)', line)
             if not found:

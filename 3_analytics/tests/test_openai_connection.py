@@ -31,6 +31,18 @@ def test_valid_evidence_preserves_basic_and_marks_candidates(api,monkeypatch):
     assert result['data']['api_result']['facts'][0]['needs_review']
 
 
+def test_text_api_repeated_candidates_remain_separate_and_need_confirmation(api,monkeypatch):
+    item = api.OpenAIItem(category='지급',name='식대',amount='100000',page=1,evidence='식대 100000원')
+    candidate = api.OpenAIExtraction(document_type='payroll',facts=[],line_items=[item,item.model_copy()])
+    monkeypatch.setattr(api,'_call_openai',lambda *args:candidate)
+    result = api.analyze_document_with_openai('f','unused','식대 100000원\n식대 100000원',True)
+    items = result['data']['api_result']['line_items']
+    assert result['status']=='success' and len(items)==2
+    assert items[0]['occurrence_id']!=items[1]['occurrence_id']
+    assert all(i['possible_repeat'] and i['automatic_sum_allowed'] is False for i in items)
+    assert result['data']['api_result']['repeat_groups'][0]['count']==2 and result['missing_inputs']
+
+
 def test_unsubstantiated_value_and_exception_never_leak(api,monkeypatch):
     candidate=api.OpenAIExtraction(document_type='payroll',facts=[api.OpenAIFact(
         field='base_salary',value='9999999',unit='원',page=1,evidence='기본급 2500000원')],line_items=[])

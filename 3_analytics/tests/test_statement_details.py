@@ -80,6 +80,43 @@ def test_arithmetic_failure_preserves_core_facts(monkeypatch):
     assert 'PRIVATE FAILURE' not in json.dumps(result,ensure_ascii=False)
 
 
+def test_bonus_item_synonyms_preserve_original_names_and_share_canonical_candidate():
+    result=m3._result(['급여명세서\n보너스 100000원\n상여 100000원\n상여금 100000원'],['text'],[])
+    detail=result['data']['statement_details']
+    assert {i['name'] for i in detail['line_items']}=={'보너스','상여','상여금'}
+    aliases=[i for i in detail['line_items'] if i['name']!='상여금']
+    assert all(i['canonical_name']=='상여금' and i['needs_review'] for i in aliases)
+    assert detail['repeat_groups'][0]['name']=='상여금'
+    assert all(i['automatic_sum_allowed'] is False for i in detail['line_items'])
+
+
+@pytest.mark.parametrize('label', ['점심시간','중식시간','식사시간'])
+def test_work_log_meal_header_is_candidate_not_confirmed_break(label):
+    text=f'근무일지\n날짜 | 출근 | 퇴근 | {label}\n2026-12-01 | 09:00 | 18:00 | 12:00~13:00'
+    result=m3._result([text],['text'],[])
+    row=result['data']['work_log']['records'][0]
+    assert row['breaks'][0]['start']=='12:00'
+    assert 'meal_time_requires_confirmation' in row['review_reasons'] and row['needs_review']
+
+
+def test_work_log_meal_label_and_ocr_header_are_flagged():
+    text='근무일지\n2026-12-01 출근 09:00 퇴근 18:00 점심시간 12:00~13:00'
+    row=m3._result([text],['text'],[])['data']['work_log']['records'][0]
+    assert 'meal_time_requires_confirmation' in row['review_reasons']
+    tokens=[_ocr_token(0,'날짜',10,10),_ocr_token(1,'출근',180,10),_ocr_token(2,'퇴근',300,10),
+            _ocr_token(3,'점심시간',420,10),_ocr_token(4,'2026-12-01',10,70,130),
+            _ocr_token(5,'09:00',180,70),_ocr_token(6,'18:00',300,70),_ocr_token(7,'12:00~13:00',420,70,170)]
+    row=m3._result(['근무일지'],['ocr'],[],source_locations=[dict(page=1,ocr_tokens=tokens)])['data']['work_log']['records'][0]
+    assert row['breaks'][0]['end']=='13:00' and 'meal_time_requires_confirmation' in row['review_reasons']
+
+
+def test_contract_review_aliases_are_not_reported_as_confirmed_standard_labels():
+    result=m3._result(['근로계약서\n보너스 100000원\n점심시간 12:00~13:00'],['text'],[])
+    items={i['field']:i for i in result['data']['contract_review']['items']}
+    assert items['bonus']['status']=='needs_review'
+    assert items['break_time']['status']=='needs_review'
+
+
 @pytest.mark.parametrize('method', ['text', 'ocr'])
 def test_repeated_statement_rows_preserve_positions_and_block_automatic_sum(method):
     text = ('급여명세서\n근로자 성명: 홍길동\n지급총액 200000원\n공제총액 0원\n실지급액 200000원\n'

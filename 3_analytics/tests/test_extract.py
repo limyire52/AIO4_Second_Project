@@ -278,6 +278,45 @@ def test_payslip_fields_and_no_assumed_values():
     assert result["sources"] == []
 
 
+@pytest.mark.parametrize('label', ['보너스','상여','정기상여금','명절상여금','특별상여금','정기 상여금'])
+def test_bonus_synonyms_keep_evidence_and_require_confirmation(label):
+    result = m3._result(['급여명세서\n' + label + ' 100000원'], ['text'], [])
+    assert_contract(result)
+    fact = next(f for f in result['data']['facts'] if f['field']=='bonus')
+    assert fact['value']=='100000' and fact['needs_review']
+    assert label in fact['raw_text'] and fact['unit']=='원'
+
+
+@pytest.mark.parametrize('label', ['보너스','상여','상여금'])
+@pytest.mark.parametrize('context,expected', [('미적용',False),('종전',False),('미지급',True)])
+def test_bonus_synonyms_respect_existing_amount_context(label,context,expected):
+    result=m3._result(['급여명세서\n'+context+' '+label+' 100000원'],['text'],[])
+    assert any(f['field']=='bonus' for f in result['data']['facts']) is expected
+
+
+@pytest.mark.parametrize('label', ['점심시간','점심 시간','중식시간','식사시간'])
+@pytest.mark.parametrize('value,field', [('12:00~13:00','break_time'),('60분','break_minutes')])
+def test_meal_time_synonyms_are_break_candidates_only(label,value,field):
+    result=m3._result(['근로계약서\n'+label+' '+value],['text'],[])
+    fact=next(f for f in result['data']['facts'] if f['field']==field)
+    assert fact['needs_review'] and label in fact['raw_text']
+    assert not any(f['field']=='work_hours' for f in result['data']['facts'])
+
+
+def test_ambiguous_bonus_and_meal_words_do_not_invent_values():
+    result=m3._result(['근로계약서\n보너스 지급 여부 미정\n점심시간 업무 지시\n성과급 100000원\n식대 10000원'],['text'],[])
+    assert not any(f['field'] in ('bonus','break_time','break_minutes') for f in result['data']['facts'])
+
+
+def test_bonus_ocr_alias_keeps_masking_and_numeric_cell():
+    tokens=[_ocr_token(0,'보너스',10,60),_ocr_token(1,'100000원',200,60)]
+    result=m3._result(['급여명세서\n근로자 성명: 홍길동\n보너스\n메모\n100000원'],['ocr'],[],
+                      source_locations=[dict(page=1,ocr_tokens=tokens)])
+    fact=next(f for f in result['data']['facts'] if f['field']=='bonus')
+    assert fact['value']=='100000' and fact['needs_review']
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+
+
 def test_alias_values_keep_source_and_common_contract():
     text='근로계약서\n본봉 : 2,400,000원\n잔업대\n30만원\n심야대: 100,000원\n특근대:200000원\n새참:12:00~13:00'
     result=m3._result([text],['text'],[])

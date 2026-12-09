@@ -340,3 +340,19 @@ def test_work_log_worker_maps_record_and_review_page_to_original(tmp_path,monkey
     assert record['page'] == 2 and record['row_id'].startswith('pdf_page:2:')
     assert any(item.startswith('2쪽 근무일지 행 ') for item in result['missing_inputs'])
     assert not any(item.startswith('1쪽 근무일지 행 ') for item in result['missing_inputs'])
+
+
+def test_repeated_statement_worker_maps_occurrences_to_real_pdf_page(tmp_path,monkeypatch,capsys):
+    path = tmp_path/'repeated.pdf'
+    blank_pdf(path, 2)
+    extract = precision._module('extract')
+    parsed = (['급여명세서\n식대 100000원\n식대 100000원'],['ocr'],[],
+              'pdf','pdf_page',[{'page':2}],'granite_docling')
+    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(set_num_threads=lambda n:None,set_num_interop_threads=lambda n:None))
+    monkeypatch.setattr(extract,'_granite_module',lambda:SimpleNamespace(read_pdf=lambda path,pages:parsed))
+    assert precision._worker(path,[2])==0
+    result=json.loads(capsys.readouterr().out)
+    detail=result['data']['statement_details']
+    assert len(detail['line_items'])==2
+    assert all(i['page']==2 and i['occurrence_id'].startswith('text:2:') for i in detail['line_items'])
+    assert set(detail['repeat_groups'][0]['occurrence_ids'])=={i['occurrence_id'] for i in detail['line_items']}

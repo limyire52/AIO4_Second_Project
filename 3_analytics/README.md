@@ -1,5 +1,122 @@
 # M3 문서 추출 Tool
 
+## 팀 공유용 동의어 대응표
+
+기준일: 2026-12-09. M3는 문서에 기재된 표현을 표준 **추출 후보**에 연결합니다.
+동의어 연결만으로 임금 성격·휴게 인정·연장근로·법적 지급 의무를 확정하지 않습니다.
+공통 status/data/sources/missing_inputs/error와 기존 공개 함수·CLI는 유지합니다.
+
+### 기본 facts: RULES + ALIASES
+
+| 표준 field | 연결 표현 | 확인 사항 |
+| --- | --- | --- |
+| monthly_salary | 월급, 월 급여, 월 보수 | 월 보수는 별칭 후보 |
+| base_salary | 기본급, 본봉 | 본봉은 별칭 후보 |
+| hourly_wage | 시급, 시간당 임금 | 시간당 임금은 별칭 후보. 통상시급 확정 아님 |
+| bonus | 상여금, 보너스, 상여, 정기상여금, 명절상여금, 특별상여금 | 신규 field. 별칭은 지급 조건·대상 기간·임금 성격 확인 필요 |
+| overtime_pay | 연장수당, 연장근로수당, 잔업수당, 잔업대, 연장근무수당 | 현장어는 연장 작업 대가인지 확인 |
+| night_pay | 야간수당, 야간근로수당, 심야수당, 심야대, 야간근무수당 | 실제 야간 작업 대가인지 확인 |
+| holiday_pay | 휴일수당, 휴일근로수당, 특근수당, 특근대 | 특근이 연장인지 휴일인지 확정하지 않음 |
+| gross_pay | 지급총액, 총지급액, 공제 전 총액 | 공제 전 금액 후보 |
+| deductions | 공제합계, 총공제액, 공제총액 | 상세 명세서에서는 total_deduction으로 연결 |
+| net_pay | 실지급액, 차인지급액, 결정(차인)지급액 | 실제 입금 여부까지 확인한 값은 아님 |
+| work_hours | 소정근로시간, 근로시간, 근무시간, 출퇴근시간 | 시각 구간. 실제 근로시간 합계나 연장시간 아님 |
+| break_time | 휴게시간, 새참(시간), 쉬는시간, 점심시간, 중식시간, 식사시간 | 시각 구간이 명시되어야 함. 별칭은 실제 자유로운 휴게인지 확인 |
+| break_minutes | 휴게시간, 새참(시간), 쉬는시간, 점심시간, 중식시간, 식사시간 | 숫자+분이 명시되어야 함. 없는 시간을 생성하지 않음 |
+| payment_period | 귀속월, 급여기간 | 상세 날짜에서는 pay_period로 연결 |
+| contract_period | 계약기간 | 현재 사실 추출은 명시적인 날짜 구간 중심 |
+
+RULES는 표준 라벨·값 형식·단위, ALIASES는 현장어·동의어 후보를 정의합니다.
+별칭 facts는 needs_review=true이고 data.warnings에 원문 확인 안내를 남깁니다.
+미적용·과거 금액은 기존 문맥 제외 규칙을 유지하며 미지급 금액을 일괄 제외하지 않습니다.
+새 정규식은 모든 띄어쓰기·변형을 무제한으로 지원하지 않습니다. 표의 행·열 근거도 함께 필요합니다.
+
+### 지급 항목 이름: ITEM_NAMES + ITEM_ALIASES
+
+| 원문 항목명(name) | 추가 표준 후보(canonical_name) | 처리 |
+| --- | --- | --- |
+| 보너스, 상여 | 상여금 | 원문 이름 보존, alias_requires_confirmation |
+| 정기상여금, 명절상여금, 특별상여금 | 상여금 | 지급 조건·기간은 원문 확인 |
+| 상여금 | 원래 이름 유지 | 명시된 상여금 항목으로 추출. 법적 성격은 판단하지 않음 |
+
+canonical_name은 같은 표현군을 비교하기 위한 이름이며 원문 name을 덮어쓰지 않습니다.
+OCR과 텍스트/DOCX에서 같은 대응표를 사용하고, API 후보도 검증·마스킹 후 같은 기준으로 표시합니다.
+상여금과 보너스처럼 이름만 다른 동일 금액 후보가 반복되면 repeat_groups에 묶고 자동 합산하지 않습니다.
+성과급·격려금·포상금은 이번에 상여금 동의어로 자동 통합하지 않았습니다.
+ITEM_NAMES의 지급 분류는 기재 항목의 분류이며 통상임금·최저임금 산입 여부를 의미하지 않습니다.
+
+### 상세 명세서 금액: STATEMENT_LABELS
+
+| 상세 field | 연결 표현 |
+| --- | --- |
+| gross_pay / total_deduction / net_pay | 지급총액·총지급액 / 공제총액·총공제액·공제합계 / 실지급액·차인지급액·결정(차인)지급액 |
+| daily_ordinary_wage / hourly_ordinary_wage | 1일통상임금 / 통상시급 |
+| raw_total / total_expense / corp_card_deduction | 자격수당합계 / 여비총액 / 법인카드차감액 |
+| daily_applied_wage / applied_daily_allowance | 적용1일임금 / 적용1일휴업수당 |
+| gov_support_total / company_topup_total | 고용보험지원액 / 사업주차액보전액 |
+| daily_applied_benefit / temp_disability_pay | 1일산재휴업급여 / 휴업급여합계 |
+| daily_avg_wage / annual_wage_basis | 산재1일평균임금 / 급여기초연액(365일) |
+| monthly_pension / lump_sum_pay | 월장해보상연금 / 장해보상일시금 |
+| survivor_lump_sum / funeral_benefit | 유족보상일시금 / 장의비·장의비(120일분) |
+
+위 표의 통상임금·급여 이름은 문서 라벨의 전사 결과입니다. 법령 적용 확인을 대신하지 않습니다.
+bonus는 기본 facts 및 line_items에서 확인하며 별도의 STATEMENT_LABELS 키로 추가하지 않았습니다.
+
+### 상세 날짜: DATE_LABELS
+
+| 표준 field | 연결 표현 |
+| --- | --- |
+| pay_period | 귀속연월, 귀속월, 급여기간, 지급대상기간 |
+| payment_date | 지급(결정)일, 임금지급일, 급여지급일, 지급일 |
+| issue_date | 발행일자, 발행일, 작성일 |
+| hire_date | 입사일, 입사일자 |
+| retirement_date | 퇴직일자, 퇴직일 |
+| retire_date | 퇴사일, 퇴직일자, 퇴직일 |
+| trip_start / trip_end | 출장시작일 / 출장종료일 |
+| shutdown_start / shutdown_end | 휴업시작일 / 휴업종료일 |
+| dismissal_date | 해고일자, 해고일 |
+| leave_start / leave_end | 휴가시작일 / 휴가종료일 |
+| accident_date | 재해발생일, 사고일자 |
+| care_start / care_end | 요양시작일 / 요양종료일 |
+| cure_date | 치유(판정)일, 치유일 |
+| death_date | 사망일자, 사망일 |
+
+retirement_date와 retire_date의 겹치는 기존 이름은 호환성을 위해 이번에 통합하지 않았습니다.
+
+### 근무일지: _work_role()
+
+| 내부 역할 → 반환 값 | 열·라벨 표현 |
+| --- | --- |
+| date → date | 일자, 날짜, 근무일, 근무일자 |
+| in → check_in | 출근, 출근시간, 출근시각, 시작 |
+| out → check_out | 퇴근, 퇴근시간, 퇴근시각, 종료 |
+| break → breaks | 휴게, 휴게시간, 휴식, 휴식시간, 쉬는시간, 휴게1·휴게2 등 |
+| break → breaks(확인 필요) | 점심시간, 중식시간, 식사시간 |
+
+식사 시간 라벨은 meal_time_requires_confirmation을 남깁니다. 근무 중 식사·대기인지 실제 휴게인지는 판단하지 않습니다.
+익일·다음날·24:00은 시각 해석 표현이며 동의어 분류나 법적 연장근로 판단과 별개입니다.
+
+### 용도별 변수와 팀 연결 경계
+
+| 변수·함수 | 용도 | 주의 |
+| --- | --- | --- |
+| RULES / ALIASES | 값 추출 | 값 형식·문맥·표 위치를 함께 확인 |
+| ITEM_NAMES / ITEM_ALIASES | 지급·공제 항목 이름과 분류 | 법적 임금 성격 확정 아님 |
+| STATEMENT_TYPES | 문서 표제 분류 | 금액 동의어 사전과 별개 |
+| STATEMENT_LABELS / DATE_LABELS | 상세 금액·날짜 | 지급일·발행일·귀속기간을 혼동하지 않음 |
+| CONTRACT_ITEMS / PAYSLIP_ITEMS | 항목 기재 여부 점검 | 값 추출 성공이나 법적 적정성 확인과 다름 |
+| TOPICS(template_search.py) | 공식 서식 검색어 확장 | 검색에서 연결되어도 값 추출에서 반드시 연결되는 것은 아님 |
+
+기재 여부 점검에도 보너스·상여·식사 시간 표현을 반영하되 계약서의 해당 항목은 확인 필요로 표시합니다.
+TOPICS에는 보너스·점심시간 등이 이미 포함되어 있어 이번에는 검색 사전을 중복 확장하지 않았습니다.
+M1은 기본 facts·상세 정보·needs_review·repeat_groups를 전달하고, M2와 중앙 Agent가 적용 법령·계산 입력을 확정합니다.
+M3에는 새 Agent나 자동 외부 API 호출을 추가하지 않았습니다.
+
+검증: 표준 라벨·별칭·OCR·근무일지·기재 점검·반복 행 보존과 미적용/과거/미지급 문맥을 테스트합니다.
+2026-12-09 검증 결과: 동의어 관련 31개 통과, OCR 통합 검사를 포함한 전체 531개 통과.
+외부 API 경로는 모의 응답으로 검증했으며 이번 작업에서 과금 API를 호출하지 않았습니다.
+이번 매칭율 개선은 회귀 테스트로 확인한 지원 범위 확대이며 실제 업무 문서 전체의 정확도 상승 수치는 별도 평가가 필요합니다.
+
 ## 근무일지 날짜·행 단위 추출
 
 기존 기본 Tool/CLI에서 근무일지·근태기록·출퇴근기록·근무기록·출근부를 읽으면
@@ -60,7 +177,31 @@ breaks의 crosses_midnight/next_day_explicit은 해당 구간의 시각 관계�
 이때 숫자가 다른 라벨은 연결하지 않으며, `ocr_label_corrections`에 확인 필요 표시를 남깁니다.
 짧거나 모호한 라벨·읽히지 않는 숫자는 추측하지 않습니다. 단계 1~5의 평가는 동일한 12종
 내용에 훼손만 바꾼 60건의 개발 표본이며, 특히 심한 훼손의 OCR 결과는 원본 대조가 필요합니다.
-같은 이름·금액·페이지의 반복 기재는 중복 제거하므로 반복 지급 행의 개수는 원본 대조하세요.
+같은 항목명·금액이라도 서로 다른 행·페이지의 기재는 보존합니다. 반복 후보는 원본 대조가 필요합니다.
+
+### 임금명세서 반복 행 보존
+
+`statement_details.line_items`는 값이 같아도 출현 위치가 다르면 별도 항목으로 반환합니다.
+각 항목의 occurrence_id와 row/token_ids, page로 원문 위치를 구분합니다.
+텍스트·DOCX는 문자 출현 위치와 논리 행, OCR은 항목명·금액 토큰 위치를 사용합니다.
+기존 facts·공통 5개 키·실행 명령은 유지합니다.
+
+동일 이름·금액·단위의 후보가 여러 개이면 repeat_groups에 묶고, 각 항목에
+possible_repeat=true, needs_review=true, repeated_item_requires_confirmation,
+automatic_sum_allowed=false를 표시합니다. 지급·공제 등 분류가 달라도 동일 후보가 반복되면 확인이 필요합니다.
+이는 중복 지급 확정이 아니라 서로 다른 지급 행인지 요약란·이월·재기재인지 확인하라는 의미입니다.
+확인 안내는 기본 응답의 missing_inputs에도 반환합니다. 반복 자체를 오류·체불로 판단하지 않습니다.
+
+반복 후보가 있는 분류의 item_sum 산술 점검은 incomplete, observed_sum=null로 반환하며 합산하지 않습니다.
+null은 0원이 아니라 합산을 보류했다는 의미입니다. 문서에 명시된 지급총액−공제총액 관계 점검과
+반복이 없는 분류의 기존 산술 점검은 유지합니다.
+
+이미지 API 보완에서도 다른 페이지·이미지·bbox의 후보는 보존하고 supplemented_details.repeat_groups로 표시합니다.
+같은 이미지의 동일 bbox·항목·금액을 그대로 재전달한 관찰만 중복 제거합니다.
+기본 결과와 API의 대응이 불확실한 후보는 자동으로 같은 행이라고 병합하지 않습니다.
+repeat_groups.count는 보존한 출현·보완 후보 수이며 실제 지급 횟수가 아닙니다.
+텍스트 API 결과의 반복 후보는 api_result.repeat_groups로 표시하고, 모델 후보를 실제 행으로 확정하지 않습니다.
+기본 결과 자동 덮어쓰기와 반복 항목의 자동 합산은 하지 않습니다.
 
 API 설정은 `C:\Second_Project\3_analytics\.env`에서 읽습니다. 기존 파일을 덮어쓰지 말고
 `OPENAI_API_KEY`, `M3_OPENAI_MODEL`을 추가하세요. 다른 경로는 `--env-file`로 지정합니다.

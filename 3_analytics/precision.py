@@ -473,8 +473,9 @@ def analyze_document_with_openai(file_id,file_path,reviewed_text=None,privacy_re
             if isinstance(value,dict):return {k:scrub(v) for k,v in value.items()}
             return value
         result=scrub(result)
+        result['repeat_groups']=module._mark_repeated_items(result['line_items'])
         data.update(api_result=result,model=settings['M3_OPENAI_MODEL'],api_state='completed')
-        return _response('success',data)
+        return _response('success',data,['반복 항목 후보: 중복 지급인지 재기재인지 확인 필요. 자동 합산하지 않습니다.'] if result['repeat_groups'] else [])
     except Exception as exc:
         # HTTP 본문·응답·예외에는 키/원문이 들어갈 수 있으므로 노출하지 않는다.
         data['api_state']='failed'
