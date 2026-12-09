@@ -323,25 +323,121 @@ class DataSearchTests(unittest.TestCase):
         self.assertEqual({item["source_type"] for item in current["evidence"]},
                          {"supreme_court_precedent", "transitional_rule"})
 
-    def test_overtime_handoff_requires_confirmed_assumptions(self):
-        inputs = {
-            "base_salary": 2_090_000,
+    def _confirmed_overtime(self):
+        reference_date = "2025-12-01"
+        law_result = search.search_law_articles("근로기준법 제56조", reference_date)
+        confirmed = {
             "overtime_hours": 10,
             "employee_count": 5,
             "ordinary_monthly_basis_hours": 209,
+            "applicability_confirmed": True,
+            "ordinary_wage_confirmed": True,
             "base_salary_is_monthly_ordinary_wage": True,
             "article_56_applies": True,
             "daytime_overtime_only": True,
         }
-        handoff = analytics.prepare_overtime_inputs(inputs)
+        return confirmed, {"reference_date": reference_date, "law_result": law_result}
+
+    def test_overtime_handoff_requires_confirmed_assumptions(self):
+        inputs, law = self._confirmed_overtime()
+        inputs["base_salary"] = 2_090_000
+        handoff = analytics.prepare_overtime_inputs(inputs, **law)
         self.assertEqual(handoff["m3_kwargs"], {"calc_type": "overtime", "inputs": {
-            "base_salary": 2_090_000, "overtime_hours": 10,
+            **{key: value for key, value in inputs.items() if key != "employee_count"}, **law,
         }})
-        inputs.update(ordinary_monthly_basis_hours=174, article_56_applies=None)
-        handoff = analytics.prepare_overtime_inputs(inputs)
+        inputs["ordinary_monthly_basis_hours"] = 174
+        compatible = analytics.prepare_overtime_inputs(inputs, **law)
+        self.assertEqual(compatible["m3_kwargs"]["inputs"]["ordinary_monthly_basis_hours"], 174)
+        inputs.update(ordinary_monthly_basis_hours=0, article_56_applies=None)
+        handoff = analytics.prepare_overtime_inputs(inputs, **law)
         self.assertIsNone(handoff["m3_kwargs"])
         self.assertEqual(handoff["missing_inputs"], ["article_56_applies"])
         self.assertEqual(handoff["unsupported_inputs"], ["ordinary_monthly_basis_hours"])
+
+    def test_overtime_handoff_requires_matching_verified_law_result(self):
+        confirmed, law = self._confirmed_overtime()
+        confirmed["base_salary"] = 2_090_000
+        absent = analytics.prepare_overtime_inputs(confirmed)
+        self.assertIsNone(absent["m3_kwargs"])
+        self.assertEqual(absent["missing_inputs"], ["reference_date", "law_result"])
+        verified = law["law_result"]
+        source, = verified["sources"]
+        for invalid in (
+            {**verified, "data": {**verified["data"], "reference_date": "2024-12-01"}},
+            {**verified, "sources": [{**source, "verified": "unverified"}]},
+            {**verified, "sources": [{**source, "effective_date": "2026-01-01"}]},
+            {**verified, "sources": [{**source, "url": "https://law.go.kr.example"}]},
+            {**verified, "sources": []},
+        ):
+            with self.subTest(law_result=invalid):
+                blocked = analytics.prepare_overtime_inputs(
+                    confirmed, reference_date=law["reference_date"], law_result=invalid,
+                )
+                self.assertIsNone(blocked["m3_kwargs"])
+                self.assertEqual(blocked["unsupported_inputs"], ["law_result"])
+
+    def test_overtime_uses_confirmed_m3_base_salary_alias(self):
+        confirmed, law = self._confirmed_overtime()
+        fact = {
+            "field": "base_salary", "value": "2090000", "unit": "원",
+            "raw_text": "본봉 2,090,000원", "page": 1, "needs_review": True,
+        }
+        extract = {"status": "success", "data": {"facts": [fact]}}
+
+        pending = analytics.prepare_overtime_inputs(confirmed, m3_result=extract, **law)
+        self.assertIsNone(pending["m3_kwargs"])
+        self.assertEqual(pending["missing_inputs"], ["base_salary"])
+
+        handoff = analytics.prepare_overtime_inputs(
+            confirmed, m3_result=extract, monthly_base_salary_confirmed=True, **law,
+        )
+        self.assertEqual(handoff, {
+            "m3_kwargs": {"calc_type": "overtime", "inputs": {
+                "base_salary": 2_090_000,
+                **{key: value for key, value in confirmed.items() if key != "employee_count"}, **law,
+            }},
+            "missing_inputs": [], "unsupported_inputs": [],
+        })
+        calculate = importlib.import_module("3_analytics.calc").calculate_labor
+        result = calculate(**handoff["m3_kwargs"])
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["data"]["expected_amount"], 150_000)
+        self.assertNotIn("base_salary", confirmed)
+        self.assertTrue(fact["needs_review"])
+
+        extract["data"]["facts"].append({**fact, "value": 2_300_000})
+        ambiguous = analytics.prepare_overtime_inputs(
+            confirmed, m3_result=extract, monthly_base_salary_confirmed=True, **law,
+        )
+        self.assertIsNone(ambiguous["m3_kwargs"])
+        self.assertEqual(ambiguous["missing_inputs"], ["base_salary"])
+
+    def test_overtime_handoff_requires_same_scope_confirmation_for_actual_paid(self):
+        confirmed, law = self._confirmed_overtime()
+        confirmed.update(base_salary=2_090_000, actual_paid=121_500)
+        pending = analytics.prepare_overtime_inputs(confirmed, **law)
+        self.assertIsNone(pending["m3_kwargs"])
+        self.assertEqual(pending["missing_inputs"], ["actual_paid_same_scope_confirmed"])
+        confirmed["actual_paid_same_scope_confirmed"] = True
+        handoff = analytics.prepare_overtime_inputs(confirmed, **law)
+        self.assertEqual(handoff["m3_kwargs"]["inputs"]["actual_paid"], 121_500)
+        self.assertIs(handoff["m3_kwargs"]["inputs"]["actual_paid_same_scope_confirmed"], True)
+
+    def test_overtime_needs_hours_and_work_type_when_only_special_duty_pay_is_extracted(self):
+        extract = {"status": "success", "data": {"facts": [{
+            "field": "holiday_pay", "value": "150000", "unit": "원",
+            "raw_text": "특근대 150,000원", "page": 1, "needs_review": True,
+        }]}}
+        handoff = analytics.prepare_overtime_inputs(
+            {}, m3_result=extract, monthly_base_salary_confirmed=True,
+        )
+        self.assertIsNone(handoff["m3_kwargs"])
+        self.assertEqual(handoff["missing_inputs"], [
+            "base_salary", "overtime_hours", "employee_count", "ordinary_monthly_basis_hours",
+            "applicability_confirmed", "ordinary_wage_confirmed", "base_salary_is_monthly_ordinary_wage",
+            "article_56_applies", "daytime_overtime_only", "reference_date", "law_result",
+        ])
+        self.assertEqual(handoff["unsupported_inputs"], [])
 
     def test_explicit_branch_and_future_filter(self):
         request = "근로기준법 제76조의2 및 제53조"
