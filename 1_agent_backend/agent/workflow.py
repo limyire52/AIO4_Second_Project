@@ -14,6 +14,7 @@ from .narrative_facts import extract_narrative_facts, find_fact_conflicts
 from .openai_explainer import generate_explanations
 from .tools import get_registered_tools
 from .action_planner import choose_action
+from .reference_guidance import verified_guidance
 
 # 설계 참고 (코드 복사 없음):
 # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
@@ -42,6 +43,7 @@ class WorkflowState(TypedDict, total=False):
     law_attempts: int
     observations: list[dict[str, Any]]
     decisions: list[dict[str, str]]
+    question_purpose: str
 
 
 def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
@@ -62,7 +64,7 @@ def _prepare(state: WorkflowState) -> dict[str, Any]:
         "status": "failed", "summary_items": [], "issue_links": [], "calculations": [], "documents": [],
         "precedents": [], "missing_inputs": [], "matched_issues": [], "highlight_text": "",
         "narrative_facts": [], "fact_conflicts": [], "overall_assessment": "needs_review",
-        "matched_concepts": [],
+        "matched_concepts": [], "answer": "", "reference_guidance": [],
         "disclaimer": existing.DISCLAIMER,
     }
     reviewed = existing.valid_review(payload.get("review_id"), payload) if payload.get("review_id") else False
@@ -82,6 +84,17 @@ def _prepare(state: WorkflowState) -> dict[str, Any]:
     return {"response": response, "reviewed": reviewed, "confirmed": confirmed,
             "tools": tools, "law_attempts": 0, "observations": [], "decisions": [],
             "last_action": "prepare"}
+
+
+def _understand(state: WorkflowState) -> dict[str, Any]:
+    """M1: 질문 목적을 보존하고 빈 질문은 법령 조회 전에 추가 입력을 요청한다."""
+    question = str(state["payload"].get("question") or "").strip()
+    if not question:
+        state["response"]["missing_inputs"].append("어떤 내용을 확인하고 싶은지 질문을 입력해 주세요.")
+        state["response"]["status"] = "needs_input"
+        return {"question_purpose": "", "valid_issues": False, "last_action": "understand",
+                "response": state["response"]}
+    return {"question_purpose": question, "last_action": "understand"}
 
 
 def _documents(state: WorkflowState) -> dict[str, Any]:
@@ -228,6 +241,10 @@ def _assemble(state: WorkflowState) -> dict[str, Any]:
             safe_issue["concept_ids"] = []
         response["issue_links"].append(safe_issue)
         response["summary_items"].append(existing._summary(safe_issue))
+        # M1: M2가 반환한 필수 사실 질문을 기존 세션 이어가기 API에 전달한다.
+        for question in safe_issue.get("clarifications", []):
+            if isinstance(question, str) and question.strip():
+                response["missing_inputs"].append(question.strip())
         for case in issue.get("precedents", []):
             if isinstance(case, dict) and all(isinstance(case.get(k), str) and case[k]
                                               for k in ("case_no", "summary", "url")):
@@ -349,9 +366,79 @@ def _match(state: WorkflowState) -> dict[str, Any]:
     return {"response": response, "last_action": "match"}
 
 
+def _reference(state: WorkflowState) -> dict[str, Any]:
+    """M1: 설명을 요구한 질문에서만 회시집을 검색하고 원문을 검증한다."""
+    response = state["response"]
+    question = state.get("question_purpose", "")
+    wants_explanation = any(word in question for word in
+                            ("왜", "어떻게", "설명", "사례", "예시", "해석", "판단", "질의회시", "회시"))
+    if not wants_explanation or not response.get("summary_items"):
+        return {"last_action": "reference"}
+    lookup = state.get("tools", {}).get("search_reference_guidance")
+    if lookup is None:
+        return {"last_action": "reference"}
+    _emit(state, "reference", "running", "보충 설명에 맞는 질의회시를 찾고 있습니다.")
+    try:
+        candidates = lookup(question, limit=1)
+        if not isinstance(candidates, list):
+            raise ValueError("reference Tool result must be a list")
+        response["reference_guidance"] = [item for item in candidates
+                                          if isinstance(item, dict) and verified_guidance(item)]
+        status = "success" if response["reference_guidance"] else "empty"
+    except Exception as exc:
+        logger.error("질의회시집 검색 실패: type=%s", type(exc).__name__)
+        status = "error"
+    _emit(state, "reference", "completed" if status != "error" else "failed",
+          "질의회시집의 원문 위치를 확인했습니다." if status == "success" else "보충 자료 없이 확인된 근거로 답변합니다.")
+    return {"response": response, "last_action": "reference",
+            "observations": [*state.get("observations", []),
+                             {"tool": "search_reference_guidance", "status": status}]}
+
+
+def _answer(state: WorkflowState) -> dict[str, Any]:
+    """M1: 확인된 법령과 문서 사실만으로 질문에 직접 답하고 참고 자료를 구분한다."""
+    response = state["response"]
+    parts = []
+    for item in response.get("summary_items", []):
+        refs = [f"{ref['law']} {ref['article']}" for ref in item.get("law_refs", [])
+                if ref.get("verified") == "verified" and ref.get("law") and ref.get("article")]
+        if not refs:
+            continue
+        matching = next((issue for issue in response.get("matched_issues", [])
+                         if issue.get("issue_id") == item.get("topic_id")), {})
+        evidence = matching.get("document_evidence", [])
+        locations = [f"업로드 문서 {fact['file_id']} {fact['page']}쪽"
+                     for fact in evidence if fact.get("file_id") and isinstance(fact.get("page"), int)]
+        location_note = f"; 확인한 문서 위치: {', '.join(dict.fromkeys(locations[:3]))}" if locations else ""
+        parts.append(f"{item['title']}: {item['description']} (법령 근거: {', '.join(dict.fromkeys(refs))}{location_note})")
+    if not parts:
+        response["answer"] = "질문에 답할 법령 근거를 확인하지 못했습니다. 추가 사실이나 조회 조건을 확인해 주세요."
+    else:
+        response["answer"] = "질문하신 내용에 대해 확인된 근거는 다음과 같습니다. " + " ".join(parts)
+        if response.get("missing_inputs"):
+            response["answer"] += " 추가 확인이 필요한 사항: " + " ".join(response["missing_inputs"])
+        if response.get("reference_guidance"):
+            locations = ", ".join(f"{item['title']} PDF {item['page']}쪽" for item in response["reference_guidance"])
+            excerpt = response["reference_guidance"][0]["excerpt"][:180].strip()
+            response["answer"] += (f" 보충 설명을 위해 {locations}의 질의회시를 참고했습니다. "
+                                   f"자료의 관련 대목: {excerpt}… "
+                                   "해당 회시의 사실관계와 질문 상황이 같은지는 원문에서 확인해 주세요.")
+    return {"response": response, "last_action": "answer"}
+
+
 def _validate(state: WorkflowState) -> dict[str, Any]:
     _emit(state, "validation", "running", "출처와 인용을 검증하고 있습니다.")
     response = validate_response(state["response"])
+    # M1: 검증 실패한 설명만 안전한 문장으로 교체한 뒤 답변을 다시 합성한다.
+    if response.get("status") == "partial" and any(
+            text in response.get("missing_inputs", []) for text in
+            ("AI 설명의 법령·판례 인용 확인", "AI 설명의 출처·수치 확인")):
+        response = _answer({**state, "response": response})["response"]
+    # 원문 위치가 사라졌거나 변경된 회시는 답변과 출처에서 함께 제거한다.
+    valid = [item for item in response.get("reference_guidance", []) if verified_guidance(item)]
+    if len(valid) != len(response.get("reference_guidance", [])):
+        response["reference_guidance"] = valid
+        response = _answer({**state, "response": response})["response"]
     _emit(state, "validation", "completed", "확인된 결과를 최종 검토했습니다.")
     return {"response": response, "last_action": "validate"}
 
@@ -367,13 +454,17 @@ def _finish(state: WorkflowState) -> dict[str, Any]:
 @lru_cache(maxsize=1)
 def build_workflow():
     builder = StateGraph(WorkflowState)
-    for name, node in (("prepare", _prepare), ("documents", _documents), ("decide", _decide), ("laws", _laws),
+    for name, node in (("prepare", _prepare), ("understand", _understand), ("documents", _documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
                        ("explain", _explain), ("match", _match),
+                       ("reference", _reference), ("answer", _answer),
                        ("validate", _validate), ("finish", _finish)):
         builder.add_node(name, node)
     builder.add_edge(START, "prepare")
-    builder.add_edge("prepare", "documents")
+    builder.add_edge("prepare", "understand")
+    builder.add_conditional_edges("understand",
+                                  lambda state: "documents" if state.get("question_purpose") else "finish",
+                                  {"documents": "documents", "finish": "finish"})
     builder.add_edge("documents", "decide")
     builder.add_conditional_edges("decide", _route_decision,
                                   {name: name for name in ("laws", "assemble", "calculate", "explain", "finish")})
@@ -381,7 +472,9 @@ def build_workflow():
     builder.add_edge("assemble", "decide")
     builder.add_edge("calculate", "decide")
     builder.add_edge("explain", "match")
-    builder.add_edge("match", "validate")
+    builder.add_edge("match", "reference")
+    builder.add_edge("reference", "answer")
+    builder.add_edge("answer", "validate")
     builder.add_edge("validate", "finish")
     builder.add_edge("finish", END)
     return builder.compile()

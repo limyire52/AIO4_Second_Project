@@ -37,7 +37,8 @@ class M2IntegrationTests(unittest.TestCase):
         parsed = contracts.AnalyzeResponse.model_validate(result)
         self.assertTrue(seen[0]["include_cases"])
         self.assertEqual(seen[0]["issue"], QUESTION)
-        self.assertEqual(parsed.status, "completed")
+        # M1: M2의 추가 확인 질문은 세션 이어가기가 가능하도록 partial로 표시한다.
+        self.assertEqual(parsed.status, "partial")
         self.assertEqual(parsed.summary_items[0].topic_id, 3)
         self.assertEqual(parsed.summary_items[0].source_highlights[0].raw_text, "고정ＯＴ")
         self.assertEqual(parsed.issue_links[0]["highlights"][0]["start"], 2)

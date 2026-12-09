@@ -11,6 +11,7 @@ from typing import Any
 ARTICLE_RE = re.compile(r"제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?")
 CASE_RE = re.compile(r"(?<!\d)\d{2,4}[가-힣]{1,3}\d{3,}(?!\d)")
 LAW_RE = re.compile(r"([가-힣·]{2,30}법(?:률)?)\s*(제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?)")
+QUANTITY_RE = re.compile(r"(?<!\d)\d[\d,]*(?:\.\d+)?\s*(?:원|시간|개월|일|년)")
 
 
 def _compact(value: str) -> str:
@@ -52,9 +53,19 @@ def validate_response(response: dict[str, Any]) -> dict[str, Any]:
             continue
         rejected = unsupported_citations(item.get("description", ""), refs,
                                          response.get("precedents", []))
-        if rejected:
+        # M1: 생성 문장에 새 금액·시간·기간이 나타나면 확인된 입력·출처와 대조한다.
+        allowed_text = " ".join(str(value) for value in (
+            response.get("highlight_text", ""),
+            *(ref.get("summary", "") for ref in refs),
+            *(fact.get("raw_text", "") for document in response.get("documents", [])
+              for fact in document.get("facts", []) if isinstance(fact, dict)),
+        ))
+        invented_numbers = [match.group(0) for match in QUANTITY_RE.finditer(item.get("description", ""))
+                            if _compact(match.group(0)) not in _compact(allowed_text)]
+        if rejected or invented_numbers:
             item["description"] = "설명의 인용을 확인하지 못했습니다. 표시된 법령 원문을 확인하세요."
-            response.setdefault("missing_inputs", []).append("AI 설명의 법령·판례 인용 확인")
+            response.setdefault("missing_inputs", []).append(
+                "AI 설명의 출처·수치 확인" if invented_numbers else "AI 설명의 법령·판례 인용 확인")
             response["status"] = "partial"
     response["missing_inputs"] = list(dict.fromkeys(response.get("missing_inputs", [])))
     return response

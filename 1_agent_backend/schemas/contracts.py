@@ -109,6 +109,8 @@ class PrecedentItem(BaseModel):
 class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
+    answer: str = ""
+    reference_guidance: list[dict[str, Any]] = Field(default_factory=list)
     session_id: str | None = None
     summary_items: list[SummaryItem] = Field(default_factory=list)
     issue_links: list[dict[str, Any]] = Field(default_factory=list)

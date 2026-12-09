@@ -92,7 +92,7 @@ def test_unreviewed_plan_checks_conditions_but_does_not_accept_calculation():
 
 
 def test_stream_emits_progress_and_validated_result(monkeypatch):
-    app = import_module("dev.frontend_app").app
+    app = import_module("dev.app").app
     def fake_agent(payload, progress_callback=None):
         progress_callback({"stage": "laws", "status": "running", "message": "관련 법령·판례를 조회하고 있습니다."})
         return {"status": "needs_input", "missing_inputs": ["근무시간"]}
