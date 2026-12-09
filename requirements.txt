@@ -1,14 +1,50 @@
-# M3: PDF text extraction and Korean OCR
+# 폴더 1~4 통합 Python 의존성
+# 설치: python -m pip install -r requirements.txt
+# 공통 패키지는 한 번만 선언하고 사용 폴더를 주석으로 표시합니다.
+
+# 공통: M1/M2/M3 데이터 검증, M1/M3 환경 변수 및 OpenAI 호출
+pydantic==2.14.4
+python-dotenv==1.2.4
+openai==3.65.0
+
+# 1_agent_backend: FastAPI 서버, 파일 업로드, LangGraph 워크플로
 fastapi==0.115.12
 python-multipart==0.0.20
 uvicorn==0.34.2
-openai==3.65.0
-python-dotenv==1.2.4
+langgraph==1.2.25
+# router.py에서 직접 사용하는 FastAPI 하위 의존성 (호환 버전은 FastAPI가 제한)
+starlette
+# 문서 미리보기는 아래 M3의 Pillow, pypdfium2도 사용합니다.
+
+# 2_data_search: 로컬 ONNX 임베딩 검색 및 재순위화
+# pydantic은 공통, numpy/onnxruntime은 아래 M3 항목과 공유합니다.
+# M2 README의 검증 버전. 로컬 검색 모델 파일은 별도로 준비해야 합니다.
+tokenizers==0.22.1
+
+# 3_analytics: PDF 텍스트 추출, 한국어 OCR, 이미지 처리
 langchain-community==0.4.2
 pypdf==6.21.4
-pydantic==2.14.4
-pytest==9.2.0
 rapidocr==3.10.0
 onnxruntime==1.32.0
 pypdfium2==5.15.2
 Pillow==13.0.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+# M3 테스트 및 샘플 PDF 생성
+reportlab==4.4.9
+
+# 3_analytics 선택 기능: Granite (기본 설치에서 제외, 별도 환경 사용)
+# transformers==5.26.0
+# torch==2.15.0
+# torchvision==0.29.2
+# docling-core==2.109.0
+# 추가 설치: python -m pip install -r 3_analytics/requirements-granite.txt
+# Windows CPU용 PyTorch 설치 순서와 모델 준비는 3_analytics/README.md 참고.
+
+# 4_frontend: Python API 클라이언트
+httpx
+# 웹 화면은 HTML/CSS/JavaScript로 구성되어 별도 Python UI 패키지가 없습니다.
+# 웹 화면 제공 서버는 위 M1의 FastAPI/uvicorn을 사용합니다.
+
+# 공통 테스트: M1/M3 pytest 및 FastAPI TestClient (위 httpx 사용)
+pytest==9.2.0
