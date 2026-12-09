@@ -1,0 +1,26 @@
+{
+  "model_id": "ibm-granite/granite-docling-v2-2b",
+  "downloaded_revision": "1188de9c73d1944d15bbd03ea8691fffe9d1ac09",
+  "device": "cpu",
+  "threads": 4,
+  "model_load_seconds": 29.91,
+  "test_only": true,
+  "remote_inference": false,
+  "packages": {
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "transformers": "5.26.0",
+    "docling-core": "2.109.0"
+  },
+  "cases": [
+    {
+      "sample": "privacy_contract.png",
+      "status": "success",
+      "elapsed_seconds": 240.33,
+      "expected_salary_found": true,
+      "sample_privacy_values_absent": true,
+      "peak_working_set_mib": 11470.6,
+      "passed": true
+    }
+  ]
+}
