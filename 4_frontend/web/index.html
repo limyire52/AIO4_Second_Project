@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>근로기준법.zip</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./styles.css?v=result-heading-spacing">
+<script src="./app.js?v=smooth-menu-navigation" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="#start" aria-label="근로기준법.zip">
+    <span class="brand-icon" aria-hidden="true"></span><span class="brand-wordmark" aria-hidden="true"></span>
+  </a>
+  <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a href="#lookup">법령·판례</a></nav>
+</div></header>
+<main id="main">
+<section id="start" class="hero wrap">
+  <h1>근로계약서와 급여명세서,<br><em>함께 확인하세요.</em></h1>
+  <p class="hero-lead">궁금한 내용을 묻고 문서를 첨부하면, 확인한 사실과 관련 법령을 출처와 함께 보여드립니다.</p>
+  <form id="analysis-form" class="composer">
+    <p id="results-link-message" class="results-link-message" role="status"></p>
+    <label class="sr-only" for="question">궁금한 내용</label>
+    <textarea id="question" rows="3" maxlength="2000" required placeholder="예: 계약서의 근무시간과 급여명세서의 연장수당을 확인하고 싶어요."></textarea>
+    <div id="selected-files" class="file-chips" aria-live="polite"></div>
+    <div class="composer-actions">
+      <input id="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" multiple aria-describedby="file-help">
+      <label class="attach-button" for="files"><span aria-hidden="true">＋</span> 문서 첨부</label>
+      <span id="file-help" class="file-help">PDF · 이미지 · DOCX, 최대 5개 · 파일당 20MB</span>
+      <button id="analyze-button" class="primary-button" type="submit">분석 시작 <span aria-hidden="true">↗</span></button>
+    </div>
+    <div class="file-feedback" role="status" aria-atomic="true"><ul id="file-errors"></ul></div>
+  </form>
+  <div class="suggestions" aria-label="질문 예시">
+    <button type="button" data-prompt="근로계약서의 근무시간을 확인하고 싶어요.">근로시간 확인</button>
+    <button type="button" data-prompt="급여명세서의 연장수당을 확인하고 싶어요.">연장수당 확인</button>
+    <button type="button" data-prompt="급여명세서에 어떤 항목이 적혀 있는지 확인하고 싶어요.">명세서 항목 확인</button>
+    <button type="button" data-prompt="제 급여와 근무시간을 기준으로 최저임금에 미달하는지 확인하고 싶어요.">최저임금 확인</button>
+    <button type="button" data-prompt="제 근무일과 근무시간을 기준으로 주휴수당을 받을 조건에 해당하는지 확인하고 싶어요.">주휴수당 확인</button>
+  </div>
+  <details class="options"><summary>분야·추가 참고사항 설정</summary>
+    <div class="options-grid">
+      <fieldset><legend>분야 선택 <span>선택 사항</span></legend><div class="category-list">
+        <label><input type="checkbox" name="category" value="근로계약"> 근로계약</label>
+        <label><input type="checkbox" name="category" value="급여·수당"> 급여·수당</label>
+        <label><input type="checkbox" name="category" value="근로시간·휴게"> 근로시간·휴게</label>
+        <label><input type="checkbox" name="category" value="퇴직·해고"> 퇴직·해고</label>
+        <label><input type="checkbox" name="category" value="산재·사고"> 산재·사고</label>
+      </div></fieldset>
+      <div class="option-fields">
+        <label for="reference-date">법령 기준일</label><input id="reference-date" type="date" required>
+        <label for="additional-note">문서에 없는 참고사항 <span>선택 사항</span></label>
+        <textarea id="additional-note" rows="3" placeholder="예: 11월에 평일 연장근무를 했습니다."></textarea>
+      </div>
+    </div>
+  </details>
+  <p class="hero-disclaimer">자동 판독한 문서의 수치와 개인정보 가림은 원본 확인이 필요합니다.</p>
+</section>
+<section id="progress" class="wrap stage-view" hidden aria-labelledby="progress-title">
+  <span class="eyebrow">분석 진행</span><h2 id="progress-title">문서를 살펴보고 있습니다</h2>
+  <div class="processing-layout">
+    <div class="processing-document"><div id="progress-icon" class="document-icon" aria-hidden="true">문서</div><h3>첨부 문서</h3><div id="progress-files"></div><p>업로드된 문서는 자동으로 판독·가림 처리됩니다. 원본 확인은 별도로 필요합니다.</p></div>
+    <div class="processing-status"><div class="pulse-icon" aria-hidden="true"><span></span><span></span><span></span></div><ol id="progress-steps" aria-live="polite"></ol><p id="progress-message">파일 업로드를 준비하고 있습니다.</p></div>
+  </div>
+</section>
+<section id="results" class="wrap results-section" hidden aria-labelledby="result-title">
+  <div class="section-heading"><div><h2 id="result-title">확인한 내용과 근거</h2></div><button id="new-question" class="text-button" type="button">새 질문하기 ↗</button></div>
+  <div id="result-state" class="state-banner" role="status"></div>
+  <div class="result-grid">
+    <aside class="panel law-panel"><h3>관계 법령</h3><div id="law-ref-list" class="stack"></div></aside>
+    <div class="panel summary-panel"><h3>확인한 내용</h3><div id="summary-list" class="stack"></div><div id="missing-panel" class="missing-panel" hidden><h4>추가 확인이 필요합니다</h4><ul id="missing-list"></ul></div><div id="calculation-panel" hidden><h4>검증된 계산 결과</h4><div id="calculation-list" class="stack"></div></div></div>
+    <aside class="panel evidence-panel"><h3>질문과 문서의 해당 부분</h3><p id="result-question" class="question-quote"></p><div id="result-files"></div><div id="evidence-list" class="stack"></div><p class="quiet">근거 카드를 누르면 원본의 해당 쪽을 확인할 수 있습니다. 자동 위치 표시가 불확실하면 쪽만 표시합니다.</p></aside>
+  </div>
+  <section id="preview-panel" class="panel preview-panel" hidden aria-label="첨부 문서 이미지">
+    <div class="preview-heading"><h3 id="preview-title">첨부 문서 이미지</h3><div><button id="preview-prev" class="text-button" type="button">이전</button><span id="preview-page"></span><button id="preview-next" class="text-button" type="button">다음</button></div></div>
+    <p id="preview-status" class="quiet" role="status"></p>
+    <div id="preview-viewport" class="preview-viewport"><div id="preview-stage" class="preview-stage" hidden><img id="preview-image" alt="첨부 문서의 이미지"><div id="preview-marks" class="preview-marks" aria-hidden="true"></div></div></div>
+    <p class="quiet">PDF·사진은 원본 이미지입니다. DOCX는 추출 문단·표 행으로 재구성한 이미지이며 원본 서식과 다를 수 있습니다.</p>
+  </section>
+  <details id="document-details" class="details-panel"><summary>문서에서 추출한 사실·기재 점검 보기</summary><div id="document-list"></div></details>
+</section>
+<section id="lookup" class="wrap lookup-section" aria-labelledby="lookup-title">
+  <div class="section-heading"><div><h2 id="lookup-title">법령·판례 검색</h2></div></div>
+  <form id="lookup-form" class="lookup-form"><label for="lookup-query">검색어</label><input id="lookup-query" required placeholder="예: 연장근로수당"><label for="lookup-date">법령 기준일</label><input id="lookup-date" type="date" required><button class="secondary-button" type="submit">법령·판례 조회</button></form>
+  <div id="lookup-status" role="status" aria-live="polite"></div>
+  <div class="lookup-grid"><div><h3>관련 법령</h3><div id="lookup-laws" class="stack"></div></div><div><h3>판례·해석례</h3><div id="lookup-cases" class="stack"></div></div></div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다.</div></footer>
+</body>
+</html>
+
+
+
+
