@@ -5,3 +5,7 @@ __pycache__/
 
 # M3 OCR models (downloaded locally)
 .ocr_models/
+dev/uploads/
+dev/reviews/
+dev/sessions/
+/AIO4_Second_Project/

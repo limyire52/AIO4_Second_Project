@@ -1,0 +1,51 @@
+{
+  "test_only": true,
+  "fields": {
+    "contract_period": {
+      "value": "2026-12-01~2027-02-28",
+      "label": "계약기간",
+      "alias": false
+    },
+    "monthly_salary": {
+      "value": "3000000",
+      "label": "월급",
+      "alias": false
+    },
+    "work_hours": {
+      "value": "08:00~17:00",
+      "label": "근무시간",
+      "alias": false
+    },
+    "base_salary": {
+      "value": "2400000",
+      "label": "본봉",
+      "alias": true
+    },
+    "overtime_pay": {
+      "value": "300000",
+      "label": "잔업대",
+      "alias": true
+    },
+    "night_pay": {
+      "value": "100000",
+      "label": "심야대",
+      "alias": true
+    },
+    "holiday_pay": {
+      "value": "200000",
+      "label": "특근대",
+      "alias": true
+    },
+    "break_time": {
+      "value": "12:00~13:00",
+      "label": "새참",
+      "alias": true
+    }
+  },
+  "semantic_notes": {
+    "본봉": "본봉은 이 샘플에서 기본급을 의미함",
+    "새참": "문서가 자유롭게 쉬는 시간이라고 명시하여 휴게시간으로 정답 설정",
+    "잔업대/심야대/특근대": "이 샘플의 연장/야간/휴일 작업 약정액. 법적 산정 적정성은 평가하지 않음"
+  },
+  "not_model_input": true
+}
