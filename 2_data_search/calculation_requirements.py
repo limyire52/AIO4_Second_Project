@@ -1,8 +1,12 @@
 """M2가 찾은 계약서 검토 항목과 M3 계산 입력의 연결 규격."""
 from __future__ import annotations
 
+import re
+from decimal import Decimal
 from math import isfinite
+from urllib.parse import urlsplit
 
+from .law_api import api_date
 from .labor_terms import INJURY, INJURY_DECREE, LABOR, LABOR_DECREE, MINIMUM_WAGE, MINIMUM_WAGE_DECREE, RETIREMENT, compact
 
 STANDARD_CONTRACT_URL = "https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20250300356"
@@ -236,30 +240,105 @@ def plan_calculations(issue, reference_date, explicit_articles=(), workplace_mat
     }
 
 
-def prepare_overtime_inputs(confirmed):
-    """확인된 사실로만 현재 M3의 주간 연장근로 계산 호출을 준비한다."""
+def prepare_overtime_inputs(
+    confirmed, *, reference_date=None, law_result=None, m3_result=None, monthly_base_salary_confirmed=False,
+):
+    """M1이 확인한 사실로 주간 연장근로 계산 호출 인자를 준비한다.
+
+    monthly_base_salary_confirmed는 해당 기간의 문서 후보를 월 기본급으로
+    확인했다는 뜻이다. 직접 확인해 넘긴 base_salary가 있으면 그 값을 사용한다.
+    """
+    if confirmed.get("base_salary") is None and monthly_base_salary_confirmed is True:
+        salary = _document_base_salary(m3_result)
+        if salary is not None:
+            confirmed = {**confirmed, "base_salary": salary}
     requirements = {
         "base_salary": lambda value: _nonnegative(value) and value > 0,
         "overtime_hours": _nonnegative,
         "employee_count": lambda value: type(value) is int and value >= 5,
-        "ordinary_monthly_basis_hours": lambda value: type(value) is int and value == 209,
+        "ordinary_monthly_basis_hours": lambda value: _nonnegative(value) and value > 0,
+        "applicability_confirmed": lambda value: value is True,
+        "ordinary_wage_confirmed": lambda value: value is True,
         "base_salary_is_monthly_ordinary_wage": lambda value: value is True,
         "article_56_applies": lambda value: value is True,
         "daytime_overtime_only": lambda value: value is True,
     }
-    missing = [key for key in requirements if confirmed.get(key) is None]
-    unsupported = [key for key, valid in requirements.items()
-                   if confirmed.get(key) is not None and not valid(confirmed[key])]
-    actual = confirmed.get("actual_paid")
-    if actual is not None and not _nonnegative(actual):
-        unsupported.append("actual_paid")
+    if confirmed.get("actual_paid") is not None:
+        requirements.update(actual_paid=_nonnegative, actual_paid_same_scope_confirmed=lambda value: value is True)
+    values = {**confirmed, "reference_date": reference_date, "law_result": law_result}
+    as_of = _iso_date(reference_date)
+    checks = {**requirements, "reference_date": lambda _: as_of is not None,
+              "law_result": lambda result: _overtime_law_matches(result, as_of)}
+    missing = [key for key in checks if values.get(key) is None]
+    unsupported = [key for key, valid in checks.items() if values.get(key) is not None and not valid(values[key])]
     m3_kwargs = None
     if not missing and not unsupported:
-        inputs = {key: confirmed[key] for key in ("base_salary", "overtime_hours")}
-        if actual is not None:
-            inputs["actual_paid"] = actual
+        inputs = {key: values[key] for key in checks if key != "employee_count"}
+        for key, value in inputs.items():
+            if isinstance(value, float) and "e" in str(value):
+                inputs[key] = format(Decimal(str(value)), "f")
         m3_kwargs = {"calc_type": "overtime", "inputs": inputs}
     return {"m3_kwargs": m3_kwargs, "missing_inputs": missing, "unsupported_inputs": unsupported}
+
+
+def _iso_date(value):
+    parsed = api_date(value) if isinstance(value, str) else None
+    return parsed if parsed and parsed.isoformat() == value else None
+
+
+def _overtime_law_matches(result, as_of):
+    if not isinstance(result, dict) or result.get("status") != "success":
+        return False
+    data, sources = result.get("data"), result.get("sources")
+    if not isinstance(data, dict) or not isinstance(sources, list) or any(not isinstance(s, dict) for s in sources):
+        return False
+    if as_of is None or data.get("reference_date") != as_of.isoformat():
+        return False
+    for source in sources:
+        if (source.get("law") != LABOR or re.sub(r"\s", "", str(source.get("article"))) != "제56조"
+                or source.get("verified") != "verified"):
+            continue
+        try:
+            url = urlsplit(str(source.get("url", "")))
+        except ValueError:
+            continue
+        if url.scheme != "https" or url.hostname not in {"law.go.kr", "www.law.go.kr"}:
+            continue
+        effective = _iso_date(source.get("effective_date"))
+        if effective is None:
+            return False
+        if effective <= as_of:
+            return True
+    return False
+
+
+def _document_base_salary(result):
+    if not isinstance(result, dict) or result.get("status") != "success":
+        return None
+    data = result.get("data")
+    facts = data.get("facts") if isinstance(data, dict) else None
+    if not isinstance(facts, list):
+        return None
+
+    amounts = set()
+    for fact in facts:
+        if not isinstance(fact, dict) or fact.get("field") != "base_salary":
+            continue
+        if fact.get("unit") not in ("원/월", "원"):
+            return None
+        value = fact.get("value")
+        if isinstance(value, str):
+            value = value.strip()
+            if not re.fullmatch(r"[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+", value):
+                return None
+            try:
+                value = int(value.replace(",", ""))
+            except ValueError:
+                return None
+        if type(value) is not int or not _nonnegative(value) or value == 0:
+            return None
+        amounts.add(value)
+    return amounts.pop() if len(amounts) == 1 else None
 
 
 def _nonnegative(value):

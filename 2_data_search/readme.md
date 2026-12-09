@@ -229,25 +229,43 @@ M1이 기존 `search_law_articles`를 호출하면, 계산 관련 질문의 응�
 
 M1은 `analytics_plan.calculations`의 필드를 M3가 추출한 자료와 별도 확인 자료에 연결합니다. `required_inputs`는 양 팀이 맞출 입력 필드 제안입니다. 적용 시점이 다른 급여나 연차 기간은 별도로 확인합니다.
 
-현행 M3의 일반 주간 연장수당 계산은 `calculation_requirements.prepare_overtime_inputs(confirmed)`로 연결할 수 있습니다. 확인한 월 기본급과 연장시간을 제공하고, 상시 5인 이상, 제56조 적용, 월 환산 기준 209시간, 기본급과 월 통상임금의 일치, 주간 연장근로만 포함했다는 사실을 입력합니다. M1은 `m3_kwargs`가 있을 때 등록된 `calculate_labor(**m3_kwargs)`를 호출합니다. `missing_inputs`는 확인하지 않은 항목, `unsupported_inputs`는 입력 오류 또는 현재 산식의 범위를 벗어난 항목입니다.
+일반 주간 연장수당은 `calculation_requirements.prepare_overtime_inputs()`로 연결합니다. M1은 계산 기준일과 같은 날짜로 조회한 M2 응답 전체를 `law_result`로 넘깁니다. 응답에는 해당 기준일에 유효한 검증된 근로기준법 제56조 출처가 필요합니다. `confirmed`에는 확인한 월 기본급, 실제 주간 연장시간, 상시근로자 수, 월 환산 기준시간, 법령 적용 여부와 월 통상임금 확인 여부를 넣습니다. 월 환산 기준시간은 자료에서 확인한 값을 사용합니다. M1은 `m3_kwargs`가 있을 때 등록된 `calculate_labor(**m3_kwargs)`를 호출합니다. `missing_inputs`는 확인하지 않은 항목, `unsupported_inputs`는 오류가 있거나 현재 연동 범위를 벗어난 입력입니다.
+
+M3 대응표에 따라 추출된 `data.facts`의 `base_salary`도 사용할 수 있습니다. M1이 대상 기간과 원문을 대조해 월 기본급을 확인한 뒤, 해당 추출 응답과 `monthly_base_salary_confirmed=True`를 넘깁니다. `본봉`처럼 `needs_review`가 있는 후보도 원문 확인 후 사용할 수 있습니다. 금액이 다른 기본급 후보가 여러 개면 대상 기간의 금액을 골라 `confirmed["base_salary"]`로 직접 넘깁니다.
 
 ```python
 from importlib import import_module
 
 prepare = import_module("2_data_search.calculation_requirements").prepare_overtime_inputs
+# M1에서 확정한 계산 기준일을 사용합니다.
+reference_date = "2025-12-01"
+law_result = tools["search_law_articles"](
+    issue="근로기준법 제56조", reference_date=reference_date,
+)
+m3_result = {
+    "status": "success",
+    "data": {"facts": [{
+        "field": "base_salary", "value": "2,090,000", "unit": "원/월",
+        "raw_text": "본봉 2,090,000원", "page": 1, "needs_review": True,
+    }]},
+}
 handoff = prepare({
-    "base_salary": 2_090_000,
     "overtime_hours": 10,
     "employee_count": 5,
     "ordinary_monthly_basis_hours": 209,
+    "applicability_confirmed": True,
+    "ordinary_wage_confirmed": True,
     "base_salary_is_monthly_ordinary_wage": True,
     "article_56_applies": True,
     "daytime_overtime_only": True,
-})
+}, reference_date=reference_date, law_result=law_result,
+   m3_result=m3_result, monthly_base_salary_confirmed=True)
 # M1의 등록 도구로 호출하는 예
 # if handoff["m3_kwargs"] is not None:
 #     result = tools["calculate_labor"](**handoff["m3_kwargs"])
 ```
+
+M3가 `특근대`를 `holiday_pay` 후보로 추출한 경우에는 근태 기록에서 실제 연장시간과 근무일·시간대를 확인합니다. 이 항목만 있으면 `missing_inputs`에 `overtime_hours`, `daytime_overtime_only` 등 필요한 값이 표시되고 `m3_kwargs`는 `None`입니다. 이미 지급된 금액을 비교하려면 같은 기간과 같은 수당 범위임을 확인한 뒤 `confirmed`에 `actual_paid`와 `actual_paid_same_scope_confirmed=True`를 함께 넣습니다.
 
 `m3_status: "pending"` 항목은 계산에 필요한 자료를 확인하는 단계입니다. 확장 항목의 `calc_type`은 검색 응답 내 제안 ID이며 M3에 바로 넘기면 지원되지 않는 유형입니다. `m3_status: "limited"`인 일반 주간 연장수당은 위 입력 검증을 통과할 때 호출합니다. `conditional_inputs`는 해당 조건에서 추가로 확인할 항목입니다. 해고예고일은 예고가 있었을 때 확인합니다. 일반 계약서 검토는 최저임금·연장수당·연차·주휴를 제안하며 해고·휴업·체불·퇴직에 관한 질문이 들어오면 해당 항목을 제안합니다.
 
