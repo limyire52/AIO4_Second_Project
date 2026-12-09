@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
 REFERENCE = Path(__file__).with_name("reference")
 
@@ -44,6 +44,9 @@ class Input(BaseModel):
 
 class Chunk(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+    # catalog에서만 얻는 검색용 문맥. JSONL 모델 필드·원문은 변경하지 않는다.
+    _section_number: str = PrivateAttr(default="")
+    _section_title: str = PrivateAttr(default="")
     chunk_id: str
     document_id: str
     template_id: str
@@ -93,6 +96,10 @@ def _load_corpus():
                 or not form["paragraph_start"] <= c.paragraph_start <= c.paragraph_end <= form["paragraph_end"]
                 or c.text != "\n".join(lines[c.paragraph_start-1:c.paragraph_end])):
             raise ValueError("원문·출처·문단 범위 불일치")
+        sections = [section for section in form["sections"]
+                    if c.paragraph_start <= section["paragraph"] <= c.paragraph_end]
+        c._section_number = ", ".join(str(section["number"]) for section in sections)
+        c._section_title = "; ".join(section["title"] for section in sections)
     return catalog, forms, chunks
 
 
@@ -100,15 +107,16 @@ def _rank(query, chunks):
     # 한국어 형태소 패키지 없이 글자 2개 조각을 사용한다. BM25와 표현 확장을 조합한다.
     topics = [term for term, aliases in TOPICS.items() if any(_compact(alias) in _compact(query) for alias in aliases)]
     qgrams = _grams(query)
-    documents = [_grams(c.text) for c in chunks]
+    search_texts = [_compact(c._section_title) + " " + c.text for c in chunks]
+    documents = [_grams(text) for text in search_texts]
     df = Counter(g for doc in documents for g in doc)
     average = sum(sum(doc.values()) for doc in documents) / len(documents)
     ranked = []
-    for c, doc in zip(chunks, documents):
-        compact = _compact(c.text)
+    for c, doc, text in zip(chunks, documents, search_texts):
+        compact = _compact(text)
         terms = [term for term in topics if term in compact or any(_compact(alias) in compact for alias in TOPICS[term])]
         shared = set(qgrams) & set(doc)
-        # 인식된 업무 주제가 있으면 그 주제가 실제 원문에 있는 조각만 반환한다.
+        # 인식된 주제가 원문 또는 해당 범위의 catalog 절 제목에 있는 조각만 반환한다.
         if (topics and not terms) or (not topics and (len(shared) < 2 or len(shared)/max(1,len(qgrams)) < .25)):
             continue
         length = sum(doc.values())
@@ -136,7 +144,9 @@ def search_standard_templates(query: str, template_id: str | None = None, limit:
             return Response(status="error", data={"available_template_ids": list(forms)}, error="지원하지 않는 template_id입니다.").model_dump()
         selected = [c for c in chunks if request.template_id is None or c.template_id == request.template_id]
         ranked = _rank(request.query, selected) if selected else []
-        matches = [dict(**c.model_dump(), score=round(score,6), matched_terms=terms) for score,c,terms in ranked[:request.limit]]
+        matches = [dict(**c.model_dump(), score=round(score,6), matched_terms=terms,
+                        section_number=c._section_number, section_title=c._section_title)
+                   for score,c,terms in ranked[:request.limit]]
         references = [{"document_id": catalog["reference_id"], "title": "고용노동부 2025 표준근로계약서 모음",
                        "url": catalog["url"], "publication_date": catalog["publication_date"],
                        "retrieved_on": catalog["retrieved_on"], "effective_date": None, "reference_kind": "template"}] if matches else []

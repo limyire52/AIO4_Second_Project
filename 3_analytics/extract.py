@@ -783,6 +783,9 @@ ITEM_NAMES = {'기본급':'지급','연장근로수당':'지급','야간근로�
               '국민연금':'공제','건강보험':'공제','장기요양보험':'공제','고용보험':'공제',
               '소득세':'공제','지방소득세':'공제'}
 ITEM_ALIASES = {label:'상여금' for label in ('보너스','상여','정기상여금','명절상여금','특별상여금')}
+ITEM_ALIASES.update({'본봉':'기본급','국민연금보험료':'국민연금','건강보험료':'건강보험',
+                     '장기요양보험료':'장기요양보험','노인장기요양보험료':'장기요양보험',
+                     '고용보험료':'고용보험','갑근세':'소득세'})
 MEAL_BREAK_LABEL = r'(?:점심|중식|식사)\s*시간'
 
 
@@ -937,6 +940,72 @@ def _mark_repeated_items(items):
     return repeated
 
 
+def _native_statement_rows(texts,methods,locations):
+    """명시적 열 경계·머리글이 있는 표만 읽는다. 단위·분류를 추측하지 않는다."""
+    positions={loc['page']:loc for loc in locations}
+    labels={**ITEM_NAMES,**{alias:ITEM_NAMES[target] for alias,target in ITEM_ALIASES.items()}}
+    labels.update({'지급총액':'지급','총지급액':'지급','공제합계':'공제','공제총액':'공제',
+                   '총공제액':'공제','실지급액':'지급','차인지급액':'지급'})
+    output=[]
+    header=None
+    for page,(text,method) in enumerate(zip(texts,methods),1):
+        loc=positions.get(page,{})
+        if method=='ocr':
+            header=None
+            continue
+        scope=(loc.get('part'),loc.get('table')) if loc.get('kind')=='table_row' else ('text',page)
+        for row,line in enumerate(text.splitlines(),1):
+            cells=line.split(' : ') if loc.get('kind')=='table_row' else re.split(r'\s*\|\s*|\t+',line.strip())
+            if (len(cells)<2 or loc.get('merged_cells') or
+                    loc.get('kind')=='table_row' and len(cells)!=loc.get('column_count')):
+                header=None
+                continue
+            compact=[re.sub(r'\s+','',c) for c in cells]
+            # 지급/공제 쌍 또는 구분·항목·금액 열. 중복 머리글은 연결하지 않는다.
+            is_header=any(c in ('항목','항목명','지급항목','공제항목') for c in compact) and any('금액' in c or '액(' in c for c in compact)
+            horizontal=all(c in labels for c in compact)
+            if is_header or horizontal:
+                header=(scope,compact,line,horizontal)
+                continue
+            if header is None or header[0]!=scope or len(header[1])!=len(cells):
+                header=None
+                continue
+            _,headers,heading,horizontal=header
+            pairs=[]
+            if horizontal:
+                pairs=[(labels[name],name,index,index) for index,name in enumerate(headers)]
+            else:
+                for category in ('지급','공제'):
+                    names=[i for i,h in enumerate(headers) if h==category+'항목']
+                    amounts=[i for i,h in enumerate(headers) if re.fullmatch(category+r'(?:금액|액)(?:\(원\))?',h)]
+                    if len(names)==len(amounts)==1:
+                        pairs.append((category,cells[names[0]],names[0],amounts[0]))
+                names=[i for i,h in enumerate(headers) if h in ('항목','항목명')]
+                amounts=[i for i,h in enumerate(headers) if re.fullmatch(r'금액(?:\(원\))?',h)]
+                categories=[i for i,h in enumerate(headers) if h=='구분']
+                if not pairs and len(names)==len(amounts)==1 and len(categories)<=1:
+                    name=cells[names[0]].strip()
+                    category=cells[categories[0]].strip() if categories else labels.get(re.sub(r'\s+','',name))
+                    if category in ('지급','공제'):
+                        pairs=[(category,name,names[0],amounts[0])]
+            for category,name,name_index,amount_index in pairs:
+                name=name.strip()
+                if not name or re.fullmatch(r'[-_\s]+',name):continue
+                amount=cells[amount_index].strip()
+                # '(원)' 머리글 또는 셀 자체의 원 단위가 있어야 bare number를 해석한다.
+                match=re.fullmatch(MONEY,amount)
+                if match is None and headers[amount_index].endswith('(원)'):
+                    match=re.fullmatch(MONEY,amount+'원')
+                if match is None or _amount_state(line)[0]=='excluded':continue
+                total=next((key for key in ('gross_pay','total_deduction','net_pay')
+                            if re.fullmatch(STATEMENT_LABELS[key],re.sub(r'\s+','',name))),None)
+                output.append(dict(category=category,name=name,amount=_value(match,'base_salary'),
+                    raw_text=heading+'\n'+line,page=page,extraction_method=method,
+                    occurrence_id=f'native-table:{page}:{row}:{name_index}:{amount_index}',row=row,
+                    total_field=total))
+    return output
+
+
 def _statement_items(texts,methods,locations):
     items=[]
     def add(category,name,amount,evidence,page,method,occurrence,row,token_ids=None):
@@ -945,6 +1014,14 @@ def _statement_items(texts,methods,locations):
         items.append(dict(category=category,name=name,amount=amount,unit='원',page=page,
                           raw_text=evidence,extraction_method=method,needs_review=method=='ocr',
                           occurrence_id=occurrence,row=row,token_ids=token_ids or []))
+    table_rows=_native_statement_rows(texts,methods,locations)
+    table_lines=set()
+    for item in table_rows:
+        table_lines.add((item['page'],item['row']))
+        if item['total_field']:continue
+        add(item['category'],item['name'],item['amount'],item['raw_text'],item['page'],
+            item['extraction_method'],item['occurrence_id'],item['row'])
+        items[-1]['needs_review']=True
     for loc in locations:
         tokens=loc.get('ocr_tokens',[])
         for label in tokens:
@@ -975,10 +1052,12 @@ def _statement_items(texts,methods,locations):
         for name,category in labels.items():
             spaced=''.join(re.escape(char)+r'[ \t]*' for char in name)
             for m in re.finditer(r'(?<![가-힣])'+spaced+r'[ \t:：|]*'+MONEY,text):
+                if (page,text.count('\n',0,m.start())+1) in table_lines:continue
                 if name=='상여금' and re.search(r'(?:정기|명절|특별)\s*$',text[max(0,m.start()-30):m.start()]):
                     continue
                 if _amount_state(_amount_context(text,m.start(),m.end()))[0]!='excluded':
-                    add(category,name,_value(m,'base_salary'),m.group(),page,method,
+                    evidence=text[text.rfind('\n',0,m.start())+1:text.find('\n',m.end()) if '\n' in text[m.end():] else len(text)]
+                    add(category,name,_value(m,'base_salary'),evidence,page,method,
                         f'text:{page}:{m.start()}:{m.end()}',text.count('\n',0,m.start())+1)
     return items
 
@@ -998,6 +1077,11 @@ def _statement_details(texts,methods,locations,facts):
     def add(field,value,page,evidence,method):
         item=dict(value=value,page=page,raw_text=evidence,extraction_method=method,needs_review=method=='ocr')
         if not any(i['value']==value and i['page']==page for i in amounts.setdefault(field,[])):amounts[field].append(item)
+    # 표 행 전체를 먼저 보존하여 같은 금액의 짧은 facts 근거가 조건 문구를 가리지 않게 한다.
+    for item in _native_statement_rows(texts,methods,locations):
+        if item['total_field']:
+            add(item['total_field'],item['amount'],item['page'],item['raw_text'],item['extraction_method'])
+            amounts[item['total_field']][-1]['needs_review']=True
     for fact in facts:
         key={'deductions':'total_deduction'}.get(fact.field,fact.field)
         if key in STATEMENT_LABELS:add(key,fact.value,fact.page,fact.raw_text,fact.extraction_method)
@@ -1240,7 +1324,7 @@ CONTRACT_TEXT_FIELDS = {
     'holidays': r'휴일|주휴일',
     'wage_basis': r'임금\s*기준|임금\s*산정\s*기준',
 }
-CONTRACT_DATE = r'\d{4}\s*(?:년|[-./])\s*\d{1,2}\s*(?:월|[-./])\s*\d{1,2}\s*일?'
+CONTRACT_DATE = r'\d{4}\s*(?:년|[-./])\s*\d{1,2}\s*(?:월|[-./])\s*\d{1,2}\s*(?:일|\.)?'
 CONTRACT_MONEY_FIELDS = {'base_hourly_wage', 'weekly_holiday_allowance', 'stated_hourly_total'}
 
 
@@ -1256,9 +1340,12 @@ def _contract_value_facts(texts, methods, locations, facts):
 
     def add(field, value, raw, page, method, unit=None):
         key = field, value, unit, page
-        if field=='contract_period' and any(f.field==field and f.page==page and
-                re.sub(r'\s+', '', f.value)==value for f in facts):
-            return
+        if field=='contract_period':
+            for existing in facts:
+                if existing.field==field and existing.page==page and re.sub(r'\s+', '', existing.value)==value:
+                    # 기존 value는 유지하고 기간 뒤의 수습·갱신 조건까지 근거에 보존한다.
+                    existing.raw_text=raw
+                    return
         if key not in keys:
             facts.append(Fact(field=field, value=value, unit=unit, raw_text=raw, page=page,
                               extraction_method=method, needs_review=True))
@@ -1269,17 +1356,21 @@ def _contract_value_facts(texts, methods, locations, facts):
     for index, (page, line, method) in enumerate(rows):
         previous = rows[index-1][1] if index else ''
         if re.search(r'근로\s*계약\s*기간|계약\s*기간', line+' '+previous):
-            period = re.search('('+CONTRACT_DATE+r')\s*(?:부터|[~∼〜–-])\s*('+CONTRACT_DATE+')', line)
+            period_source=line
+            # 바로 다음 줄이 종료 날짜 자체로 시작할 때만 연결한다. 작성일 등은 합치지 않는다.
+            if index+1<len(rows) and re.match(r'^\s*'+CONTRACT_DATE, rows[index+1][1]):
+                period_source+='\n'+rows[index+1][1]
+            period = re.search('('+CONTRACT_DATE+r')\s*(?:부터|[~∼〜–-])\s*('+CONTRACT_DATE+')', period_source)
             if period:
                 try:
                     start, end = [date(*map(int, re.findall(r'\d+', value))).isoformat() for value in period.groups()]
                     if start > end:
                         raise ValueError('계약기간 역전')
-                    add('contract_period', start+'~'+end, line, page, method)
+                    add('contract_period', start+'~'+end, period_source, page, method)
                 except ValueError:
                     warnings.append(f'{page}쪽/블록 계약기간의 날짜 또는 순서 확인 필요')
         for field, label in CONTRACT_TEXT_FIELDS.items():
-            match = re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]\s*(.+)', line)
+            match = re.search(r'(?:^\s*(?:[①-⑳]|\d+[.)])?\s*|\s+)(?:'+label+r')\s*[:：]\s*(.+)', line)
             if not match:
                 continue
             value = re.split(r'\s+(?=(?:'+labels+r')\s*[:：])', match.group(1), maxsplit=1)[0].strip()
@@ -1296,6 +1387,24 @@ def _contract_value_facts(texts, methods, locations, facts):
             if continuation:
                 value += '\n'+'\n'.join(continuation)
             add(field, value, line+('\n'+'\n'.join(continuation) if continuation else ''), page, method)
+        # 시/분 표기도 명시된 구간만 정규화하며, 부가 조건은 raw_text에 유지한다.
+        for field,label in [('work_hours',r'소정\s*근로시간|근로시간|근무시간'),('break_time',r'휴게\s*시간')]:
+            if re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]',line):
+                for existing in facts:
+                    if existing.field==field and existing.page==page and existing.value in line:
+                        if existing.raw_text in line:
+                            existing.raw_text=line
+                        else:
+                            # '소정\n근로시간'처럼 줄바꿈된 기존 라벨은 줄이지 않는다.
+                            suffix=line.split(existing.value,1)[1]
+                            if suffix and not existing.raw_text.endswith(suffix):
+                                existing.raw_text+=suffix
+            match=re.match(r'^\s*(?:[①-⑳]|\d+[.)])?\s*(?:'+label+r')\s*[:：]\s*'
+                           r'([01]?\d|2[0-3])시\s*(?:([0-5]?\d)분)?\s*(?:부터|[~∼〜–-])\s*'
+                           r'([01]?\d|2[0-3])시\s*(?:([0-5]?\d)분)?',line)
+            if match:
+                sh,sm,eh,em=match.groups()
+                add(field,f'{int(sh):02d}:{int(sm or 0):02d}~{int(eh):02d}:{int(em or 0):02d}',line,page,method)
         if re.match(r'^\s*(?:[①-⑳])?\s*시급\b', line) and '주휴수당' in line:
             add('wage_basis', line.strip(), line, page, method)
         if re.match(r'^\s*(?:[①-⑳])?\s*임금은\s*', line):
@@ -1310,11 +1419,30 @@ def _contract_value_facts(texts, methods, locations, facts):
                 clauses.append(following)
             if clauses:
                 add('wage_conditions', '\n'.join(clauses), line+'\n'+'\n'.join(clauses), page, method)
+    # 세로형 표는 셀 2개, 시급 단위가 명확한 라벨만 연결한다.
+    for location in locations:
+        if location.get('kind')!='table_row' or location.get('column_count')!=2 or location.get('merged_cells'):
+            continue
+        page=location['page']
+        cells=texts[page-1].split(' : ')
+        if len(cells)!=2:
+            continue
+        header=re.sub(r'\s+','',cells[0])
+        field={'기본시급':'base_hourly_wage','총시급':'stated_hourly_total'}.get(header)
+        # 주휴수당은 월액일 수도 있으므로 같은 표에 시급 기준이 명시된 경우에만 연결한다.
+        if header=='주휴수당' and any(l.get('kind')=='table_row' and
+                (l.get('part'),l.get('table'))==(location.get('part'),location.get('table')) and
+                re.match(r'^\s*기본\s*시급\s*:',texts[l['page']-1]) for l in locations):
+            field='weekly_holiday_allowance'
+        match=re.fullmatch(MONEY,cells[1].strip())
+        if field and match and _amount_state(texts[page-1])[0]!='excluded':
+            add(field,_value(match,field),texts[page-1],page,methods[page-1],'원/시간')
     # DOCX의 동일 표에서 인접한 머리글 행과 값 행을 대응시킨다.
     for index in range(1, len(texts)):
         head = next((l for l in locations if l['page']==index), {})
         body = next((l for l in locations if l['page']==index+1), {})
         if not (head.get('kind')==body.get('kind')=='table_row' and
+                not head.get('merged_cells') and not body.get('merged_cells') and
                 (head.get('part'),head.get('table'))==(body.get('part'),body.get('table')) and
                 body.get('row')==head.get('row',0)+1):
             continue

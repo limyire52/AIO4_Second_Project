@@ -14,6 +14,233 @@ NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CONTENT_TYPES = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
 
 
+@pytest.mark.parametrize('headers,rows', [
+    (['지급항목','지급액(원)','공제항목','공제액(원)','비고'],
+     [['본봉','2,500,000','국민연금보험료','112,500','당월분; 정산은 다음 달'],
+      ['보너스','100,000','조합비','20,000','지급 조건은 별도 확인']]),
+    (['공제액(원)','공제항목','지급액(원)','지급항목','비고'],
+     [['112,500','국민연금보험료','2,500,000','본봉','당월분; 정산은 다음 달'],
+      ['20,000','조합비','100,000','보너스','지급 조건은 별도 확인']]),
+    (['구분','항목','금액(원)','비고'],
+     [['지급','본봉','2,500,000','당월분; 정산은 다음 달'],
+      ['공제','국민연금보험료','112,500','당월분; 정산은 다음 달'],
+      ['지급','보너스','100,000','지급 조건은 별도 확인'],
+      ['공제','조합비','20,000','지급 조건은 별도 확인']]),
+])
+def test_payslip_native_table_layouts_keep_category_amount_and_conditions(tmp_path,headers,rows):
+    path=tmp_path/'payslip-layout.docx'
+    write_docx(path,p('임금명세서')+table([headers]+rows))
+    result=m3.extract_document_facts('payslip_layout',str(path))
+    assert_contract(result)
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','본봉','2500000'),('공제','국민연금보험료','112500'),
+        ('지급','보너스','100000'),('공제','조합비','20000')}
+    assert len(items)==4
+    assert all('별도 확인' in i['raw_text'] or '정산은 다음 달' in i['raw_text'] for i in items)
+    assert all(i['needs_review'] for i in items)
+
+
+def test_payslip_horizontal_names_and_explicit_won_unit(tmp_path):
+    path=tmp_path/'horizontal-payslip.docx'
+    write_docx(path,p('급여명세서')+table([
+        ['기본급','건강보험료','지방소득세'],['250만원','90,000원','10,000원']]))
+    result=m3.extract_document_facts('horizontal_pay',str(path))
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','기본급','2500000'),('공제','건강보험료','90000'),('공제','지방소득세','10000')}
+
+
+def test_payslip_text_alias_conditions_and_unpaid_amount_survive():
+    text='임금명세서\n본봉 250만원 (당월분)\n건강보험료 90000원 (전월 정산 포함)\n보너스 10만원 (미지급; 별도 확인)'
+    result=m3._result([text],['text'],[])
+    items=result['data']['statement_details']['line_items']
+    assert len(items)==3
+    assert {i['canonical_name'] for i in items if 'canonical_name' in i}=={'기본급','건강보험','상여금'}
+    assert all('(' in i['raw_text'] for i in items)
+
+
+@pytest.mark.parametrize('amount', ['20','20%','10,000 : 20,000'])
+def test_payslip_unclear_units_and_multiple_values_are_not_guessed(tmp_path,amount):
+    path=tmp_path/'ambiguous-payslip.docx'
+    write_docx(path,p('급여명세서')+table([['구분','항목','금액'],['공제','조합비',amount]]))
+    items=m3.extract_document_facts('ambiguous_pay',str(path))['data']['statement_details']['line_items']
+    assert not items
+
+
+def test_payslip_text_table_totals_repeated_rows_and_free_text_survive():
+    text=('임금명세서\n구분 | 항목 | 금액(원) | 조건\n'
+          '지급 | 본봉 | 2500000 | 당월분\n지급 | 보너스 | 100000 | 미지급분\n'
+          '지급 | 보너스 | 100000 | 별도 재기재\n공제 | 건강보험료 | 90000 | 정산분\n'
+          '지급 | 지급총액 | 2600000원 | 기재 합계\n공제 | 공제합계 | 90000 | 기재 합계\n'
+          '지급 | 실지급액 | 2510000 | 기재 합계\n식대 200000원 (비과세 여부 확인)')
+    result=m3._result([text],['text'],[])
+    assert_contract(result)
+    details=result['data']['statement_details']
+    assert len(details['line_items'])==5
+    assert details['critical_amounts']['gross_pay'][0]['value']=='2600000'
+    assert '기재 합계' in details['critical_amounts']['gross_pay'][0]['raw_text']
+    assert details['critical_amounts']['total_deduction'][0]['value']=='90000'
+    assert details['critical_amounts']['net_pay'][0]['value']=='2510000'
+    repeated=[i for i in details['line_items'] if i['name']=='보너스']
+    assert len(repeated)==2 and repeated[0]['occurrence_id']!=repeated[1]['occurrence_id']
+    assert all(i['automatic_sum_allowed'] is False for i in repeated)
+    assert any(i['name']=='식대' and '비과세 여부 확인' in i['raw_text'] for i in details['line_items'])
+
+
+@pytest.mark.parametrize('mutate', ['duplicate_header','merged','no_unit','private'])
+def test_payslip_table_ambiguity_and_privacy(tmp_path,mutate):
+    path=tmp_path/'guard-payslip.docx'
+    headers=['구분','항목','금액(원)']
+    rows=[['공제','조합비','20000']]
+    if mutate=='duplicate_header':
+        headers+=['금액(원)'];rows=[['공제','조합비','20000','30000']]
+    if mutate=='no_unit':headers[-1]='금액'
+    if mutate=='private':rows=[['공제','홍길동 조합비','20000']]
+    body=table([headers]+rows)
+    if mutate=='merged':body=body.replace('<w:tc>','<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>',1)
+    write_docx(path,p('임금명세서')+p('근로자 성명: 홍길동')+body)
+    result=m3.extract_document_facts('guard_pay',str(path))
+    assert_contract(result)
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+    items=result['data']['statement_details']['line_items']
+    if mutate=='private':assert len(items)==1 and items[0]['amount']=='20000'
+    else:assert not items
+
+
+def test_payslip_real_pdf_table_and_conditions(tmp_path):
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfgen import canvas
+    pdfmetrics.registerFont(UnicodeCIDFont('HYSMyeongJo-Medium'))
+    path=tmp_path/'payslip-table.pdf'
+    pdf=canvas.Canvas(str(path))
+    pdf.setFont('HYSMyeongJo-Medium',10)
+    for index,line in enumerate(['임금명세서','구분 | 항목 | 금액(원) | 비고',
+                                 '지급 | 본봉 | 2500000 | 당월분',
+                                 '공제 | 건강보험료 | 90000 | 전월 정산 포함']):
+        pdf.drawString(35,780-index*24,line)
+    pdf.save()
+    result=m3.extract_document_facts('real_payroll_pdf',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','본봉','2500000'),('공제','건강보험료','90000')}
+    assert any('전월 정산 포함' in i['raw_text'] for i in items)
+
+
+def test_payslip_past_amount_excluded_but_unpaid_item_kept(tmp_path):
+    path=tmp_path/'past-payslip.docx'
+    write_docx(path,p('임금명세서')+table([['구분','항목','금액(원)','비고'],
+        ['지급','보너스','100000','미적용'],['지급','보너스','200000','미지급']]))
+    items=m3.extract_document_facts('past_pay',str(path))['data']['statement_details']['line_items']
+    assert len(items)==1 and items[0]['amount']=='200000' and '미지급' in items[0]['raw_text']
+
+
+@pytest.mark.parametrize('period', [
+    '2026. 12. 1. ~ 2027. 12. 1.',
+    '2026/12/01부터 2027/12/01까지',
+    '2026-12-01 ~ 2027-12-01 (갱신은 별도 합의)',
+    '2026년 12월 1일부터\n2027년 12월 1일까지 (수습 3개월)',
+])
+def test_contract_period_formats_preserve_source(period):
+    result=m3._result(['근로계약서\n계약기간: '+period],['text'],[])
+    assert_contract(result)
+    periods=[f for f in result['data']['facts'] if f['field']=='contract_period']
+    assert len(periods)==1
+    assert periods[0]['value'].replace(' ','')=='2026-12-01~2027-12-01'
+    assert period in periods[0]['raw_text']
+
+
+def test_contract_vertical_table_and_inline_terms(tmp_path):
+    path=tmp_path/'vertical.docx'
+    write_docx(path,p('근로계약서')+table([
+        ['계약기간','2026.12.01. ~ 2027.12.01. (갱신 별도 합의)'],
+        ['근무장소','가상센터 (업무상 필요시 협의하여 변경)'],
+        ['담당업무','교육 지원; 세부 업무는 별도 합의'],
+        ['근로일','스케줄에 따른다'],['휴일','스케줄에 따르되 주휴일은 별도 확인'],
+        ['근로시간','09시 30분부터 18시 30분까지 (탄력 변경시 사전 협의)'],
+        ['휴게시간','12시부터 13시까지'],
+        ['기본시급','10,320 원'],['주휴수당','2,064 원'],['총시급','12,384 원'],
+    ])+p('근무장소: 별관 업무내용: 교육 보조'))
+    result=m3.extract_document_facts('vertical',str(path))
+    assert_contract(result)
+    facts=result['data']['facts']
+    for field,value in [('contract_period','2026-12-01~2027-12-01'),
+                        ('workplace','가상센터 (업무상 필요시 협의하여 변경)'),
+                        ('job_description','교육 지원; 세부 업무는 별도 합의'),
+                        ('working_days','스케줄에 따른다'),('work_hours','09:30~18:30'),
+                        ('break_time','12:00~13:00'),('base_hourly_wage','10320'),
+                        ('weekly_holiday_allowance','2064'),('stated_hourly_total','12384'),
+                        ('job_description','교육 보조')]:
+        assert any(f['field']==field and f['value']==value for f in facts),(field,facts)
+    work=next(f for f in facts if f['field']=='work_hours')
+    assert '탄력 변경시 사전 협의' in work['raw_text']
+
+
+@pytest.mark.parametrize('headers,values', [
+    (['총시급','주휴수당','기본시급'],['12,384 원','2,064 원','10,320 원']),
+    (['주휴수당','기본시급','합계'],['2,064 원','10,320 원','12,384 원']),
+])
+def test_contract_reordered_horizontal_wage_table(tmp_path,headers,values):
+    path=tmp_path/'horizontal.docx'
+    write_docx(path,p('근로계약서')+table([headers,values]))
+    facts=m3.extract_document_facts('horizontal',str(path))['data']['facts']
+    assert {f['field']:f['value'] for f in facts if f['field'] in m3.CONTRACT_MONEY_FIELDS}=={
+        'base_hourly_wage':'10320','weekly_holiday_allowance':'2064','stated_hourly_total':'12384'}
+
+
+def test_contract_open_period_and_unrelated_dates_are_not_joined():
+    result=m3._result(['근로계약서\n계약기간: 2026년 12월 1일부터 기간의 정함이 없음\n'
+                      '작성일: 2027년 12월 1일\n근무장소: 본관'],['text'],[])
+    assert not any(f['field']=='contract_period' for f in result['data']['facts'])
+
+
+@pytest.mark.parametrize('period', ['2026.12.01. ~ 2027.12.01.',
+                                  '2026/12/01부터 2027/12/01까지',
+                                  '2026년 12월 1일부터 2027년 12월 1일까지'])
+def test_contract_date_variants_in_real_pdf(tmp_path,period):
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfgen import canvas
+    pdfmetrics.registerFont(UnicodeCIDFont('HYSMyeongJo-Medium'))
+    path=tmp_path/'variant.pdf'
+    pdf=canvas.Canvas(str(path))
+    pdf.setFont('HYSMyeongJo-Medium',11)
+    for index,line in enumerate(['근로계약서','계약기간: '+period,
+                                 '근무장소: 가상센터 (변경시 협의)',
+                                 '근로시간: 09:00~18:00 (변경시 협의)',
+                                 '휴게시간: 12:00~13:00', '근로일: 스케줄에 따른다']):
+        pdf.drawString(45,780-index*24,line)
+    pdf.save()
+    result=m3.extract_document_facts('pdf_variant',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    facts={f['field']:f for f in result['data']['facts']}
+    assert facts['contract_period']['value'].replace(' ','')=='2026-12-01~2027-12-01'
+    assert facts['workplace']['value']=='가상센터 (변경시 협의)'
+    assert '변경시 협의' in facts['work_hours']['raw_text']
+    assert facts['working_days']['value']=='스케줄에 따른다'
+
+
+def test_vertical_weekly_allowance_without_hourly_basis_is_not_assumed(tmp_path):
+    path=tmp_path/'monthly.docx'
+    write_docx(path,p('근로계약서')+table([['월급','250만원'],['주휴수당','20만원']]))
+    result=m3.extract_document_facts('monthly',str(path))
+    assert not any(f['field']=='weekly_holiday_allowance' for f in result['data']['facts'])
+
+
+def test_contract_merged_wage_headers_are_not_positionally_guessed(tmp_path):
+    path=tmp_path/'merged.docx'
+    body=table([['기본시급','주휴수당','계'],['10,320 원','2,064 원','12,384 원']])
+    body=body.replace('<w:tc>','<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>',1)
+    write_docx(path,p('근로계약서')+body)
+    result=m3.extract_document_facts('merged',str(path))
+    assert not any(f['field'] in m3.CONTRACT_MONEY_FIELDS for f in result['data']['facts'])
+    assert result['data']['warnings']
+
+
 def test_daily_contract_korean_period_text_terms_and_wage_table(tmp_path):
     path=tmp_path/'daily-contract.docx'
     body=(p('일용직 근로계약서')+p('제1조 (근로계약기간)')+

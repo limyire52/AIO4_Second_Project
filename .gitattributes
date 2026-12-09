@@ -1,0 +1,6 @@
+# 공식 원본과 출처 해시를 플랫폼 간 줄바꿈 변환으로 바꾸지 않는다.
+3_analytics/reference/*.hwp -text
+3_analytics/reference/*.pdf -text
+3_analytics/reference/*.html -text
+3_analytics/reference/*.txt -text
+3_analytics/reference/template_chunks.jsonl -text
