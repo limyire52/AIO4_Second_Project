@@ -2,22 +2,33 @@
 from __future__ import annotations
 
 from importlib import import_module
+import json
+import logging
 import os
+from queue import SimpleQueue
+from threading import Thread
+from time import perf_counter
 from pathlib import Path
 from secrets import compare_digest
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, UploadFile, Response
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 
 from .file_store import ROOT, authorized_file, cleanup_expired, delete_file, save_upload
+from .extraction_cache import save_extraction, delete_extraction
+from .document_preview import page_png, evidence_boxes
 from .review_store import create_review, remove_file_reviews
+from .session_store import create_session, load_session, update_session
 
 contracts = import_module("1_agent_backend.schemas.contracts")
 graph = import_module("1_agent_backend.agent.graph")
 tools_mod = import_module("1_agent_backend.agent.tools")
 
 router = APIRouter()
+timing_logger = logging.getLogger("uvicorn.error")
 
 
 def _require_reviewer_key(provided: str | None) -> None:
@@ -37,6 +48,7 @@ def health() -> dict[str, str]:
 @router.post("/v1/files", response_model=contracts.FileUploadResponse)
 async def upload_file(file: UploadFile = File(...)):
     """파일을 불투명 ID로 보관하고 M3 기본 추출·마스킹을 확인한다."""
+    started = perf_counter()
     filename = Path(file.filename or "uploaded").name
     try:
         # M1: 새 업로드가 들어올 때 보관 기간이 끝난 M1 관리 파일을 정리한다.
@@ -48,9 +60,11 @@ async def upload_file(file: UploadFile = File(...)):
             kind="unknown", pages=0, masked=False,
         )
     try:
+        extraction_started = perf_counter()
         result = await run_in_threadpool(
             tools_mod.get_registered_tools()["extract_document_facts"], file_id, str(path)
         )
+        timing_logger.info("M1 upload extraction duration=%.3fs", perf_counter() - extraction_started)
         checked = contracts.ToolResponse.model_validate(result)
     except Exception:
         path.unlink(missing_ok=True)
@@ -66,6 +80,12 @@ async def upload_file(file: UploadFile = File(...)):
             status="error", file_id="", filename=filename,
             kind="unknown", pages=0, masked=False,
         )
+    # M1: upload extraction is reused by /v1/analyze after file hash verification.
+    try:
+        save_extraction(file_id, path, checked.model_dump())
+    except OSError:
+        pass  # A cache write failure must not turn a valid upload into an error.
+    timing_logger.info("M1 upload total duration=%.3fs", perf_counter() - started)
     return contracts.FileUploadResponse(
         status="success", file_id=file_id, filename=filename,
         kind=checked.data.get("kind", "unknown"), pages=checked.data.get("pages", 0),
@@ -82,8 +102,74 @@ def analyze(req: contracts.AnalyzeRequest):
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
+    started = perf_counter()
     result = graph.run_agent(req.model_dump())
+    if result.get("missing_inputs"):
+        result["session_id"] = create_session(
+            req.model_dump(), result["missing_inputs"]
+        )
+    timing_logger.info("M1 analysis total duration=%.3fs", perf_counter() - started)
     return contracts.AnalyzeResponse(**result)
+
+
+@router.post("/v1/analyze/{session_id}/continue", response_model=contracts.AnalyzeResponse)
+def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
+    """추가 답변을 기존 분석 요청에 누적하고 같은 흐름을 이어간다."""
+    cleanup_expired()
+    session = load_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="분석 세션이 없거나 만료되었습니다.")
+
+    payload = dict(session["request"])
+    file_ids = payload.get("file_ids") or []
+    tokens = payload.get("file_access_tokens") or {}
+    for file_id in file_ids:
+        if authorized_file(file_id, tokens.get(file_id)) is None:
+            raise HTTPException(status_code=403, detail="분석 파일 접근 권한이 없거나 만료되었습니다.")
+
+    previous = payload.get("additional_note") or ""
+    payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
+    result = graph.run_agent(payload)
+    result["session_id"] = session_id
+    update_session(session_id, payload, result.get("missing_inputs", []))
+    return contracts.AnalyzeResponse(**result)
+
+
+@router.post("/v1/analyze/stream")
+def analyze_stream(req: contracts.AnalyzeRequest):
+    """Stream real LangGraph node events and the final validated response as NDJSON."""
+    # Streaming pattern reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
+    # Events contain fixed labels only; uploaded text and internal reasoning stay off the stream.
+    cleanup_expired()
+    for file_id in req.file_ids:
+        if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
+            raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
+
+    def events():
+        output = SimpleQueue()
+
+        def publish(event: dict):
+            output.put({"type": "progress", **event})
+
+        def worker():
+            started = perf_counter()
+            try:
+                result = graph.run_agent(req.model_dump(), progress_callback=publish)
+                validated = contracts.AnalyzeResponse.model_validate(result)
+                output.put({"type": "result", "data": validated.model_dump(mode="json")})
+            except Exception as exc:
+                timing_logger.error("M1 stream failed: type=%s", type(exc).__name__)
+                output.put({"type": "error", "message": "분석을 완료하지 못했습니다. 서버 로그를 확인해 주세요."})
+            finally:
+                timing_logger.info("M1 streamed analysis total duration=%.3fs", perf_counter() - started)
+                output.put(None)
+
+        Thread(target=worker, daemon=True).start()
+        while (event := output.get()) is not None:
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.delete("/v1/files/{file_id}")
@@ -93,8 +179,44 @@ def remove_file(file_id: str, x_m1_file_token: str | None = Header(default=None)
     cleanup_expired()
     if not delete_file(file_id, x_m1_file_token):
         raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없습니다.")
+    delete_extraction(file_id)
     remove_file_reviews(file_id)
     return {"status": "deleted", "file_id": file_id}
+
+
+@router.get("/v1/files/{file_id}/pages/{page}")
+async def preview_page(file_id: str, page: int, x_m1_file_token: str | None = Header(default=None)):
+    path = authorized_file(file_id, x_m1_file_token)
+    if path is None:
+        raise HTTPException(status_code=403, detail="문서 접근 권한이 없습니다.")
+    try:
+        content = await run_in_threadpool(page_png, path, page)
+    except (ValueError, OSError):
+        raise HTTPException(status_code=422, detail="해당 쪽의 원문 이미지를 만들 수 없습니다.") from None
+    return Response(content=content, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+class PreviewLocationRequest(BaseModel):
+    text: str = Field(max_length=300)
+
+
+@router.post("/v1/files/{file_id}/locations/{page}")
+async def preview_location(file_id: str, page: int, request: PreviewLocationRequest,
+                           x_m1_file_token: str | None = Header(default=None)):
+    path = authorized_file(file_id, x_m1_file_token)
+    if path is None:
+        raise HTTPException(status_code=403, detail="문서 접근 권한이 없습니다.")
+    try:
+        boxes = await run_in_threadpool(evidence_boxes, path, page, request.text)
+    except (ValueError, OSError):
+        raise HTTPException(status_code=422, detail="해당 쪽의 근거 위치를 읽을 수 없습니다.") from None
+    return Response(content=PreviewLocationResponse(boxes=boxes, matched=bool(boxes)).model_dump_json(),
+                    media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+class PreviewLocationResponse(BaseModel):
+    boxes: list[dict[str, float]]
+    matched: bool
 
 
 @router.post("/v1/reviews", response_model=contracts.ReviewResponse)

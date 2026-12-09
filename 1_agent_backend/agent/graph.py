@@ -2,18 +2,20 @@
 from __future__ import annotations
 
 import logging
+from time import perf_counter
 from importlib import import_module
 from typing import Any
 
 from pydantic import ValidationError
 
 from .tools import get_registered_tools
-from .openai_explainer import generate_explanations
 from ..api.file_store import resolve_file
+from ..api.extraction_cache import load_extraction, save_extraction
 from ..api.review_store import valid_review
 
 contracts = import_module("1_agent_backend.schemas.contracts")
 logger = logging.getLogger(__name__)
+timing_logger = logging.getLogger("uvicorn.error")
 DISCLAIMER = "본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다."
 CALC_TYPES = {"overtime", "minwage", "annual", "injury"}
 
@@ -110,7 +112,7 @@ def _calculate_planned(payload: dict[str, Any], law: Any, tools: dict[str, Any],
 
 
 def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed: dict[str, Any],
-                       response: dict[str, Any]) -> dict[str, Any]:
+                       response: dict[str, Any], cache_enabled: bool = False) -> dict[str, Any]:
     """M1 저장 ID만 M3에 전달하고 마스킹된 사실·점검 결과를 보존한다."""
     documents = {}
     for file_id in dict.fromkeys(payload.get("file_ids") or []):
@@ -119,9 +121,22 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             response["missing_inputs"].append("업로드 파일 확인")
             continue
         try:
-            document = _valid_result(tools["extract_document_facts"](
-                file_id=file_id, file_path=str(path)
-            ))
+            # M1: reuse the upload-time masked result only for the real Tool registry.
+            # Design reference: https://github.com/langchain-ai/langgraph (MIT); no source copied.
+            extraction_started = perf_counter()
+            cached = load_extraction(file_id, path) if cache_enabled else None
+            if cached is None:
+                fresh = tools["extract_document_facts"](file_id=file_id, file_path=str(path))
+                document = _valid_result(fresh)
+                if cache_enabled:
+                    try:
+                        save_extraction(file_id, path, document.model_dump())
+                    except OSError:
+                        pass
+            else:
+                document = _valid_result(cached)
+            timing_logger.info("M1 document extraction cache=%s duration=%.3fs",
+                        "hit" if cached is not None else "miss", perf_counter() - extraction_started)
         except Exception as exc:
             logger.error("문서 Tool 처리 실패: type=%s", type(exc).__name__)
             response["missing_inputs"].append("문서 분석 확인")
@@ -171,8 +186,6 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             document_response["template_search"] = template_result.model_dump()
 
         response["documents"].append(document_response)
-
-        response["documents"].append(document_response)
         facts = document.data.get("facts", [])
         if not isinstance(facts, list):
             response["missing_inputs"].append("문서 사실 형식 확인")
@@ -199,98 +212,12 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
 
 
 def run_agent(payload: dict[str, Any], registered_tools: dict[str, Any] | None = None,
-              explanation_generator: Any = None) -> dict[str, Any]:
-    """검증된 근거만 P3에 전달하고 Tool 상태를 화면 상태로 변환한다."""
-    response: dict[str, Any] = {
-        "status": "failed", "summary_items": [], "issue_links": [], "calculations": [], "documents": [],
-        "precedents": [], "missing_inputs": [], "disclaimer": DISCLAIMER,
-    }
-    reviewed = valid_review(payload.get("review_id"), payload) if payload.get("review_id") else False
-    confirmed = (payload.get("confirmed_inputs") or {}) if reviewed else {}
-    if payload.get("confirmed_inputs") and not reviewed:
-        response["missing_inputs"].append("승인된 검토 기록 필요")
-    elif payload.get("review_id") and not reviewed:
-        response["missing_inputs"].append("검토 기록 만료·불일치")
-    try:
-        tools = registered_tools if registered_tools is not None else get_registered_tools()
-        documents = _extract_documents(payload, tools, confirmed, response) if payload.get("file_ids") else {}
-        question = payload.get("question", "")
-        additional_note = payload.get("additional_note")
-    
-        search_issue = question
-        if additional_note:
-            search_issue = f"{question}\n추가 참고사항: {additional_note}"
+              explanation_generator: Any = None, progress_callback: Any = None,
+              action_selector: Any = None) -> dict[str, Any]:
+    """기존 API 계약을 유지하며 M1 LangGraph를 실행한다."""
+    # 설계 참고 (코드 복사 없음):
+    # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
+    from .workflow import run_workflow
 
-        law = _valid_result(tools["search_law_articles"](
-                issue=search_issue,
-                reference_date=payload.get("reference_date", ""),
-                categories=payload.get("categories", []),
-                include_cases=True,
-            ))
-    except (ValueError, ValidationError, KeyError, TypeError) as exc:
-        logger.error("법령 Tool 처리 실패: type=%s", type(exc).__name__)
-        return response
-    except Exception as exc:
-        logger.error("법령 Tool 실행 실패: type=%s", type(exc).__name__)
-        return response
-
-    response["missing_inputs"].extend(law.missing_inputs)
-    if law.status == "error":
-        return response
-    if law.status == "missing_input":
-        response["status"] = "needs_input"
-        return response
-
-    issues = law.data.get("issue_links", [])
-    if not isinstance(issues, list):
-        return response
-    for issue in issues:
-        if not isinstance(issue, dict) or not isinstance(issue.get("issue_id"), int) or not issue.get("label"):
-            return response
-        safe_issue = {**issue, "law_refs": [ref for ref in issue.get("law_refs", []) if _verified(ref)]}
-        response["issue_links"].append(safe_issue)
-        response["summary_items"].append(_summary(safe_issue))
-        for case in issue.get("precedents", []):
-            if all(isinstance(case.get(key), str) and case[key] for key in ("case_no", "summary", "url")):
-                if case not in response["precedents"]:
-                    response["precedents"].append(case)
-
-    if not response["summary_items"] and law.sources:
-        refs = [ref for ref in law.sources if _verified(ref)]
-        if refs:
-            response["summary_items"].append({
-                "topic_id": 1, "severity": "warning", "title": "관련 법령",
-                "description": "기준일의 법령 근거와 사실관계를 확인하세요.",
-                "law_refs": refs, "source_highlights": [],
-            })
-
-    
-
-    if reviewed and not valid_review(payload.get("review_id"), payload):
-        confirmed = {}
-        response["missing_inputs"].append("검토 파일 변경·검토 기록 확인")
-    _calculate_planned(payload, law, tools, documents, confirmed, response)
-    if any(item["law_refs"] for item in response["summary_items"]):
-        generator = explanation_generator or (generate_explanations if registered_tools is None else None)
-        if generator is not None:
-            try:
-                descriptions = generator(response["summary_items"])
-                for item in response["summary_items"]:
-                    if item["topic_id"] in descriptions:
-                        item["description"] = descriptions[item["topic_id"]]
-            except Exception as exc:
-                logger.error("OpenAI 설명 생성 실패: type=%s", type(exc).__name__)
-                response["missing_inputs"].append("AI 설명 생성 확인")
-    if law.data.get("warnings"):
-        response["missing_inputs"].append("일부 법령·사례 조회 확인")
-    if reviewed and not valid_review(payload.get("review_id"), payload):
-        response["calculations"] = []
-        response["missing_inputs"].append("검토 파일 변경·검토 기록 확인")
-    response["missing_inputs"] = list(dict.fromkeys(response["missing_inputs"]))
-    if law.status == "empty" and not response["summary_items"]:
-        response["status"] = "needs_input" if response["missing_inputs"] else "out_of_scope"
-    elif any(item["law_refs"] for item in response["summary_items"]):
-        response["status"] = "partial" if response["missing_inputs"] else "completed"
-    else:
-        response["status"] = "partial" if law.status == "success" or response["summary_items"] else "out_of_scope"
-    return response
+    return run_workflow(payload, registered_tools, explanation_generator,
+                        progress_callback=progress_callback, action_selector=action_selector)

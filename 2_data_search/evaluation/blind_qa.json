@@ -1,0 +1,22 @@
+[
+  {"id": "b-severance-one-year-threshold", "question": "퇴직금은 1년 넘게 일해야 받을 수 있나요", "expect_law": "근로자퇴직급여 보장법", "expect_any": ["제4조"]},
+  {"id": "b-rest-four-hours", "question": "4시간만 일하는데 휴게시간이 없어도 되나요", "expect_law": "근로기준법", "expect_any": ["제54조"]},
+  {"id": "b-wage-ledger-items", "question": "임금대장에 무엇을 적어야 하나요", "expect_law": "근로기준법", "expect_any": ["제48조"]},
+  {"id": "b-minor-working-hours", "question": "18세 미만인데 하루 몇 시간까지 일할 수 있나요", "expect_law": "근로기준법", "expect_any": ["제69조"]},
+  {"id": "b-pregnant-night-work", "question": "임신 중인데 야간근로를 시키네요", "expect_law": "근로기준법", "expect_any": ["제70조"]},
+  {"id": "b-menstrual-leave-pay", "question": "생리휴가는 무급으로 줘도 되나요", "expect_law": "근로기준법", "expect_any": ["제73조"]},
+  {"id": "b-unfair-dismissal-deadline", "question": "부당해고 구제신청은 3개월 안에 해야 하나요", "expect_law": "근로기준법", "expect_any": ["제28조"]},
+  {"id": "b-minimum-wage-inclusions", "question": "최저임금에 포함되는 수당은 무엇인가요", "expect_law": "최저임금법", "expect_any": ["제6조"]},
+  {"id": "b-small-business-coverage", "question": "직원이 네 명뿐인 가게에도 근로기준법이 적용되나요", "expect_law": "근로기준법", "expect_any": ["제11조"]},
+  {"id": "b-oral-contract", "question": "근로계약을 말로만 해도 되나요", "expect_law": "근로기준법", "expect_any": ["제17조"]},
+  {"id": "b-wage-payment-method", "question": "월급을 계좌로만 줘도 되나요", "expect_law": "근로기준법", "expect_any": ["제43조"]},
+  {"id": "b-shutdown-allowance-rate", "question": "휴업수당은 평균임금의 70%인가요", "expect_law": "근로기준법", "expect_any": ["제46조"]},
+  {"id": "b-citation-23", "question": "근로기준법 제23조", "expect_law": "근로기준법", "expect_any": ["제23조"]},
+  {"id": "b-citation-severance-8", "question": "근로자퇴직급여 보장법 제8조", "expect_law": "근로자퇴직급여 보장법", "expect_any": ["제8조"]},
+  {"id": "b-collective-dismissal", "question": "회사가 경영난이라며 정리해고를 통보했어요", "expect_law": "근로기준법", "expect_any": ["제24조"]},
+  {"id": "b-nursing-time", "question": "생후 1년 미만 아이가 있는데 수유 시간을 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제75조"]},
+  {"id": "b-injury-medical-benefit", "question": "산재 승인받은 뒤 병원 치료비는 누가 부담하나요", "expect_law": "산업재해보상보험법", "expect_any": ["제40조"]},
+  {"id": "b-flexible-work-hours", "question": "3개월 단위로 탄력적 근로시간제를 도입할 수 있나요", "expect_law": "근로기준법", "expect_any": ["제51조"]},
+  {"id": "b-out-of-scope-drunk-driving", "question": "음주운전 처벌 기준이 궁금해요", "expect_out_of_scope": true},
+  {"id": "b-out-of-scope-family-suit", "question": "가사소송으로 재산분할을 청구하고 싶어요", "expect_out_of_scope": true}
+]

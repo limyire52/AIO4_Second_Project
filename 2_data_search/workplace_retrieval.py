@@ -7,12 +7,31 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
-from .labor_terms import compact
+from .labor_terms import PARTICLES, compact
 
 
 @lru_cache(maxsize=1)
 def _documents():
     return json.loads(Path(__file__).with_name("workplace_sources.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=512)
+def _tolerant_pattern(value: str) -> re.Pattern:
+    """글자 사이에 조사가 하나 끼어도 같은 표현으로 찾는 정규식."""
+    return re.compile(rf"(?:{PARTICLES})?".join(map(re.escape, value)))
+
+
+def semantic_guides(reference_date: str) -> tuple:
+    """Use existing guidance text, limited to materials available on the reference date."""
+    return tuple(
+        (" ".join((document["title"] + ".", document["summary"], *document["clarifications"])),
+         tuple(tuple(pair) for pair in document["law_targets"]))
+        for document in _documents() if document["law_targets"] and
+        all(value <= reference_date for value in (
+            document.get("date", ""), document.get("start_date", ""),
+            document.get("attachment", {}).get("edition_effective_date", ""),
+        ))
+    )
 
 
 def retrieve_workplace_context(question, reference_date=None, article_targets=(), limit=6):
@@ -50,6 +69,15 @@ def retrieve_workplace_context(question, reference_date=None, article_targets=()
     }
 
 
+# 두 글자 별칭은 다른 단어 안에 우연히 들어가기 쉽다('1년 이상 계속' → '상계').
+# 앞 글자가 조사·어미로 끝나면 별개 단어로 보고 매칭하지 않는다.
+_SHORT_ALIAS_PRECEDING = "이가을를은는의에도만과와로서나며"
+
+
+def _short_alias_matches(value, words):
+    return re.search(rf"(?<![{_SHORT_ALIAS_PRECEDING}]){re.escape(value)}", words) is not None
+
+
 def _matches_alias(alias, normalized, words):
     value = compact(alias)
     annex = re.fullmatch(r"(.+)별표([0-9]+)", value)
@@ -61,7 +89,14 @@ def _matches_alias(alias, normalized, words):
     if value in {"공상", "일비", "꺾기", "태움", "반차"}:
         # 문장 끝의 독립 단어와 조사가 붙은 표현을 포함한다.
         return re.search(rf"(?<!\w){value}(?:이|가|을|를|은|는|도|만|인데|이에요|이란)?(?!\w)", words) is not None
-    return value in normalized
+    if len(value) <= 2:
+        return _short_alias_matches(value, words)
+    if value in normalized:
+        return True
+    # 두 글자 이하는 오탐이 커서 글자 그대로만 찾는다.
+    # 3글자 별칭은 조사를 건너뛰면 앞 단어에 붙어 다른 말이 된다(예: '재요양' ↔ '산재로 요양').
+    # 4글자 이상일 때만 글자 사이 조사를 허용한다.
+    return len(value) >= 4 and _tolerant_pattern(value).search(normalized) is not None
 
 
 def main():

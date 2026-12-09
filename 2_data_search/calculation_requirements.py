@@ -163,7 +163,8 @@ _KEYWORDS = {
                  "시간외수당", "야간수당", "야간근로", "휴일수당", "휴일근로", "휴일근무", "특근"),
     "annual": ("연차", "월차", "유급휴가", "미사용휴가", "휴가못쓰"),
     "weekly_holiday": ("주휴", "일주일개근"),
-    "dismissal_notice": ("해고예고", "갑자기잘렸", "갑자기짤렸", "오늘부로나오지말", "한달전에안알려"),
+    "dismissal_notice": ("해고예고", "갑자기잘렸", "갑자기짤렸", "오늘부로나오지말",
+                         "오늘부터나오지", "내일부터나오지", "한달전에안알려"),
     "shutdown_allowance": ("휴업수당", "회사사정으로쉬", "회사사정으로일을못", "사용자귀책휴업"),
     "wage_delay_interest": ("지연이자", "체불이자", "밀린월급이자", "미지급임금이자"),
     "average_wage": ("평균임금",),
@@ -198,7 +199,12 @@ _PRIMARY_ARTICLES = {
 def plan_calculations(issue, reference_date, explicit_articles=(), workplace_matches=()):
     """계산 대상, 확인할 입력과 근거 조회 대상을 JSON 응답용으로 반환한다."""
     normalized = compact(issue)
-    contract_review = any(term in normalized for term in ("표준계약서", "계약서", "근로계약", "고용계약"))
+    # 보관·보존을 묻는 질문은 계약 내용 검토가 아니므로 표준계약서 항목을 붙이지 않는다.
+    retention = any(term in normalized for term in ("보관", "보존"))
+    # 계약기간 자체를 정하는 문구는 계약 내용 검토가 아니라 기간제 사용기간 문제다.
+    fixed_term_period = "계약기간" in normalized
+    contract_review = (not retention and not fixed_term_period
+                       and any(term in normalized for term in ("표준계약서", "계약서", "근로계약", "고용계약")))
     explicit = set(explicit_articles)
     grounded = {_SOURCE_CALC_TYPES.get(match["source_id"])
                 for match in workplace_matches if match["expressions"]}

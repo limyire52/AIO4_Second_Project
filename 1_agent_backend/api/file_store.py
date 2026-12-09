@@ -79,6 +79,7 @@ def delete_file(file_id: str, token: str | None) -> bool:
         return False
     path.unlink()
     (upload_dir() / f"{file_id}.meta.json").unlink(missing_ok=True)
+    (upload_dir() / f"{file_id}.extraction.json").unlink(missing_ok=True)
     return True
 
 
@@ -101,6 +102,7 @@ def cleanup_expired() -> int:
             if path is not None:
                 path.unlink()
             metadata_path.unlink(missing_ok=True)
+            (folder / f"{file_id}.extraction.json").unlink(missing_ok=True)
             count += 1
     return count
 

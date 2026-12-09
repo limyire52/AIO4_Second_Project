@@ -1,5 +1,6 @@
 """가중치 없이 Granite 경계·DocLang 구조 연결을 검사한다. 실제 모델 정확도 테스트가 아니다."""
 import sys
+import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -91,3 +92,46 @@ def test_engine_is_local_only(monkeypatch,tmp_path):
     granite._engine(str(tmp_path),'cpu')
     assert all(c['local_files_only'] is True and c['trust_remote_code'] is False for c in calls)
     granite._engine.cache_clear()
+
+
+def test_benchmark_rejects_different_samples_and_reports_field_scope(tmp_path):
+    benchmark=load(ROOT/'3_analytics/samples/run_granite_local.py','test_granite_benchmark')
+    for size,seconds,memory in [('2b',100,10000),('500m',25,4000)]:
+        folder=tmp_path/size;folder.mkdir()
+        report={'threads':4,'device':'cpu','packages':{'torch':'same'},'cases':[
+            {'sample_sha256':'same','elapsed_seconds':seconds,'peak_working_set_mib':memory}]}
+        (folder/'report.json').write_text(json.dumps(report),encoding='utf-8')
+        (folder/'png_analysis.json').write_text(json.dumps({'data':{'kind':'contract','facts':[]}}),encoding='utf-8')
+    result=benchmark.summarize_comparison(tmp_path)
+    assert result['inference_speedup_500m']==4
+    assert result['peak_memory_reduction_percent']==60
+    assert result['runs_per_model']==1
+    path=tmp_path/'500m/report.json'
+    altered=json.loads(path.read_text());altered['cases'][0]['sample_sha256']='different'
+    path.write_text(json.dumps(altered))
+    with pytest.raises(ValueError):benchmark.summarize_comparison(tmp_path)
+
+
+def test_complex_benchmark_distinguishes_reading_from_fact_mapping():
+    benchmark=load(ROOT/'3_analytics/samples/complex_contract_benchmark.py','test_complex_benchmark')
+    result={'data':{'kind':'contract','facts':[
+        {'field':'monthly_salary','value':'3000000'},
+        {'field':'work_hours','value':'08:00~17:00'}]}}
+    evaluation=benchmark.evaluate(result,['월급 3,000,000원\n본봉 2,400,000원\n근무시간 08:00~17:00'])
+    assert evaluation['correct_fields']==2
+    assert evaluation['checks']['base_salary']['label_and_value_visible'] is True
+    assert evaluation['checks']['base_salary']['outcome']=='missing'
+    result['data']['facts'].append({'field':'monthly_salary','value':'2800000'})
+    assert benchmark.evaluate(result,[])['checks']['monthly_salary']['outcome']=='wrong_or_conflicting'
+    assert benchmark.text_error_rate('본봉: 100원','본봉 100원')['character_error_rate_percent']==0
+    assert benchmark.text_error_rate('가나다','가나마')['edit_distance']==1
+
+
+def test_complex_sample_has_text_and_scan_versions_with_one_page():
+    from pypdf import PdfReader
+    folder=ROOT/'3_analytics/samples'
+    with PdfReader(folder/'complex_contract.pdf') as text, PdfReader(folder/'complex_contract_scanned.pdf') as scan:
+        assert len(text.pages)==len(scan.pages)==1
+        assert '본봉' in text.pages[0].extract_text()
+        assert '잔업대' in text.pages[0].extract_text()
+        assert not scan.pages[0].extract_text().strip()

@@ -31,6 +31,67 @@ def write_docx(path, body, extra=None):
             archive.writestr(key,value)
 
 
+@pytest.mark.parametrize('title',['근로계약서','급여명세서'])
+def test_docx_compound_names_mask_body_table_and_repeated_names(tmp_path,title,caplog,capsys):
+    path=tmp_path/'compound-names.docx'
+    write_docx(path,p(title)+p('근로자 성명: 홍길동')+
+        table([['대표자 성명','김샘플'],['월급','250만원']])+p('홍길동 / 김샘플'))
+    result=m3.extract_document_facts('compound_names',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    payload=json.dumps(result,ensure_ascii=False)
+    captured=capsys.readouterr()
+    for name in ('홍길동','김샘플'):
+        assert name not in payload+caplog.text+captured.out+captured.err
+    assert result['data']['facts'][0]['value']=='2500000'
+    assert result['data']['facts'][0]['needs_review']
+    assert result['data']['source_format']=='docx'
+    assert result['data']['location_basis']=='docx_block'
+
+
+@pytest.mark.parametrize('label',['기본급','본봉'])
+@pytest.mark.parametrize('context,expected_count',[('종전',0),('미지급',1),('과거 미정산',1)])
+def test_docx_amount_context_is_consistent_for_standard_and_alias(tmp_path,label,context,expected_count):
+    path=tmp_path/'amount-context.docx'
+    write_docx(path,p('급여명세서')+table([[context,label,'240만원']]))
+    result=m3.extract_document_facts('amount_context',str(path))
+    assert_contract(result)
+    assert len(result['data']['facts'])==expected_count
+    if expected_count:
+        assert result['data']['facts'][0]['value']=='2400000'
+        assert result['data']['facts'][0]['needs_review']
+    else:
+        assert result['status']=='empty'
+
+
+def test_docx_conflicting_amounts_keep_each_table_row(tmp_path):
+    path=tmp_path/'conflicting-amounts.docx'
+    write_docx(path,p('근로계약서')+table([['기본급','240만원'],['본봉','250만원']]))
+    result=m3.extract_document_facts('conflicting_amounts',str(path))
+    assert_contract(result)
+    facts=result['data']['facts']
+    assert {f['value'] for f in facts}=={'2400000','2500000'}
+    assert all(f['needs_review'] for f in facts)
+    assert len({f['page'] for f in facts})==2
+    assert {loc['row'] for loc in result['data']['source_locations'] if loc['kind']=='table_row'}=={1,2}
+    assert sum('같은 항목에 여러 값' in w for w in result['data']['warnings'])==1
+
+
+@pytest.mark.parametrize('special_row',[
+    ['연장근로시간','18:00~20:00'],['연장','근로시간','18:00~20:00'],
+])
+def test_docx_special_hours_do_not_replace_normal_schedule(tmp_path,special_row):
+    path=tmp_path/'work-hours-boundaries.docx'
+    write_docx(path,p('근로계약서')+table([
+        ['소정근로시간','09:00~18:00'],special_row,['휴게시간','12:00~13:00']]))
+    result=m3.extract_document_facts('work_hours_boundary',str(path))
+    assert_contract(result)
+    work=[f for f in result['data']['facts'] if f['field']=='work_hours']
+    assert len(work)==1 and work[0]['value']=='09:00~18:00'
+    assert work[0]['needs_review']
+    assert next(f for f in result['data']['facts'] if f['field']=='break_time')['value']=='12:00~13:00'
+
+
 def test_docx_paragraph_table_order_masking_and_locations(tmp_path):
     path=tmp_path/'contract.docx'
     write_docx(path,p('근로계약서')+p('성명: 홍길동')+table([
@@ -132,6 +193,20 @@ def test_image_orientation_and_transparency_preprocessing(tmp_path,monkeypatch):
     with Image.new('RGBA',(40,80),(0,0,0,0)) as image:image.save(path)
     ocr.recognize_image(path)
     assert observed[-1][2]==(255,255,255)
+
+
+def test_ocr_coordinates_and_missing_scores_preserve_string_api(tmp_path,monkeypatch):
+    readers=load(ROOT/'3_analytics/document_readers.py','test_positions_reader')
+    monkeypatch.setattr(readers,'_engine',lambda:lambda image:SimpleNamespace(
+        txts=['기본급','2400000원'],boxes=[[[1,2],[81,2],[81,22],[1,22]],
+            [[100,2],[200,2],[200,22],[100,22]]],scores=[.97,float('nan')]))
+    path=tmp_path/'positions.png'
+    with Image.new('RGB',(300,100),'white') as image:image.save(path)
+    text=readers.recognize_image(path)
+    assert isinstance(text,str) and text=='기본급\n2400000원'
+    assert text.image_size==[300,100]
+    assert text.ocr_tokens[0]['confidence']==.97
+    assert text.ocr_tokens[1]['confidence'] is None
 
 
 def test_docx_container_limits_and_entities(tmp_path,monkeypatch):

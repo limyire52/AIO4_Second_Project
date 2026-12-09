@@ -1,0 +1,100 @@
+{
+  "case": "pdf_text",
+  "status": "success",
+  "test_only": true,
+  "runs": 1,
+  "device": "cpu",
+  "source": "complex_contract.pdf",
+  "source_sha256": "e8a05174d4c2f93c10480ce81e7f0fb1109997b445479f052a1dd8f6cbdb096c",
+  "sample_image_sha256": "296a339b6e1b485beab8dd2d3e9ca033859acc46635ab26c83b6403141ef56b3",
+  "model_load_seconds": 0,
+  "pipeline_seconds": 1.203,
+  "read_seconds": 1.065,
+  "total_seconds": 1.203,
+  "peak_working_set_mib": 79.6,
+  "evaluation": {
+    "correct_fields": 3,
+    "expected_fields": 8,
+    "checks": {
+      "contract_period": {
+        "expected": "2026-12-01~2027-02-28",
+        "observed": [
+          "2026120120270228"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "monthly_salary": {
+        "expected": "3000000",
+        "observed": [
+          "3000000"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "work_hours": {
+        "expected": "08:00~17:00",
+        "observed": [
+          "08001700"
+        ],
+        "outcome": "correct",
+        "alias": false,
+        "label_and_value_visible": true
+      },
+      "base_salary": {
+        "expected": "2400000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "overtime_pay": {
+        "expected": "300000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "night_pay": {
+        "expected": "100000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "holiday_pay": {
+        "expected": "200000",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      },
+      "break_time": {
+        "expected": "12:00~13:00",
+        "observed": [],
+        "outcome": "missing",
+        "alias": true,
+        "label_and_value_visible": true
+      }
+    },
+    "unexpected_fields": [],
+    "document_kind": "contract",
+    "note": "label_and_value_visible는 같은 문서에서 라벨과 숫자 존재만 확인. 셀 대응·전체 OCR 정확도 아님."
+  },
+  "extraction_methods": [
+    "text"
+  ],
+  "packages": {
+    "pypdf": "6.21.4",
+    "rapidocr": "3.10.0",
+    "onnxruntime": "1.32.0"
+  },
+  "normalized_text_error": {
+    "reference_characters": 504,
+    "edit_distance": 0,
+    "character_error_rate_percent": 0.0
+  },
+  "text_error_note": "작성한 PDF의 텍스트 순서 기준; 공백·문장부호 제외, 셀 읽기 순서 차이도 오류에 포함. 의미 이해 점수 아님."
+}

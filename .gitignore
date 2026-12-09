@@ -7,4 +7,5 @@ __pycache__/
 .ocr_models/
 dev/uploads/
 dev/reviews/
+dev/sessions/
 /AIO4_Second_Project/

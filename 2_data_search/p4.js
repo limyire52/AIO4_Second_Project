@@ -158,5 +158,6 @@ form.addEventListener("submit", (event) => {
   showWorkplaceContext();
   loadPanel(panels.law, "/v1/laws/search",
     new URLSearchParams({ q, reference_date: dateField.value }), lawCards, search);
-  loadPanel(panels.case, "/v1/precedents", new URLSearchParams({ q, limit: "5" }), caseCards, search);
+  loadPanel(panels.case, "/v1/precedents",
+    new URLSearchParams({ q, limit: "5", reference_date: dateField.value }), caseCards, search);
 });

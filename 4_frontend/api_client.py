@@ -28,6 +28,18 @@ class LaborApiClient:
             response.raise_for_status()
             return response.json()
 
+    def continue_analyze(self, session_id: str, answer: str) -> dict[str, Any]:
+        """추가 확인 답변을 기존 분석 세션에 보내고 분석을 이어간다."""
+        if self.use_mock:
+            return json.loads(MOCK_PATH.read_text(encoding="utf-8"))
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(
+                f"{self.base_url}/v1/analyze/{session_id}/continue",
+                json={"answer": answer},
+            )
+            response.raise_for_status()
+            return response.json()
+
     def search_laws(self, query: str, reference_date: str = "2026-12-01") -> dict[str, Any]:
         with httpx.Client(timeout=15.0) as client:
             resp = client.get(

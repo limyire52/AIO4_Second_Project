@@ -109,13 +109,24 @@ class PrecedentItem(BaseModel):
 class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
+    session_id: str | None = None
     summary_items: list[SummaryItem] = Field(default_factory=list)
     issue_links: list[dict[str, Any]] = Field(default_factory=list)
+    matched_issues: list[dict[str, Any]] = Field(default_factory=list)
+    matched_concepts: list[str] = Field(default_factory=list)
+    highlight_text: str = ""
+    narrative_facts: list[dict[str, Any]] = Field(default_factory=list)
+    fact_conflicts: list[dict[str, Any]] = Field(default_factory=list)
+    overall_assessment: Literal["issue_suspected", "no_issue_found", "needs_review"] = "needs_review"
     calculations: list[CalculationDetail] = Field(default_factory=list)
     documents: list[dict[str, Any]] = Field(default_factory=list)
     precedents: list[PrecedentItem] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)
     disclaimer: str = "본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다."
+
+
+class ContinueAnalyzeRequest(BaseModel):
+    answer: str = Field(min_length=1, max_length=2000)
 
 class PrecisionRequest(BaseModel):
     file_access_token: str

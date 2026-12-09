@@ -133,6 +133,155 @@ def test_corrupt_worker_response_and_source_change_keep_basic(configured,monkeyp
     assert result['data']['basic_result']==baseline()
 
 
+@pytest.mark.parametrize('partial', [False, True])
+def test_source_change_during_basic_preserves_facts_and_skips_precision(configured, monkeypatch, partial):
+    path, rt = configured
+    basic = baseline()
+    if partial:
+        basic.update(status='error', error='기본 분석 시간 초과')
+        basic['missing_inputs'] = ['미완료 쪽 확인']
+    original = deepcopy(basic)
+
+    def analyze(*args):
+        path.write_bytes(b'changed during basic')
+        return basic
+
+    monkeypatch.setattr(rt._module('extract'), 'extract_document_facts', analyze)
+    monkeypatch.setattr(rt, 'run_worker', lambda *args: pytest.fail('변경된 원본의 정밀 분석 실행'))
+    monkeypatch.setattr(rt._module('document_check'), 'compare_results', lambda *args: pytest.fail('변경된 원본 비교'))
+    result = rt.analyze_document_precisely('f_change', str(path))
+    assert_contract(result)
+    assert result['status'] == 'error' and result['data']['precision_state'] == 'source_changed'
+    assert result['data']['basic_result'] == original == basic
+    assert result['data']['precision_result'] is None and result['data']['comparison'] is None
+    assert result['data']['automatic_overwrite'] is False and result['missing_inputs']
+
+
+def test_source_change_between_basic_and_precision_is_detected(configured, monkeypatch):
+    path, rt = configured
+    original_configuration = rt.configuration
+
+    def changed_configuration():
+        config = original_configuration()
+        path.write_bytes(b'changed between stages')
+        return config
+
+    monkeypatch.setattr(rt, 'configuration', changed_configuration)
+    monkeypatch.setattr(rt, 'run_worker', lambda *args: pytest.fail('분석 간 변경 후 worker 실행'))
+    result = rt.analyze_document_precisely('f_between', str(path))
+    assert result['data']['precision_state'] == 'source_changed'
+    assert result['data']['basic_result'] == baseline() and result['data']['comparison'] is None
+
+
+def test_source_change_at_precision_slot_boundary_prevents_process_start(configured, monkeypatch):
+    from contextlib import contextmanager
+
+    path, rt = configured
+    original_lock = rt.exclusive_job
+
+    @contextmanager
+    def changed_lock(work_dir):
+        with original_lock(work_dir):
+            path.write_bytes(b'changed before worker launch')
+            yield
+
+    monkeypatch.setattr(rt, 'exclusive_job', changed_lock)
+    monkeypatch.setattr(rt.subprocess, 'Popen', lambda *args, **kwargs: pytest.fail('변경 후 프로세스 실행'))
+    result = rt.analyze_document_precisely('f_slot_change', str(path))
+    assert result['data']['precision_state'] == 'source_changed'
+    assert result['data']['basic_result'] == baseline() and result['data']['comparison'] is None
+
+
+@pytest.mark.parametrize('phase', ['basic', 'precision', 'timeout'])
+@pytest.mark.parametrize('mutation', ['replace', 'delete'])
+def test_source_mutation_or_loss_preserves_basic_even_on_worker_failure(configured, monkeypatch, phase, mutation, caplog):
+    path, rt = configured
+
+    def mutate():
+        if mutation == 'replace':
+            replacement = path.with_suffix('.replacement')
+            replacement.write_bytes(b'new source')
+            replacement.replace(path)
+        else:
+            path.unlink()
+
+    def analyze(*args):
+        if phase == 'basic':
+            mutate()
+        return baseline()
+
+    def worker(*args):
+        mutate()
+        if phase == 'timeout':
+            raise TimeoutError('홍길동 private-file.png')
+        return baseline()
+
+    monkeypatch.setattr(rt._module('extract'), 'extract_document_facts', analyze)
+    monkeypatch.setattr(rt, 'run_worker', worker)
+    monkeypatch.setattr(rt._module('document_check'), 'compare_results', lambda *args: pytest.fail('원본 변경 후 비교'))
+    result = rt.analyze_document_precisely('f_mutated', str(path))
+    assert_contract(result)
+    assert result['status'] == 'error'
+    assert result['data']['precision_state'] == ('source_changed' if mutation == 'replace' else 'source_unavailable')
+    assert result['data']['basic_result'] == baseline()
+    assert result['data']['comparison'] is None and result['data']['precision_result'] is None
+    assert all(private not in json.dumps(result, ensure_ascii=False) + caplog.text for private in ['홍길동', 'private-file.png'])
+
+
+def test_hash_read_failure_after_basic_preserves_facts_and_hides_exception(configured, monkeypatch, caplog):
+    path, rt = configured
+    original_hash = rt._source_hash
+    calls = []
+
+    def unavailable(source):
+        calls.append(source)
+        if len(calls) > 1:
+            raise PermissionError('홍길동 private-file.png')
+        return original_hash(source)
+
+    monkeypatch.setattr(rt, '_source_hash', unavailable)
+    result = rt.analyze_document_precisely('f_unavailable', str(path))
+    assert result['data']['precision_state'] == 'source_unavailable'
+    assert result['data']['basic_result'] == baseline()
+    assert '홍길동' not in json.dumps(result, ensure_ascii=False) + caplog.text
+
+
+def test_source_change_during_comparison_discards_comparison_preserves_basic(configured, monkeypatch):
+    path, rt = configured
+    precise = baseline()
+    precise['data']['reader_backend'] = 'granite_docling'
+    monkeypatch.setattr(rt, 'run_worker', lambda *args: precise)
+
+    def changed_compare(*args):
+        path.write_bytes(b'changed before comparison publication')
+        return {'rows': []}
+
+    monkeypatch.setattr(rt._module('document_check'), 'compare_results', changed_compare)
+    result = rt.analyze_document_precisely('f_publish', str(path))
+    assert result['data']['precision_state'] == 'source_changed'
+    assert result['data']['basic_result'] == baseline() and result['data']['comparison'] is None
+
+
+def test_unchanged_source_uses_hash_from_before_basic_for_comparison(configured, monkeypatch):
+    path, rt = configured
+    fingerprint = rt._source_hash(path)
+    precise = baseline()
+    precise['data']['reader_backend'] = 'granite_docling'
+    hashes = []
+
+    def worker(source, pages, timeout, config):
+        hashes.append(config['source_sha256'])
+        return precise
+
+    monkeypatch.setattr(rt, 'run_worker', worker)
+    result = rt.analyze_document_precisely('f_same', str(path))
+    assert_contract(result)
+    assert result['status'] == 'success' and result['data']['precision_state'] == 'completed'
+    assert result['data']['document_sha256'] == fingerprint and hashes == [fingerprint]
+    assert result['data']['basic_result'] == baseline()
+    assert result['data']['comparison']['counts']['same'] == 2
+
+
 def test_worker_with_unmasked_payload_is_not_accepted(configured,monkeypatch):
     path,rt=configured
     bad=baseline();bad['data']['reader_backend']='granite_docling';bad['data']['masked']=False
@@ -175,3 +324,35 @@ def test_worker_maps_selected_pdf_page_back_to_original(tmp_path,monkeypatch,cap
     assert precision._worker(path,[2])==0
     result=json.loads(capsys.readouterr().out)
     assert result['data']['pages']==2 and result['data']['facts'][0]['page']==2
+
+
+def test_work_log_worker_maps_record_and_review_page_to_original(tmp_path,monkeypatch,capsys):
+    path = tmp_path / 'work.pdf'
+    blank_pdf(path, 2)
+    extract = precision._module('extract')
+    parsed = (['근무일지\n2026-12-01 출근 22:00 퇴근 익일 06:00 휴게 없음'], ['ocr'], [],
+              'pdf', 'pdf_page', [{'page': 2}], 'granite_docling')
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(set_num_threads=lambda n:None,set_num_interop_threads=lambda n:None))
+    monkeypatch.setattr(extract, '_granite_module', lambda:SimpleNamespace(read_pdf=lambda path,pages:parsed))
+    assert precision._worker(path, [2]) == 0
+    result = json.loads(capsys.readouterr().out)
+    record = result['data']['work_log']['records'][0]
+    assert record['page'] == 2 and record['row_id'].startswith('pdf_page:2:')
+    assert any(item.startswith('2쪽 근무일지 행 ') for item in result['missing_inputs'])
+    assert not any(item.startswith('1쪽 근무일지 행 ') for item in result['missing_inputs'])
+
+
+def test_repeated_statement_worker_maps_occurrences_to_real_pdf_page(tmp_path,monkeypatch,capsys):
+    path = tmp_path/'repeated.pdf'
+    blank_pdf(path, 2)
+    extract = precision._module('extract')
+    parsed = (['급여명세서\n식대 100000원\n식대 100000원'],['ocr'],[],
+              'pdf','pdf_page',[{'page':2}],'granite_docling')
+    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(set_num_threads=lambda n:None,set_num_interop_threads=lambda n:None))
+    monkeypatch.setattr(extract,'_granite_module',lambda:SimpleNamespace(read_pdf=lambda path,pages:parsed))
+    assert precision._worker(path,[2])==0
+    result=json.loads(capsys.readouterr().out)
+    detail=result['data']['statement_details']
+    assert len(detail['line_items'])==2
+    assert all(i['page']==2 and i['occurrence_id'].startswith('text:2:') for i in detail['line_items'])
+    assert set(detail['repeat_groups'][0]['occurrence_ids'])=={i['occurrence_id'] for i in detail['line_items']}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,8 @@ def get_registered_tools() -> dict[str, Any]:
                                 "3_analytics/precision.py",
                                 "m3_precision",
                             )
+    # M1 패키지 모듈은 정상 import해 dataclass가 sys.modules를 참조할 수 있게 한다.
+    mapping = import_module("1_agent_backend.agent.term_mapping")
     
 
     return {
@@ -46,4 +49,6 @@ def get_registered_tools() -> dict[str, Any]:
         "analyze_document_precisely": (
                         m3_precision.analyze_document_precisely
                     ),
+        "map_law_issue": mapping.map_law_issue,
+        "map_document_facts": mapping.map_document_facts,
     }

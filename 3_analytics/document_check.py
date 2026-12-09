@@ -49,14 +49,14 @@ CONTRACT_ITEMS = {
     "workplace": ("근무장소", r"근무장소|근무지", "2"),
     "job_description": ("업무내용", r"업무의내용|업무내용|담당업무", "3"),
     "work_hours": ("근로시간", r"소정근로시간|근로시간|근무시간", "4"),
-    "break_time": ("휴게시간", r"휴게시간|휴게(?=:)", "4"),
+    "break_time": ("휴게시간", r"휴게시간|휴게(?=:)|점심시간|중식시간|식사시간", "4"),
     "working_days": ("근로일", r"근로일|근무일|근무요일", "5"),
     "holidays": ("휴일", r"주휴일|휴일(?!근로|수당)|근무일/휴일", "5"),
     "annual_leave": ("연차유급휴가", r"연차유급휴가|연차휴가", "7"),
     "wage_amount": ("임금·보수 금액", r"월급|기본급|시급|일급|(?:월\(일,시간\)|일\(월,시간\)|시간\(일,월\))급|보수(?!는매월|는매주|는매일|는근로자의예금계좌)|임금(?!지급)", "6"),
     "payday": ("임금 지급일", r"임금지급일|급여지급일|지급일|지급기일|(?:임금|보수|급여)는(?=매월|매주|매일)", "6"),
     "payment_method": ("임금 지급방법", r"임금지급방법|급여지급방법|지급방법|(?:보수|임금|급여)는(?=근로자의예금계좌)", "6"),
-    "bonus": ("상여금", r"상여금", "6"),
+    "bonus": ("상여금", r"(?:정기|명절|특별)?상여금|보너스|상여(?!금)", "6"),
     "allowances": ("기타급여·제수당", r"기타급여(?:\(제수당등\)|\(제수당\))?|제수당|그밖의수당(?:\(약정수당\))?", "6"),
     "social_insurance": ("사회보험 적용여부", r"사회보험적용여부", "8"),
     "document_delivery": ("계약서 교부·보관 문구", r"근로계약서교부|계약서교부|계약서의보관|계약서보관", "9"),
@@ -203,6 +203,10 @@ def check_contract(texts: list[str], methods: list[str], kind: str, failures: li
         if "present" in states and "blank" in states:
             state = "needs_review"
         evidence = [e for _, e in found]
+        if state in ('present', 'needs_review') and (
+            field=='bonus' and any(re.search(r'보너스|(?:정기|명절|특별)\s*상여금|상여(?!금)',e.raw_text) for e in evidence)
+            or field=='break_time' and any(re.search(r'점심|중식|식사',e.raw_text) for e in evidence)):
+            state='needs_review'
         checks.append(ItemCheck(field=field, label=label, status=state, message=MESSAGES[state],
                                 needs_review=state != "present" or any(e.extraction_method == "ocr" for e in evidence),
                                 reference_section=section, evidence=evidence))
@@ -221,7 +225,7 @@ PAYSLIP_ITEMS = {
     "employee_identity": ("근로자 식별정보", r"근로자성명|직원명|성명|이름|사원번호|직원번호|생년월일", "1"),
     "payment_date": ("임금 지급일", r"임금지급일|급여지급일|지급일", "2"),
     "gross_pay": ("임금 총액(공제 전)", r"지급합계|총지급액|지급총액|임금총액|급여총액", "3"),
-    "wage_components": ("임금 항목별 금액", r"기본급|연장(?:근로)?수당|야간(?:근로)?수당|휴일(?:근로)?수당|식대|상여금|성과급", "4"),
+    "wage_components": ("임금 항목별 금액", r"기본급|연장(?:근로)?수당|야간(?:근로)?수당|휴일(?:근로)?수당|식대|상여금|성과급|보너스|상여(?!금)", "4"),
     "calculation_method": ("임금 계산방법", r"(?:연장(?:근로)?수당|야간(?:근로)?수당|휴일(?:근로)?수당)?계산방법|산출식|산출방법|계산식", "5"),
     "deduction_items": ("공제 항목별 금액", r"소득세|지방소득세|국민연금|건강보험|장기요양보험|고용보험|공제항목", "6"),
     "deduction_total": ("공제 총액", r"공제합계|총공제액|공제총액", "6"),
@@ -292,6 +296,42 @@ def check_payslip(texts, methods, kind, failures, common):
         "마스킹된 식별정보는 기재 유무만 확인하며 실제 값·동일인 여부는 판단하지 않습니다.",
     ]).model_dump()
 
+def check_statement_arithmetic(amounts,items):
+    """문서 기재 수치의 산술 관계만 점검한다. 지급 의무·법적 적정성은 판단하지 않는다."""
+    def unique(key):
+        try:
+            values={Decimal(str(i['value']).replace(',', '')) for i in amounts.get(key,[])}
+            return values.pop() if len(values)==1 else None
+        except (InvalidOperation,KeyError,TypeError):return None
+    gross,deduction,net=(unique(k) for k in ('gross_pay','total_deduction','net_pay'))
+    checks=[]
+    if all(v is not None for v in (gross,deduction,net)):
+        checks.append(dict(check='gross_minus_deductions',status='matches' if gross-deduction==net else 'mismatch',
+                           expected=str(gross-deduction),actual=str(net),needs_review=True))
+    else:checks.append(dict(check='gross_minus_deductions',status='incomplete',needs_review=True))
+    grouped = defaultdict(list)
+    for item in items:
+        if item.get('name'):
+            grouped[(re.sub(r'\s+', '', item.get('canonical_name',item['name'])), Decimal(str(item['amount']).replace(',', '')), item.get('unit', '원'))].append(item)
+    blocked = {i['category'] for group in grouped.values() if len(group)>1 for i in group}
+    blocked.update(i['category'] for i in items if i.get('automatic_sum_allowed') is False)
+    for category,total in (('지급',gross),('공제',deduction)):
+        found=[i for i in items if i['category']==category]
+        if category in blocked:
+            checks.append(dict(check='item_sum_'+category,status='incomplete',observed_sum=None,
+                               declared_total=str(total) if total is not None else None,needs_review=True,
+                               reason='repeated_item_requires_confirmation',automatic_sum_allowed=False))
+            continue
+        summed=sum((Decimal(str(i['amount']).replace(',', '')) for i in found),Decimal(0))
+        # 인식한 항목의 완전성을 보증하지 않으므로 합계 미달은 산술 오류로 확정하지 않는다.
+        checks.append(dict(check='item_sum_'+category,status='matches' if found and total==summed else 'incomplete',
+                           observed_sum=str(summed),declared_total=str(total) if total is not None else None,needs_review=True))
+    mismatch=any(c['status']=='mismatch' for c in checks)
+    return dict(status='mismatch' if mismatch else 'consistent' if all(c['status']=='matches' for c in checks) else 'incomplete',
+                detected_error=True if mismatch else False if all(c['status']=='matches' for c in checks) else None,
+                checks=checks,legal_judgment_performed=False,repeat_review_required=bool(blocked))
+
+
 # ── 정밀 분석 제안·결과 비교 ──
 def suggest_precision(texts, methods, failures, facts, source_format, locations):
     reasons = []
@@ -311,6 +351,8 @@ def suggest_precision(texts, methods, failures, facts, source_format, locations)
         if len({str(f['value']).replace(' ','') for f in group})>1:
             add('different_values_for_field',f'{field}: 서로 다른 값이 발견됐습니다. 대상·기간 차이인지 확인하세요.',[f['page'] for f in group])
     for loc in locations:
+        if loc.get('ocr_review', {}).get('required'):
+            add('partial_text_ocr_review','부분 텍스트와 이미지가 있거나 이미지 검사가 미완료입니다. 기존 결과를 보존하고 OCR 필요 여부를 확인하세요.',[loc['page']])
         if loc.get('kind')=='table_row' and (loc.get('column_count',0)>2 or loc.get('merged_cells')):
             add('complex_table','다열·병합 표의 항목 대응을 확인해야 합니다.',[loc['page']])
     if failures:
