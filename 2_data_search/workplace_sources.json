@@ -1,0 +1,535 @@
+[
+  {
+    "id": "unpaid-overtime",
+    "aliases": ["공짜야근", "무료야근", "야근비", "잔업비", "연장수당", "오버타임", "수당포함", "포괄임금", "고정OT", "나이트수당", "야간수당", "야간꺾기"],
+    "search_terms": ["연장근로", "야간근로", "고정 연장근로수당"],
+    "law_targets": [["근로기준법", "제56조"], ["근로기준법", "제48조"], ["근로기준법", "제43조"]],
+    "source_type": "official_guidance",
+    "title": "고용노동부 노동포털 포괄임금·고정OT 안내",
+    "url": "https://labor.moel.go.kr/reportCntr/inclusiveWage.do",
+    "summary": "임금 약정에 수당이 포함됐다는 설명이 있더라도 약정 시간·금액과 실제 연장·야간·휴일 근로 내역을 대조한다.",
+    "clarifications": ["실제 근무 시간대와 급여명세서의 수당 항목·금액이 어떻게 되나요?"]
+  },
+  {
+    "id": "holiday-compensation",
+    "aliases": ["특근비", "휴일특근", "대휴", "대체휴무", "수당대신쉬래", "쉬는날에나오", "빨간날출근", "빨간날근무", "공휴일출근"],
+    "search_terms": ["휴일근로", "보상휴가", "휴일대체"],
+    "law_targets": [["근로기준법", "제55조"], ["근로기준법", "제56조"], ["근로기준법", "제57조"]],
+    "source_type": "official_faq",
+    "title": "고용노동부 1350 휴일대체와 보상휴가 상담",
+    "url": "https://1350.moel.go.kr/rtmview.do?id=1000319937",
+    "summary": "휴일과 근로일을 바꾼 경우와 근로수당을 휴가로 보상하는 경우는 적용 요건이 다르다.",
+    "clarifications": ["근무 전에 휴일을 다른 날로 바꿨나요, 근무 후 수당 대신 휴가를 받았나요?"]
+  },
+  {
+    "id": "weekly-holiday",
+    "aliases": ["주휴쪼개기", "쪼개기알바", "14시간알바", "주휴컷", "주휴수당"],
+    "search_terms": ["유급휴일", "소정근로시간"],
+    "law_targets": [["근로기준법", "제55조"], ["근로기준법", "제18조"], ["근로기준법 시행령", "제30조"]],
+    "source_type": "official_faq",
+    "title": "고용노동부 1350 주휴일·주휴수당 상담",
+    "url": "https://1350.moel.go.kr/rtmview.do?id=1000059852",
+    "summary": "주휴일 적용 여부를 살필 때 약정 근로일과 근로시간, 개근 및 근로관계 유지 여부를 확인한다.",
+    "clarifications": ["최근 4주간 계약과 근무표에 정해진 요일·시간, 실제 출결이 어떻게 되나요?"]
+  },
+  {
+    "id": "wage-arrears",
+    "aliases": ["알바비떼", "월급떼", "월급밀", "월급이밀", "임금체불", "급여미지급"],
+    "search_terms": ["임금체불", "임금 지급"],
+    "law_targets": [["근로기준법", "제43조"], ["근로기준법", "제36조"]],
+    "source_type": "official_guidance",
+    "title": "고용노동부 노동포털 임금체불 해결 안내",
+    "url": "https://labor.moel.go.kr/minwonSysInfo/wagesolway.do",
+    "summary": "약정 지급일과 실제 지급 내역을 대조하고, 재직 중 발생한 체불과 퇴직 후 미지급 금품을 구분한다.",
+    "clarifications": ["지급 약정일과 실제로 받은 금액은 얼마이고, 현재 재직 중인가요?"]
+  },
+  {
+    "id": "delay-interest-transition",
+    "aliases": ["밀린월급이자", "지연이자", "체불이자"],
+    "search_terms": ["미지급 임금에 대한 지연이자"],
+    "law_targets": [["근로기준법", "제37조"], ["근로기준법 시행령", "제17조"], ["근로기준법 시행령", "제18조"]],
+    "source_type": "transitional_rule",
+    "title": "개정 근로기준법 제20520호 부칙 제2조",
+    "date": "2024-10-22",
+    "start_date": "2025-10-23",
+    "url": "https://www.law.go.kr/법령/근로기준법/(20251023,20520,20241022)",
+    "summary": "재직 근로자의 미지급 임금에 관한 개정 지연이자 규정은 시행 이후 지급사유가 발생하는 경우부터 검토한다.",
+    "clarifications": ["급여 지급 예정일과 일부라도 지급된 날짜가 언제인가요?"]
+  },
+  {
+    "id": "ordinary-wage-precedent",
+    "aliases": ["재직조건상여금", "정기상여", "상여금도통상임금", "통상임금고정성"],
+    "search_terms": ["통상임금", "정기상여금"],
+    "law_targets": [["근로기준법", "제56조"], ["근로기준법 시행령", "제6조"]],
+    "source_type": "supreme_court_precedent",
+    "title": "대법원 2020다247190·2023다302838 전원합의체 판결",
+    "date": "2024-12-19",
+    "start_date": "2024-12-19",
+    "url": "https://sc.scourt.go.kr/portal/news/NewsViewAction.work?gubun=6&searchOption=&searchWord=&seqnum=2743",
+    "summary": "두 판결은 통상임금 판단에서 고정성을 제외했다. 변경 법리의 적용 시점과 선고 당시 계속 중인 사건에 관한 예외를 함께 살핀다.",
+    "clarifications": ["상여금의 지급 조건과 통상임금을 산정할 근로 기간은 언제인가요?"]
+  },
+  {
+    "id": "employer-injury-payment",
+    "aliases": ["공상", "공상처리", "공상합의", "공상으로", "공상비", "회사가치료비"],
+    "search_terms": ["업무상 재해", "휴업보상", "다른 보상이나 배상과의 관계"],
+    "law_targets": [["근로기준법", "제78조"], ["근로기준법", "제79조"], ["산업재해보상보험법", "제80조"]],
+    "source_type": "statute_guide",
+    "title": "산재보험 급여와 다른 보상·배상의 관계",
+    "url": "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031639365",
+    "summary": "회사 지급액의 명목과 동일한 재해에 대한 산재보험 급여 여부를 확인한 뒤 보상 관계를 검토한다.",
+    "clarifications": ["받은 돈이 치료비, 휴업 중 임금, 회사 재해부조 또는 합의금 중 무엇이고 산재 접수·승인 여부는 어떻게 되나요?"]
+  },
+  {
+    "id": "injury-leave",
+    "aliases": ["산재휴업", "산재로쉬", "산재수당", "산재휴업급여"],
+    "search_terms": ["업무상 재해", "휴업급여"],
+    "law_targets": [["산업재해보상보험법", "제52조"], ["산업재해보상보험법", "제53조"],
+                    ["산업재해보상보험법", "제54조"]],
+    "source_type": "statute_guide",
+    "title": "산재보험법 휴업급여와 특례",
+    "url": "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1032427261",
+    "summary": "요양으로 취업하지 못한 기간이 휴업급여 검토의 출발점이다. 일부 취업과 저소득 근로자에 관한 별도 기준도 확인한다.",
+    "clarifications": ["요양으로 일하지 못한 기간과 일부 출근하거나 받은 임금이 있나요?"]
+  },
+  {
+    "id": "injury-report",
+    "aliases": ["일하다다쳤", "일하다가다쳤", "작업중다쳤", "산재처리", "산재신청", "산재접수",
+                "산재거부", "산재를안", "업무상재해인정"],
+    "search_terms": ["업무상 재해", "재해보상 신청"],
+    "law_targets": [["산업재해보상보험법", "제37조"], ["산업재해보상보험법", "제40조"],
+                    ["산업재해보상보험법", "제41조"]],
+    "source_type": "statute_guide",
+    "title": "산재보험법 업무상 재해 인정과 재해보상 신청",
+    "url": "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1031639365",
+    "summary": "업무상 재해 인정 기준과 재해보상 신청 절차를 확인한다. 사업주가 신청하지 않으면 근로자가 직접 신청할 수 있다.",
+    "clarifications": ["다친 경위와 시각, 회사의 산재 신청 여부와 공단 접수 내역이 어떻게 되나요?"]
+  },
+  {
+    "id": "business-trip-accident",
+    "aliases": ["출장중사고", "출장중다쳤", "출장길사고", "출장가다가다쳤", "출장가다가사고"],
+    "search_terms": ["출장 중 업무상 사고", "업무상 재해"],
+    "law_targets": [["산업재해보상보험법", "제37조"], ["산업재해보상보험법 시행령", "제27조"]],
+    "source_type": "statute_guide",
+    "title": "출장 중 업무상 사고의 인정 기준",
+    "url": "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031640533",
+    "summary": "업무 지시에 따른 출장인지, 사고 당시 하던 일과 이동 경로가 출장에 해당하는지 확인한다.",
+    "clarifications": ["출장 지시, 사고 장소와 경로, 사고 당시 하던 일은 무엇이었나요?"]
+  },
+  {
+    "id": "business-trip-working-time",
+    "aliases": ["출장이동시간", "출장시간도수당", "비행시간도근무", "휴일에출장이동"],
+    "search_terms": ["출장 이동시간 근로시간", "사업장 밖 근로시간"],
+    "law_targets": [["근로기준법", "제58조"], ["근로기준법", "제56조"]],
+    "source_type": "official_faq",
+    "title": "고용노동부 1350 출장 이동시간 상담",
+    "url": "https://1350.moel.go.kr/rtmview.do?id=1000306412",
+    "summary": "이동 중 지시·감독, 자유로운 시간 사용 가능 여부, 출장 업무의 특성에 따라 근로시간 해당 여부를 판단한다.",
+    "clarifications": ["회사가 이동 방법과 시간을 정했나요? 이동 중 맡은 업무나 대기 의무가 있었나요?"]
+  },
+  {
+    "id": "business-trip-expense",
+    "aliases": ["출장비", "일비", "출장일비", "출장여비", "출장정산", "출장교통비", "출장숙박비", "출장식비"],
+    "search_terms": ["출장여비규정", "실비정산"],
+    "law_targets": [],
+    "source_type": "public_sector_example",
+    "title": "인사혁신처 공무원 여비제도",
+    "url": "https://www.mpm.go.kr/mpm/info/resultPay/bizPay04/",
+    "summary": "공무원 여비제도는 운임, 일비, 숙박비, 식비를 분류하는 공개 참고자료다. 회사 정산에는 회사가 적용하는 규정과 증빙이 필요하다.",
+    "clarifications": ["출장일에 적용된 사내 여비규정과 승인 내역, 영수증이 있나요?"]
+  },
+  {
+    "id": "small-workplace-annex",
+    "aliases": ["근로기준법시행령별표1", "5인미만", "5명미만", "4인이하", "4명이하", "4인사업장", "상시4명", "직원4명", "직원이4명", "사장빼고4명"],
+    "search_terms": ["상시 4명 이하 사업장 적용 범위", "상시 사용하는 근로자 수"],
+    "law_targets": [["근로기준법 시행령", "제7조"], ["근로기준법 시행령", "제7조의2"], ["근로기준법", "제11조"], ["근로기준법", "제55조"]],
+    "source_type": "statutory_annex",
+    "title": "근로기준법 시행령 별표 1 · 상시 4명 이하 사업장 적용 규정",
+    "url": "https://www.law.go.kr/flDownload.do?bylClsCd=110201&flSeq=150839753",
+    "summary": "소규모 사업장에는 일부 근로기준법 조항이 적용된다. 별표 1의 휴일 관련 항목에는 제55조 제1항이 포함된다. 사업장 규모와 검토 대상 조항을 먼저 확인한다.",
+    "clarifications": ["해당 기간 사업장의 상시근로자 수와 이를 확인할 수 있는 인력 내역이 있나요?"],
+    "attachment": {
+      "number": "별표 1",
+      "edition_effective_date": "2025-10-23",
+      "rules": {
+        "max_regular_employee_count": 4,
+        "related_cases": [
+          {"topic": "해고예고", "article": "제26조", "listed_in_annex": true},
+          {"topic": "휴업수당", "article": "제46조", "listed_in_annex": false},
+          {"topic": "휴게", "article": "제54조", "listed_in_annex": true},
+          {"topic": "주휴일", "article": "제55조 제1항", "listed_in_annex": true},
+          {"topic": "공휴일", "article": "제55조 제2항", "listed_in_annex": false},
+          {"topic": "연장·야간·휴일 가산", "article": "제56조", "listed_in_annex": false},
+          {"topic": "연차 유급휴가", "article": "제60조", "listed_in_annex": false},
+          {"topic": "재해보상", "article": "제78조부터 제92조까지", "listed_in_annex": true}
+        ]
+      }
+    }
+  },
+  {
+    "id": "part-time-employment-annex",
+    "aliases": ["근로기준법시행령별표2", "단시간근로", "단시간알바", "파트타임", "시간제근로", "시간제알바", "알바연차"],
+    "search_terms": ["단시간근로자의 근로조건", "단시간근로자 연차", "1일 소정근로시간"],
+    "law_targets": [["근로기준법 시행령", "제9조"], ["근로기준법", "제18조"], ["근로기준법", "제55조"], ["근로기준법", "제60조"]],
+    "source_type": "statutory_annex",
+    "title": "근로기준법 시행령 별표 2 · 단시간근로자의 근로조건",
+    "url": "https://www.law.go.kr/flDownload.do?flSeq=108631681",
+    "summary": "단시간근로자의 하루 소정근로시간은 4주간의 소정근로시간을 같은 기간 통상근로자의 소정근로일수로 나누어 산정한다. 연차는 통상근로자의 연차일수에 소정근로시간의 비율을 적용해 시간으로 환산한다.",
+    "clarifications": ["본인과 같은 종류의 업무를 하는 통상근로자의 소정근로시간, 최근 4주 근로일수, 연차일수를 확인할 수 있나요?"],
+    "attachment": {
+      "number": "별표 2",
+      "edition_effective_date": "2025-10-23",
+      "rules": {
+        "daily_scheduled_hours": {
+          "period_weeks": 4,
+          "numerator": "part_time_scheduled_hours_in_period",
+          "denominator": "comparator_scheduled_workdays_in_period"
+        },
+        "annual_leave_hours": {
+          "inputs": ["comparator_annual_leave_days", "part_time_scheduled_hours", "comparator_scheduled_hours"],
+          "hours_per_day": 8,
+          "fractional_hour_rounding": "up",
+          "applicability": "근로기준법 제18조·제60조 적용 여부 확인"
+        }
+      }
+    }
+  },
+  {
+    "id": "injury-leave-claim-form",
+    "aliases": ["휴업급여청구서", "휴업급여신청서", "휴업급여서류", "휴업급여구비서류", "휴업급여신청", "휴업급여청구", "산재쉬는동안신청", "산재별지제7호"],
+    "search_terms": ["휴업급여 청구서", "휴업급여 구비서류"],
+    "law_targets": [["산업재해보상보험법", "제52조"], ["산업재해보상보험법 시행령", "제21조"]],
+    "source_type": "official_form",
+    "title": "근로복지공단 별지 제7호 · 휴업급여·상병보상연금 청구서",
+    "url": "https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=14900000265&HighCtgCD=A05007",
+    "summary": "정부24에서 근로복지공단의 휴업급여 청구서와 구비서류를 확인할 수 있다. 임금대장과 연장수당 내역, 해당하는 경우 연차수당·상여금 확인 자료를 준비한다.",
+    "clarifications": ["휴업급여 청구에 필요한 임금대장과 수당 자료가 있나요? 요양 중 일부 취업한 기간도 있나요?"],
+    "attachment": {
+      "number": "별지 제7호 서식",
+      "authority": "근로복지공단 보상업무처리규정",
+      "purpose": "휴업급여 청구",
+      "filing_guide": "정부24 현행 민원 안내",
+      "attachments": [
+        {"item": "임금대장 및 연장수당 확인 자료", "window_months": 4, "anchor": "재해 발생 월 포함"},
+        {"item": "연차수당·상여금 확인 자료", "window_months": 12, "anchor": "재해 발생 월 포함", "condition": "해당 수당 또는 상여금이 있는 경우"}
+      ]
+    }
+  },
+  {
+    "id": "injury-disability-annex",
+    "aliases": ["산업재해보상보험법별표2", "산재보험법별표2", "장해급여", "산재장해", "산재장애등급", "장해등급", "장해보상연금", "장해보상일시금"],
+    "search_terms": ["산재 장해급여", "장해보상연금", "장해보상일시금"],
+    "law_targets": [["산업재해보상보험법", "제57조"], ["산업재해보상보험법 시행령", "제53조"]],
+    "source_type": "statutory_annex",
+    "title": "산업재해보상보험법 별표 2 · 장해급여표",
+    "url": "https://www.law.go.kr/LSW/flDownload.do?flSeq=156817013",
+    "summary": "공단이 결정한 장해등급에 따라 평균임금 기준 장해보상연금 지급일수 또는 장해보상일시금 지급일수를 확인한다. 지급 형태는 제57조의 선택·예외 요건에 따라 판단한다.",
+    "clarifications": ["근로복지공단이 결정한 장해등급, 산정에 적용하는 1일 평균임금, 지급 형태가 있나요?"],
+    "attachment": {
+      "number": "별표 2",
+      "edition_effective_date": "2026-07-01",
+      "rules": {
+        "basis": "average_daily_wage",
+        "grades": [
+          {"grade": 1, "annual_pension_days": 329, "lump_sum_days": 1474},
+          {"grade": 2, "annual_pension_days": 291, "lump_sum_days": 1309},
+          {"grade": 3, "annual_pension_days": 257, "lump_sum_days": 1155},
+          {"grade": 4, "annual_pension_days": 224, "lump_sum_days": 1012},
+          {"grade": 5, "annual_pension_days": 193, "lump_sum_days": 869},
+          {"grade": 6, "annual_pension_days": 164, "lump_sum_days": 737},
+          {"grade": 7, "annual_pension_days": 138, "lump_sum_days": 616},
+          {"grade": 8, "annual_pension_days": null, "lump_sum_days": 495},
+          {"grade": 9, "annual_pension_days": null, "lump_sum_days": 385},
+          {"grade": 10, "annual_pension_days": null, "lump_sum_days": 297},
+          {"grade": 11, "annual_pension_days": null, "lump_sum_days": 220},
+          {"grade": 12, "annual_pension_days": null, "lump_sum_days": 154},
+          {"grade": 13, "annual_pension_days": null, "lump_sum_days": 99},
+          {"grade": 14, "annual_pension_days": null, "lump_sum_days": 55}
+        ]
+      }
+    }
+  },
+  {
+    "id": "injury-survivor-annex",
+    "aliases": ["산업재해보상보험법별표3", "산재보험법별표3", "산재유족급여", "유족급여", "유족보상연금", "유족보상일시금", "산재사망보상", "업무중사망"],
+    "search_terms": ["유족급여", "유족보상연금", "유족보상일시금"],
+    "law_targets": [["산업재해보상보험법", "제62조"], ["산업재해보상보험법", "제63조"]],
+    "source_type": "statutory_annex",
+    "title": "산업재해보상보험법 별표 3 · 유족급여",
+    "url": "https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&flSeq=156817019",
+    "summary": "유족보상연금은 급여기초연액에 기본금액 비율과 가산금액 비율을 적용한다. 일시금 또는 연금과 일시금의 병급 요건은 제62조·제63조에 따라 확인한다.",
+    "clarifications": ["업무상 사망 인정 여부, 적용 평균임금, 유족 수급자격과 사망 당시 생계 공동 여부를 확인할 수 있나요?"],
+    "attachment": {
+      "number": "별표 3",
+      "edition_effective_date": "2026-07-01",
+      "rules": {
+        "basis": "average_daily_wage",
+        "pension_annual_basis_days": 365,
+        "pension_base_percent": 47,
+        "pension_additional_percent_per_qualifying_person": 5,
+        "pension_additional_percent_cap": 20,
+        "lump_sum_days": 1300,
+        "eligibility_articles": ["제62조", "제63조"]
+      }
+    }
+  },
+  {
+    "id": "employer-shutdown",
+    "aliases": ["꺾기", "야간꺾기", "조기퇴근시키", "손님없다고일찍보내", "손님없다고일찍퇴근"],
+    "search_terms": ["사용자 귀책사유로 인한 휴업", "휴업수당"],
+    "law_targets": [["근로기준법", "제46조"], ["근로기준법", "제11조"], ["근로기준법 시행령", "제26조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제46조 휴업수당",
+    "url": "https://www.law.go.kr/법령/근로기준법/제46조",
+    "summary": "영업 사정으로 예정 근무를 중단한 경우 사용자 귀책사유, 법 적용 범위, 이미 받은 임금을 확인한다.",
+    "clarifications": ["사업주가 조기퇴근을 지시했나요, 본인이 요청했나요? 예정·실제 근무시간, 지급액과 상시근로자 수는 어떻게 되나요?"]
+  },
+  {
+    "id": "annual-leave-units",
+    "aliases": ["연차쪼개기", "반반차", "반차", "시간단위연차"],
+    "search_terms": ["연차유급휴가 시간 단위 사용", "연차유급휴가"],
+    "law_targets": [["근로기준법", "제60조"], ["근로기준법", "제18조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제60조 연차 유급휴가",
+    "url": "https://www.law.go.kr/법령/근로기준법/제60조",
+    "summary": "시간 단위 사용에 관한 사업장 규정과 차감 내역을 확인한다. 단시간근로자는 별도의 시간 산정 기준을 확인한다.",
+    "clarifications": ["본인이 시간 단위 사용을 신청했나요? 계약상 근로시간, 취업규칙의 사용 단위와 실제 차감 시간을 확인할 수 있나요?"]
+  },
+  {
+    "id": "annual-leave-promotion",
+    "aliases": ["연차촉진", "연차소멸", "연차날아", "연차없어진"],
+    "search_terms": ["연차 유급휴가 사용촉진", "미사용 연차유급휴가"],
+    "law_targets": [["근로기준법", "제61조"], ["근로기준법", "제60조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제61조 연차 유급휴가의 사용 촉진",
+    "url": "https://www.law.go.kr/법령/근로기준법/제61조",
+    "summary": "연차 잔여일과 사업주가 사용을 촉진한 시점, 서면 통지 내용과 절차를 확인한다.",
+    "clarifications": ["연차가 발생한 기간과 잔여일수는 얼마이고, 회사가 사용 시기를 정하라는 서면을 언제 어떤 내용으로 보냈나요?"]
+  },
+  {
+    "id": "contested-resignation",
+    "aliases": ["권고사직강요", "권고사직종용", "사직서강요", "책상빼기", "책상빼라고", "수습탈락", "본채용거부", "3개월후자르기", "수습끝나고자르"],
+    "search_terms": ["권고사직", "부당해고", "본채용 거부"],
+    "law_targets": [["근로기준법", "제23조"], ["근로기준법", "제26조"], ["근로기준법", "제27조"], ["근로기준법", "제11조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제23조 해고 등의 제한",
+    "url": "https://www.law.go.kr/법령/근로기준법/제23조",
+    "summary": "사직에 동의했는지와 회사가 일방적으로 근로관계를 종료했는지를 확인한다. 수습 중 종료나 본채용 거부라면 계약과 통지 경위를 함께 검토한다.",
+    "clarifications": ["사직서를 제출하거나 합의했나요? 회사가 출근 중단이나 종료일을 통지했나요? 입사일과 상시근로자 수는 어떻게 되나요?"]
+  },
+  {
+    "id": "probation-minimum-wage",
+    "aliases": ["수습떼기", "수습깎기", "수습시급", "수습이라시급", "수습이라최저",
+                "90%만줘", "90%만주", "90프로만줘", "90프로만주", "수습90", "수습감액", "수습삭감"],
+    "search_terms": ["수습근로자 최저임금 감액", "최저임금"],
+    "law_targets": [["최저임금법", "제5조"], ["최저임금법 시행령", "제3조"], ["최저임금법", "제6조"]],
+    "source_type": "statute_guide",
+    "title": "최저임금법 제5조 최저임금액",
+    "url": "https://www.law.go.kr/법령/최저임금법/제5조",
+    "summary": "계약기간, 수습 시작일과 해당 임금 기간, 고시 대상 단순노무 직종 여부 및 당시 최저임금법 시행령 제3조를 확인한다.",
+    "clarifications": ["계약기간과 수습 시작일, 실제 업무, 적용 급여월과 받은 시급은 어떻게 되나요?"]
+  },
+  {
+    "id": "worker-classification",
+    "aliases": ["3.3%떼", "3.3%프리랜서", "3.3%계약", "프리랜서계약"],
+    "search_terms": ["근로기준법상 근로자성", "사용종속관계"],
+    "law_targets": [["근로기준법", "제2조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제2조 근로자의 정의",
+    "url": "https://www.law.go.kr/법령/근로기준법/제2조",
+    "summary": "계약서 제목과 세금 원천징수 방식 외에 업무 지시, 근무 장소·시간 통제, 보수 성격 등 실제 근무관계를 종합해 살핀다.",
+    "clarifications": ["누가 근무 시간·장소·방법을 정하나요? 대체 인력을 쓸 수 있나요? 보수는 어떤 기준으로 지급되나요?"]
+  },
+  {
+    "id": "unpaid-training",
+    "aliases": ["열정페이", "무급인턴", "교육이라무급"],
+    "search_terms": ["근로자성", "최저임금 미달", "임금 미지급"],
+    "law_targets": [["근로기준법", "제2조"], ["근로기준법", "제43조"], ["최저임금법", "제6조"]],
+    "source_type": "statute_guide",
+    "title": "임금 지급과 최저임금 적용 검토",
+    "url": "https://www.law.go.kr/법령/최저임금법/제6조",
+    "summary": "교육·실습 중 실제 제공한 업무와 지휘·감독 관계를 확인하고, 근로관계에 해당하는 경우 지급된 임금을 검토한다.",
+    "clarifications": ["교육이나 실습 외에 정해진 시간에 실제 업무를 했나요? 누가 업무를 지시했고 계약과 지급 내역은 어떻게 되나요?"]
+  },
+  {
+    "id": "workplace-bullying",
+    "aliases": ["태움", "직장왕따", "회사에서왕따", "직장내괴롭힘", "공개망신"],
+    "search_terms": ["직장 내 괴롭힘", "직장 내 괴롭힘 발생 시 조치"],
+    "law_targets": [["근로기준법", "제76조의2"], ["근로기준법", "제76조의3"], ["근로기준법", "제11조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제76조의2 직장 내 괴롭힘의 금지",
+    "url": "https://www.law.go.kr/법령/근로기준법/제76조의2",
+    "summary": "직장에서의 우위, 업무상 적정범위 초과, 고통이나 근무환경 악화와 회사의 신고 처리 경과를 확인한다.",
+    "clarifications": ["누가 언제 어떤 행동을 했나요? 당시 업무 상황, 직장 내 관계와 회사의 신고 처리 내역을 확인할 수 있나요?"]
+  },
+  {
+    "id": "bullying-retaliation",
+    "aliases": ["신고했는데불이익", "신고했다가불이익", "괴롭힘을신고", "괴롭힘신고", "신고자보호", "보복조치"],
+    "search_terms": ["직장 내 괴롭힘 신고자 보호", "불이익한 처우 금지"],
+    "law_targets": [["근로기준법", "제76조의3"], ["근로기준법", "제76조의2"], ["근로기준법", "제11조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제76조의3 직장 내 괴롭힘 발생 시 조치",
+    "url": "https://www.law.go.kr/법령/근로기준법/제76조의3",
+    "summary": "신고·진정을 이유로 한 불이익한 처우를 금지하고, 조사·피해자 보호·행위자 징계 등 사용자의 조치 의무를 확인한다.",
+    "clarifications": ["신고 뒤 어떤 불이익이 있었고, 회사의 조사·보호 조치와 결과 통지는 어떻게 받았나요?"]
+  },
+  {
+    "id": "company-case-review",
+    "aliases": ["회사가공상", "공상으로처리", "공상을처리", "산재를공상", "공상으로합의"],
+    "search_terms": ["업무상 재해", "재해보상 심사와 중재"],
+    "law_targets": [["근로기준법", "제79조"], ["근로기준법", "제78조"], ["산업재해보상보험법", "제80조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제79조 심사와 중재",
+    "url": "https://www.law.go.kr/법령/근로기준법/제79조",
+    "summary": "회사가 공상으로 처리해 재해보상에 다툼이 있으면 심사 청구와 중재로 판단을 받는다. 산재보험 급여와의 관계도 함께 확인한다.",
+    "clarifications": ["회사가 지급한 금액의 명목과 산재 접수·승인 여부, 보상 금액에 다툼이 있는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "severance-due-date",
+    "aliases": ["14일안", "14일이내", "14일지나", "14일넘", "지급기일", "퇴직금14일"],
+    "search_terms": ["퇴직금 지급기일", "14일 이내 지급"],
+    "law_targets": [["근로자퇴직급여 보장법", "제9조"], ["근로자퇴직급여 보장법", "제8조"],
+                    ["근로자퇴직급여 보장법", "제4조"]],
+    "source_type": "statute_guide",
+    "title": "근로자퇴직급여 보장법 제9조 퇴직금의 지급",
+    "url": "https://www.law.go.kr/법령/근로자퇴직급여보장법/제9조",
+    "summary": "퇴직금은 퇴직일부터 14일 이내에 지급해야 한다. 당사자 합의로 기일을 연장한 경우와 지급이 늦어진 뒤의 지연이자를 함께 확인한다.",
+    "clarifications": ["퇴직일과 실제 지급일, 지급 기일을 연장하기로 한 합의가 있었는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "fixed-term-limit",
+    "aliases": ["기간제2년", "2년넘", "2년초과", "계약직전환", "무기계약전환", "계속계약연장", "계약연장"],
+    "search_terms": ["기간제근로자 사용기간", "기간의 정함이 없는 근로자로의 전환"],
+    "law_targets": [["기간제 및 단시간근로자 보호 등에 관한 법률", "제4조"],
+                    ["기간제 및 단시간근로자 보호 등에 관한 법률", "제5조"],
+                    ["기간제 및 단시간근로자 보호 등에 관한 법률 시행령", "제3조"]],
+    "source_type": "statute_guide",
+    "title": "기간제법 제4조 기간제근로자의 사용",
+    "url": "https://www.law.go.kr/법령/기간제및단시간근로자보호등에관한법률/제4조",
+    "summary": "2년을 초과해 기간제근로자를 사용하면 기간의 정함이 없는 근로자로 본다. 총 사용기간 산정과 시행령 제3조의 예외 사유를 함께 확인한다.",
+    "clarifications": ["계약서상 기간과 실제 근무 시작일, 중간 공백 기간, 적용 예외 사유가 있나요?"]
+  },
+  {
+    "id": "part-time-overtime-limit",
+    "aliases": ["단시간초과", "알바시간늘", "파트타임연장", "초과근로거부", "시간제초과"],
+    "search_terms": ["단시간근로자의 초과근로 제한", "단시간근로자"],
+    "law_targets": [["기간제 및 단시간근로자 보호 등에 관한 법률", "제6조"],
+                    ["기간제 및 단시간근로자 보호 등에 관한 법률", "제2조"]],
+    "source_type": "statute_guide",
+    "title": "기간제법 제6조 단시간근로자의 초과근로 제한",
+    "url": "https://www.law.go.kr/법령/기간제및단시간근로자보호등에관한법률/제6조",
+    "summary": "단시간근로자의 동의 없이 소정근로시간을 초과한 근로를 시킬 수 없고, 초과근로는 통상근로자의 소정근로시간을 초과할 수 없다. 요청을 거부한 것을 이유로 불이익한 처우도 금지된다.",
+    "clarifications": ["계약서상 소정근로시간과 실제 초과근로 지시·동의 여부, 거부 후 불이익이 있었는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "fixed-term-discrimination",
+    "aliases": ["계약직차별", "정규직보다", "정규직과차별", "정규직이랑차별", "동일노동", "단시간차별", "차별적처우"],
+    "search_terms": ["차별적 처우", "차별적 처우의 시정신청"],
+    "law_targets": [["기간제 및 단시간근로자 보호 등에 관한 법률", "제8조"],
+                    ["기간제 및 단시간근로자 보호 등에 관한 법률", "제9조"]],
+    "source_type": "statute_guide",
+    "title": "기간제법 제8조 차별적 처우의 금지",
+    "url": "https://www.law.go.kr/법령/기간제및단시간근로자보호등에관한법률/제8조",
+    "summary": "기간제·단시간근로자를 같은 사업장의 동종·유사 업무 종사자와 비교해 임금 등 근로조건에서 합리적 이유 없이 차별하면 안 된다. 시정신청 절차도 함께 확인한다.",
+    "clarifications": ["비교 대상 근로자의 업무·근로조건과 임금 항목별 차이, 차별을 뒷받침할 급여명세서가 있나요?"]
+  },
+  {
+    "id": "worktime-exemption",
+    "aliases": ["감시단속적", "감시단속", "격일제", "24시간격일", "감시적근로"],
+    "search_terms": ["근로시간 적용 제외", "감시 또는 단속적 근로"],
+    "law_targets": [["근로기준법", "제63조"], ["근로기준법", "제50조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제63조 적용의 제외",
+    "url": "https://www.law.go.kr/법령/근로기준법/제63조",
+    "summary": "감시 또는 단속적 근로 등 제63조 각 호에 해당하고 고용노동부장관의 승인을 받은 경우 근로시간·휴게·휴일 규정이 적용되지 않는다. 승인 여부와 근로 형태를 먼저 확인한다.",
+    "clarifications": ["고용노동부 승인을 받았나요? 실제 업무가 감시·단속적이며 근로시간 산정이 어려운 형태인가요?"]
+  },
+  {
+    "id": "wage-claim-prescription",
+    "aliases": ["3년전에못", "소멸시효", "임금시효", "시효지나", "임금채권시효"],
+    "search_terms": ["임금의 시효", "임금채권 소멸시효"],
+    "law_targets": [["근로기준법", "제49조"], ["근로기준법", "제43조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제49조 임금의 시효",
+    "url": "https://www.law.go.kr/법령/근로기준법/제49조",
+    "summary": "근로기준법에 따른 임금채권은 3년간 행사하지 않으면 시효로 소멸한다. 지급기일과 소멸시효 중단 사유가 있었는지 확인한다.",
+    "clarifications": ["미지급 임금의 지급기일과 재직·퇴직 시점, 독촉이나 일부 지급으로 시효가 중단된 사실이 있나요?"]
+  },
+  {
+    "id": "wage-payment-frequency",
+    "aliases": ["두달에한번", "매월1회", "월1회지급", "지급주기", "월급주기"],
+    "search_terms": ["임금 지급", "매월 1회 이상 일정한 날짜"],
+    "law_targets": [["근로기준법", "제43조"], ["근로기준법", "제36조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제43조 임금 지급",
+    "url": "https://www.law.go.kr/법령/근로기준법/제43조",
+    "summary": "임금은 통화로 직접 근로자에게 전액 지급하고, 매월 1회 이상 일정한 날짜를 정해 지급해야 한다. 지급 주기와 실제 지급일을 대조한다.",
+    "clarifications": ["계약서상 지급일과 실제 지급 주기, 두 달치를 몰아 지급한 내역이 있나요?"]
+  },
+  {
+    "id": "workplace-violence",
+    "aliases": ["때려요", "때렸", "사장이폭행", "직장폭행", "구타", "사장이직원", "한테맞았"],
+    "search_terms": ["폭행의 금지", "직장 내 괴롭힘"],
+    "law_targets": [["근로기준법", "제8조"], ["근로기준법", "제76조의2"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제8조 폭행의 금지",
+    "url": "https://www.law.go.kr/법령/근로기준법/제8조",
+    "summary": "사용자는 사고의 발생이나 그 밖의 어떤 이유로도 근로자에게 폭행을 하지 못한다. 폭행 사실과 함께 직장 내 괴롭힘 신고·조사 절차도 확인한다.",
+    "clarifications": ["폭행이 있었던 일시·장소와 목격자, 신고·수사 진행 여부, 이후 불이익이 있었는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "wage-offset",
+    "aliases": ["전차금", "가불", "당겨쓰", "미리당겨", "월급에서깎", "선지급", "상계"],
+    "search_terms": ["전차금 상계의 금지", "임금 전액 지급"],
+    "law_targets": [["근로기준법", "제21조"], ["근로기준법", "제43조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제21조 전차금 상계의 금지",
+    "url": "https://www.law.go.kr/법령/근로기준법/제21조",
+    "summary": "사용자는 전차금이나 근로를 조건으로 한 전대채권과 임금을 상계하지 못한다. 당겨 쓴 금액의 명목과 상계·변제 충당 방식, 임금 전액 지급 여부를 확인한다.",
+    "clarifications": ["당겨 받은 금액이 임금 선지급인지 대여금인지, 상계 규모와 동의·합의 여부를 확인할 수 있나요?"]
+  },
+  {
+    "id": "job-placement-fee",
+    "aliases": ["소개비", "알선비", "취업알선", "중개수수료", "직업소개", "소개해줬", "알선받"],
+    "search_terms": ["중간착취의 배제", "직업소개 요금"],
+    "law_targets": [["근로기준법", "제9조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제9조 중간착취의 배제",
+    "url": "https://www.law.go.kr/법령/근로기준법/제9조",
+    "summary": "법률에 따르지 않고는 영리로 다른 사람의 취업에 개입하거나 중간인으로 이익을 취득하지 못한다. 소개·알선 명목의 금품 요구는 직업소개 관련 법령의 수수료 기준과도 함께 확인한다.",
+    "clarifications": ["소개비를 요구한 사람이 사업주인지 유료직업소개사인지, 금액과 지급 시점, 별도 약정이 있었는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "contract-document-retention",
+    "aliases": ["계약서보관", "서류보관", "보관기간", "몇년보관", "보관의무"],
+    "search_terms": ["계약 서류의 보존", "근로자 명부 보존"],
+    "law_targets": [["근로기준법", "제42조"], ["근로기준법", "제41조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제42조 계약 서류의 보존",
+    "url": "https://www.law.go.kr/법령/근로기준법/제42조",
+    "summary": "사용자는 근로계약서 등 근로계약에 관한 서류를 3년간 보존해야 한다. 근로자 명부와 임금대장의 보존 기간도 함께 확인한다.",
+    "clarifications": ["보존 대상 서류의 종류와 작성·퇴사 시점, 전자 보관 방식이 있었는지 확인할 수 있나요?"]
+  },
+  {
+    "id": "prenatal-check-time",
+    "aliases": ["태아검진", "산전검진", "임산부검진", "정기건강진단"],
+    "search_terms": ["태아검진 시간의 허용", "임산부의 보호"],
+    "law_targets": [["근로기준법", "제74조의2"], ["근로기준법", "제74조"]],
+    "source_type": "statute_guide",
+    "title": "근로기준법 제74조의2 태아검진 시간의 허용 등",
+    "url": "https://www.law.go.kr/법령/근로기준법/제74조의2",
+    "summary": "사용자는 임신한 여성근로자가 모자보건법상 임산부 정기건강진단을 받는 데 필요한 시간을 청구하면 허용해야 하고, 그 시간을 근로시간으로 보아 임금을 삭감할 수 없다.",
+    "clarifications": ["검진 예약일과 실제 소요 시간, 회사에 청구한 방식과 임금 공제 여부를 확인할 수 있나요?"]
+  },
+  {
+    "id": "injury-re-treatment",
+    "aliases": ["재요양", "재수술", "다시수술", "추가치료", "재발치료"],
+    "search_terms": ["재요양", "요양급여"],
+    "law_targets": [["산업재해보상보험법", "제51조"], ["산업재해보상보험법", "제37조"]],
+    "source_type": "statute_guide",
+    "title": "산업재해보상보험법 제51조 재요양",
+    "url": "https://www.law.go.kr/법령/산업재해보상보험법/제51조",
+    "summary": "요양급여를 받은 사람이 치유 후 상태가 악화되거나 재발해 다시 요양이 필요하면 근로복지공단에 재요양을 신청할 수 있다. 기존 승인 내용과 진단 자료를 확인한다.",
+    "clarifications": ["최초 요양 승인 내용과 종결 시점, 재발·악화 진단서, 추가 수술 소견이 있나요?"]
+  }
+]

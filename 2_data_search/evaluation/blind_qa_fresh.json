@@ -1,0 +1,22 @@
+[
+  {"id": "fresh-blind-1", "question": "여덟 시간을 쉬지 않고 계속 일해도 되나요", "expect_law": "근로기준법", "expect_any": ["제54조"]},
+  {"id": "fresh-blind-2", "question": "하루에 일할 수 있는 시간은 몇 시간을 넘지 않나요", "expect_law": "근로기준법", "expect_any": ["제50조"]},
+  {"id": "fresh-blind-3", "question": "한 주에 일할 수 있는 시간의 상한은 얼마인가요", "expect_law": "근로기준법", "expect_any": ["제53조"]},
+  {"id": "fresh-blind-4", "question": "저녁 열 시가 지나서까지 일하면 돈을 더 받나요", "expect_law": "근로기준법", "expect_any": ["제56조"]},
+  {"id": "fresh-blind-5", "question": "일한 시간 대신 쉬는 날로 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제57조"]},
+  {"id": "fresh-blind-6", "question": "일 년 동안 하루도 안 쉬면 며칠을 쉴 수 있나요", "expect_law": "근로기준법", "expect_any": ["제60조"]},
+  {"id": "fresh-blind-7", "question": "회사가 쉬라고 미리 알려 주지 않으면 남은 휴가가 없어지나요", "expect_law": "근로기준법", "expect_any": ["제61조"]},
+  {"id": "fresh-blind-8", "question": "경비원처럼 계속 지켜보는 일은 시간 규정이 빠지나요", "expect_law": "근로기준법", "expect_any": ["제63조"]},
+  {"id": "fresh-blind-9", "question": "일감이 없어서 회사가 쉬라고 했을 때 그날 돈은 어떻게 되나요", "expect_law": "근로기준법", "expect_any": ["제46조"]},
+  {"id": "fresh-blind-10", "question": "일을 그만두고 나서 마지막 월급은 언제까지 받나요", "expect_law": "근로기준법", "expect_any": ["제36조"]},
+  {"id": "fresh-blind-11", "question": "회사가 일을 그만두라고 할 때 말로만 알려도 되나요", "expect_law": "근로기준법", "expect_any": ["제27조"]},
+  {"id": "fresh-blind-12", "question": "미리 알리지 않고 바로 나오라고 하면 그동안 돈을 받을 수 있나요", "expect_law": "근로기준법", "expect_any": ["제26조"]},
+  {"id": "fresh-blind-13", "question": "이유를 대지 않고 회사가 일방적으로 일을 끝내도 되나요", "expect_law": "근로기준법", "expect_any": ["제23조"]},
+  {"id": "fresh-blind-14", "question": "사장이 부하 직원을 때리면 어떻게 되나요", "expect_law": "근로기준법", "expect_any": ["제8조"]},
+  {"id": "fresh-blind-15", "question": "아르바이트를 소개해 주고 돈을 받는 곳이 있어도 되나요", "expect_law": "근로기준법", "expect_any": ["제9조"]},
+  {"id": "fresh-blind-16", "question": "회사가 계약서를 몇 년 동안 가지고 있어야 하나요", "expect_law": "근로기준법", "expect_any": ["제42조"]},
+  {"id": "fresh-blind-17", "question": "계약할 때 회사가 알려 줘야 하는 조건은 무엇인가요", "expect_law": "근로기준법", "expect_any": ["제17조"]},
+  {"id": "fresh-blind-18", "question": "아이를 낳으면 며칠 동안 쉴 수 있나요", "expect_law": "근로기준법", "expect_any": ["제74조"]},
+  {"id": "fresh-blind-19", "question": "임대차 계약이 끝났는데 집주인이 보증금을 안 돌려줘요", "expect_out_of_scope": true},
+  {"id": "fresh-blind-20", "question": "이혼할 때 재산을 어떻게 나누나요", "expect_out_of_scope": true}
+]

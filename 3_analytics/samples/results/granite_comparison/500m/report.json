@@ -1,0 +1,36 @@
+{
+  "model_id": "ibm-granite/granite-docling-v2-500m",
+  "downloaded_revision": "5c755096c2bda47ca448794fb842f758dd959a58",
+  "expected_revision": "5c755096c2bda47ca448794fb842f758dd959a58",
+  "device": "cpu",
+  "threads": 4,
+  "measured_at_utc": "2026-12-07T07:48:26.006185+00:00",
+  "model_load_seconds": 9.96,
+  "test_only": true,
+  "remote_inference": false,
+  "packages": {
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "transformers": "5.26.0",
+    "docling-core": "2.109.0"
+  },
+  "cases": [
+    {
+      "sample": "privacy_contract.png",
+      "status": "success",
+      "elapsed_seconds": 26.59,
+      "sample_sha256": "ccb80a8d8a5e8305f317bf3a2f721c836d516e6270e457d247dfe4aa900ccf71",
+      "field_checks": {
+        "monthly_salary": true,
+        "work_hours": true,
+        "break_time": false
+      },
+      "correct_fields": 2,
+      "expected_fields": 3,
+      "expected_salary_found": true,
+      "sample_privacy_values_absent": true,
+      "peak_working_set_mib": 3430.4,
+      "passed": false
+    }
+  ]
+}
