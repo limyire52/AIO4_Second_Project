@@ -14,6 +14,130 @@ NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CONTENT_TYPES = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
 
 
+@pytest.mark.parametrize('headers,rows', [
+    (['지급항목','지급액(원)','공제항목','공제액(원)','비고'],
+     [['본봉','2,500,000','국민연금보험료','112,500','당월분; 정산은 다음 달'],
+      ['보너스','100,000','조합비','20,000','지급 조건은 별도 확인']]),
+    (['공제액(원)','공제항목','지급액(원)','지급항목','비고'],
+     [['112,500','국민연금보험료','2,500,000','본봉','당월분; 정산은 다음 달'],
+      ['20,000','조합비','100,000','보너스','지급 조건은 별도 확인']]),
+    (['구분','항목','금액(원)','비고'],
+     [['지급','본봉','2,500,000','당월분; 정산은 다음 달'],
+      ['공제','국민연금보험료','112,500','당월분; 정산은 다음 달'],
+      ['지급','보너스','100,000','지급 조건은 별도 확인'],
+      ['공제','조합비','20,000','지급 조건은 별도 확인']]),
+])
+def test_payslip_native_table_layouts_keep_category_amount_and_conditions(tmp_path,headers,rows):
+    path=tmp_path/'payslip-layout.docx'
+    write_docx(path,p('임금명세서')+table([headers]+rows))
+    result=m3.extract_document_facts('payslip_layout',str(path))
+    assert_contract(result)
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','본봉','2500000'),('공제','국민연금보험료','112500'),
+        ('지급','보너스','100000'),('공제','조합비','20000')}
+    assert len(items)==4
+    assert all('별도 확인' in i['raw_text'] or '정산은 다음 달' in i['raw_text'] for i in items)
+    assert all(i['needs_review'] for i in items)
+
+
+def test_payslip_horizontal_names_and_explicit_won_unit(tmp_path):
+    path=tmp_path/'horizontal-payslip.docx'
+    write_docx(path,p('급여명세서')+table([
+        ['기본급','건강보험료','지방소득세'],['250만원','90,000원','10,000원']]))
+    result=m3.extract_document_facts('horizontal_pay',str(path))
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','기본급','2500000'),('공제','건강보험료','90000'),('공제','지방소득세','10000')}
+
+
+def test_payslip_text_alias_conditions_and_unpaid_amount_survive():
+    text='임금명세서\n본봉 250만원 (당월분)\n건강보험료 90000원 (전월 정산 포함)\n보너스 10만원 (미지급; 별도 확인)'
+    result=m3._result([text],['text'],[])
+    items=result['data']['statement_details']['line_items']
+    assert len(items)==3
+    assert {i['canonical_name'] for i in items if 'canonical_name' in i}=={'기본급','건강보험','상여금'}
+    assert all('(' in i['raw_text'] for i in items)
+
+
+@pytest.mark.parametrize('amount', ['20','20%','10,000 : 20,000'])
+def test_payslip_unclear_units_and_multiple_values_are_not_guessed(tmp_path,amount):
+    path=tmp_path/'ambiguous-payslip.docx'
+    write_docx(path,p('급여명세서')+table([['구분','항목','금액'],['공제','조합비',amount]]))
+    items=m3.extract_document_facts('ambiguous_pay',str(path))['data']['statement_details']['line_items']
+    assert not items
+
+
+def test_payslip_text_table_totals_repeated_rows_and_free_text_survive():
+    text=('임금명세서\n구분 | 항목 | 금액(원) | 조건\n'
+          '지급 | 본봉 | 2500000 | 당월분\n지급 | 보너스 | 100000 | 미지급분\n'
+          '지급 | 보너스 | 100000 | 별도 재기재\n공제 | 건강보험료 | 90000 | 정산분\n'
+          '지급 | 지급총액 | 2600000원 | 기재 합계\n공제 | 공제합계 | 90000 | 기재 합계\n'
+          '지급 | 실지급액 | 2510000 | 기재 합계\n식대 200000원 (비과세 여부 확인)')
+    result=m3._result([text],['text'],[])
+    assert_contract(result)
+    details=result['data']['statement_details']
+    assert len(details['line_items'])==5
+    assert details['critical_amounts']['gross_pay'][0]['value']=='2600000'
+    assert '기재 합계' in details['critical_amounts']['gross_pay'][0]['raw_text']
+    assert details['critical_amounts']['total_deduction'][0]['value']=='90000'
+    assert details['critical_amounts']['net_pay'][0]['value']=='2510000'
+    repeated=[i for i in details['line_items'] if i['name']=='보너스']
+    assert len(repeated)==2 and repeated[0]['occurrence_id']!=repeated[1]['occurrence_id']
+    assert all(i['automatic_sum_allowed'] is False for i in repeated)
+    assert any(i['name']=='식대' and '비과세 여부 확인' in i['raw_text'] for i in details['line_items'])
+
+
+@pytest.mark.parametrize('mutate', ['duplicate_header','merged','no_unit','private'])
+def test_payslip_table_ambiguity_and_privacy(tmp_path,mutate):
+    path=tmp_path/'guard-payslip.docx'
+    headers=['구분','항목','금액(원)']
+    rows=[['공제','조합비','20000']]
+    if mutate=='duplicate_header':
+        headers+=['금액(원)'];rows=[['공제','조합비','20000','30000']]
+    if mutate=='no_unit':headers[-1]='금액'
+    if mutate=='private':rows=[['공제','홍길동 조합비','20000']]
+    body=table([headers]+rows)
+    if mutate=='merged':body=body.replace('<w:tc>','<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>',1)
+    write_docx(path,p('임금명세서')+p('근로자 성명: 홍길동')+body)
+    result=m3.extract_document_facts('guard_pay',str(path))
+    assert_contract(result)
+    assert '홍길동' not in json.dumps(result,ensure_ascii=False)
+    items=result['data']['statement_details']['line_items']
+    if mutate=='private':assert len(items)==1 and items[0]['amount']=='20000'
+    else:assert not items
+
+
+def test_payslip_real_pdf_table_and_conditions(tmp_path):
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    from reportlab.pdfgen import canvas
+    pdfmetrics.registerFont(UnicodeCIDFont('HYSMyeongJo-Medium'))
+    path=tmp_path/'payslip-table.pdf'
+    pdf=canvas.Canvas(str(path))
+    pdf.setFont('HYSMyeongJo-Medium',10)
+    for index,line in enumerate(['임금명세서','구분 | 항목 | 금액(원) | 비고',
+                                 '지급 | 본봉 | 2500000 | 당월분',
+                                 '공제 | 건강보험료 | 90000 | 전월 정산 포함']):
+        pdf.drawString(35,780-index*24,line)
+    pdf.save()
+    result=m3.extract_document_facts('real_payroll_pdf',str(path))
+    assert_contract(result)
+    assert result['status']=='success'
+    items=result['data']['statement_details']['line_items']
+    assert {(i['category'],i['name'],i['amount']) for i in items}=={
+        ('지급','본봉','2500000'),('공제','건강보험료','90000')}
+    assert any('전월 정산 포함' in i['raw_text'] for i in items)
+
+
+def test_payslip_past_amount_excluded_but_unpaid_item_kept(tmp_path):
+    path=tmp_path/'past-payslip.docx'
+    write_docx(path,p('임금명세서')+table([['구분','항목','금액(원)','비고'],
+        ['지급','보너스','100000','미적용'],['지급','보너스','200000','미지급']]))
+    items=m3.extract_document_facts('past_pay',str(path))['data']['statement_details']['line_items']
+    assert len(items)==1 and items[0]['amount']=='200000' and '미지급' in items[0]['raw_text']
+
+
 @pytest.mark.parametrize('period', [
     '2026. 12. 1. ~ 2027. 12. 1.',
     '2026/12/01부터 2027/12/01까지',
