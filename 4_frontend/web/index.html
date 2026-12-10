@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>근로기준법.zip</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<link rel="stylesheet" href="./styles.css?v=roster-question-dialogue">
+<link rel="icon" type="image/jpeg" href="./brand-emblem.jpeg?v=2">
+<link rel="apple-touch-icon" href="./brand-emblem.jpeg?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css?v=brand-emblem-2">
 <script src="./app.js?v=roster-pdf-hangul-image" defer></script>
-<link rel="stylesheet" href="./chat.css?v=i-layout-1">
-<script src="./chat.js?v=i-layout-1" defer></script>
+<link rel="stylesheet" href="./chat.css?v=zip-ui-12">
+<script src="./chat.js?v=chat-dock-4" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -16,25 +20,24 @@
   <a class="brand" href="#start" aria-label="근로기준법.zip">
     <span class="brand-wordmark" aria-hidden="true"></span>
   </a>
-  <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a href="#lookup">법령·판례</a><button id="header-new" type="button">새 질문</button></nav>
+  <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a class="header-action" href="#lookup">법령·판례</a><button id="header-new" class="header-action" type="button">새 질문</button></nav>
 </div></header>
 <main id="main">
 <section id="chat-scroll" aria-label="질문과 답변" hidden><div id="chat-turns" class="chat-column"></div></section>
 <button id="new-answer" type="button" hidden>새 답변 보기 ↓</button>
 <section id="start" class="hero wrap">
-  <div id="chat-hero"><h1>어떤 근로 문제를 확인할까요?</h1>
-  <p class="hero-lead">문서를 첨부해 근로조건을 확인하거나, 엑셀·PDF·한글·이미지 근무표에서 이름을 지정해 조건부 예상 임금을 계산하세요.</p>
+  <div id="chat-hero"><h1>근로계약서와 급여명세서, 근무표<br><span class="hero-highlight">함께 확인하세요</span></h1>
   </div>
   <form id="analysis-form" class="composer">
     <p id="results-link-message" class="results-link-message" role="status"></p>
-    <label class="sr-only" for="question">궁금한 내용</label>
-    <textarea id="question" rows="3" maxlength="2000" required placeholder="예: 계약서의 근무시간과 급여명세서의 연장수당을 확인하고 싶어요."></textarea>
+    <label class="question-label" for="question">질문</label>
+    <textarea id="question" rows="2" maxlength="2000" required placeholder="예: 근무표에서 제 연장근무 임금은 얼마인가요?"></textarea>
     <div id="selected-files" class="file-chips" aria-live="polite"></div>
     <div class="composer-actions">
       <input id="files" type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.hwpx,.hwp" multiple aria-describedby="file-help">
       <label class="attach-button" for="files"><span aria-hidden="true">＋</span> 문서 첨부</label>
       <span id="file-help" class="file-help">PDF · 이미지 · DOCX · XLSX · HWPX · HWP, 최대 5개 · 파일당 20MB</span>
-      <button id="analyze-button" class="primary-button" type="submit">분석 시작 <span aria-hidden="true">↗</span></button>
+      <button id="analyze-button" class="primary-button" type="submit">분석 시작 <span aria-hidden="true">→</span></button>
     </div>
     <div class="file-feedback" role="status" aria-atomic="true"><ul id="file-errors"></ul></div>
   </form>
@@ -45,8 +48,12 @@
     <button type="button" data-prompt="제 급여와 근무시간을 기준으로 최저임금에 미달하는지 확인하고 싶어요.">최저임금 확인</button>
     <button type="button" data-prompt="제 근무일과 근무시간을 기준으로 주휴수당을 받을 조건에 해당하는지 확인하고 싶어요.">주휴수당 확인</button>
   </div>
-  <details class="options"><summary>분야·추가 참고사항 설정</summary>
+  <details class="options"><summary><span class="options-icon" aria-hidden="true"></span>참고사항을 추가해 주세요 <span class="options-hint">선택 사항</span></summary>
     <div class="options-grid">
+      <div class="option-fields">
+        <label for="additional-note">문서에 없는 참고사항 <span>선택 사항</span></label>
+        <textarea id="additional-note" rows="3" placeholder="예: 11월에 평일 연장근무를 했습니다."></textarea>
+      </div>
       <fieldset><legend>분야 선택 <span>선택 사항</span></legend><div class="category-list">
         <label><input type="checkbox" name="category" value="근로계약"> 근로계약</label>
         <label><input type="checkbox" name="category" value="급여·수당"> 급여·수당</label>
@@ -56,8 +63,6 @@
       </div></fieldset>
       <div class="option-fields">
         <label for="reference-date">법령 기준일</label><input id="reference-date" type="date" required>
-        <label for="additional-note">문서에 없는 참고사항 <span>선택 사항</span></label>
-        <textarea id="additional-note" rows="3" placeholder="예: 11월에 평일 연장근무를 했습니다."></textarea>
       </div>
     </div>
   </details>
