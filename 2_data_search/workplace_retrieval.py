@@ -10,6 +10,16 @@ from pathlib import Path
 from .labor_terms import PARTICLES, compact
 
 
+_CORRECTION_TARGETS = {
+    "employment-separation-confirmation-correction": r"이직확인서",
+    "employment-insurance-loss-correction": r"(?:상실신고서?|상실사유|상실코드|피보험자격상실)",
+}
+_CORRECTION_ONLY = (
+    r"(?:(?:의|에적힌)?(?:내용|기재내용|코드|사유))?만(?:좀|따로)?"
+    r"(?:정정|수정|변경|고쳐|고치|바꿔)(?!하지(?:않|말|마)|지(?:않|말|마))"
+)
+
+
 @lru_cache(maxsize=1)
 def _documents():
     return json.loads(Path(__file__).with_name("workplace_sources.json").read_text(encoding="utf-8"))
@@ -38,13 +48,24 @@ def retrieve_workplace_context(question, reference_date=None, article_targets=()
     normalized = compact(question)
     words = unicodedata.normalize("NFKC", question).casefold()
     explicit = set(article_targets)
+    correction_only = {source_id: matched.group()
+                       for source_id, target in _CORRECTION_TARGETS.items()
+                       if (matched := re.search(target + _CORRECTION_ONLY, normalized))}
     matches = []
     for document in _documents():
+        source_id = document["id"]
+        if correction_only and source_id in _CORRECTION_TARGETS and source_id not in correction_only:
+            continue
         edition_date = document.get("attachment", {}).get("edition_effective_date")
         if edition_date and reference_date and reference_date < edition_date:
             continue
         targets = [tuple(target) for target in document["law_targets"]]
-        aliases = [alias for alias in document["aliases"] if _matches_alias(alias, normalized, words)]
+        aliases = document["aliases"]
+        if any(compact(term) in normalized for term in document.get("context_terms", ())):
+            aliases = [*aliases, *document["context_aliases"]]
+        if source_id in correction_only:
+            aliases = [*aliases, correction_only[source_id]]
+        aliases = [alias for alias in aliases if _matches_alias(alias, normalized, words)]
         keywords = [term for term in document["search_terms"] if compact(term) in normalized]
         exact = explicit.intersection(targets)
         if not (aliases or keywords or exact):
