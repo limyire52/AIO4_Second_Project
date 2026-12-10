@@ -1,14 +1,16 @@
-"""요청한 7개 파일 구조와 유지해야 할 공개 인터페이스를 검사한다."""
+"""기존 핵심 모듈과 명부 확장 구조·공개 인터페이스를 검사한다."""
 import inspect
 
 from test_extract import ROOT,load,m3
 
 
-def test_seven_function_modules_and_no_duplicate_sources():
+def test_core_and_roster_modules_and_no_duplicate_sources():
     folder=ROOT/'3_analytics'
     assert {p.name for p in folder.glob('*.py')}=={
         'extract.py','document_readers.py','document_check.py','granite_reader.py',
-        'precision.py','template_search.py','calc.py'}
+        'precision.py','template_search.py','calc.py',
+        'office_readers.py','roster_conversation.py','roster_headers.py',
+        'roster_payroll.py','roster_readers.py','work_records.py'}
     assert not (folder/'DEPLOYMENT.md').exists()
     assert m3._ocr_module() is m3._format_readers()
 
