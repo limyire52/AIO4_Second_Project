@@ -4,18 +4,10 @@ from __future__ import annotations
 import re
 from typing import Any
 from urllib.parse import urlparse
+from .term_mapping import fields_for_law_refs
 
 
-# A fact is attached only where its meaning is specific to the cited provision.
-FACT_FIELDS = {
-    ("근로기준법", "제17조"): {"monthly_salary", "base_salary", "hourly_wage", "work_hours", "contract_period"},
-    ("근로기준법", "제50조"): {"work_hours"},
-    ("근로기준법", "제56조"): {"hourly_wage", "monthly_salary", "base_salary", "overtime_pay", "night_pay", "holiday_pay"},
-    ("근로기준법", "제48조"): {"payment_period", "base_salary", "overtime_pay", "night_pay", "holiday_pay"},
-    ("최저임금법", "제6조"): {"hourly_wage", "monthly_salary", "base_salary"},
-    ("근로기준법", "제60조"): {"hourly_wage", "monthly_salary"},
-    ("근로기준법", "제55조"): {"hourly_wage", "monthly_salary"},
-}
+# 문서 필드 대응은 term_mapping의 M3 표준 필드·조문 개념표를 단일 기준으로 쓴다.
 NARRATIVE_FIELDS = {
     ("근로기준법", "제56조"): {"employee_count", "overtime_hours", "monthly_salary", "hourly_wage", "overtime_pay"},
     ("최저임금법", "제6조"): {"monthly_salary", "hourly_wage", "weekly_scheduled_hours"},
@@ -58,12 +50,13 @@ def _spans(issue: dict[str, Any], source_text: str) -> list[dict[str, Any]]:
 
 
 def _facts(refs: list[dict[str, Any]], documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    allowed = set().union(*(FACT_FIELDS.get((ref["law"], _base_article(ref["article"])), set()) for ref in refs))
     result, seen = [], set()
     for document in documents:
         if not document.get("masked") or not document.get("file_id"):
             continue
-        for fact in document.get("facts", []):
+        allowed = fields_for_law_refs(refs, document.get("kind"))
+        # M3 기본 facts와 상세 명세서의 표준 필드는 같은 출처 검증을 거친다.
+        for fact in [*document.get("facts", []), *document.get("mapped_statement_items", [])]:
             if not isinstance(fact, dict) or fact.get("field") not in allowed:
                 continue
             key = (document["file_id"], fact.get("page"), fact.get("field"), fact.get("raw_text"))
@@ -144,12 +137,34 @@ def _assessment(refs: list[dict[str, Any]], checks: list[dict[str, Any]],
                         "reason": f"확인된 계산액 {expected:,}원과 지급액 {actual:,}원 사이에 {expected - actual:,}원 차이가 있습니다."}
     if any(check.get("status") in {"missing", "blank", "unreadable", "needs_review"} or
            check.get("needs_review") for check in checks):
+        # M1: 계약서의 근로시간 기재를 찾은 경우에도 다른 기재의 확인 필요 상태와 구분한다.
+        work_hours_present = any(check.get("field") == "work_hours" and
+                                 check.get("status") == "present" and not check.get("needs_review")
+                                 for check in checks)
+        if work_hours_present:
+            return {"status": "needs_review", "label": "다른 기재 항목 확인 필요",
+                    "reason": "계약서의 근로시간 기재는 찾았습니다. 다른 기재 항목은 누락·빈칸·판독 상태를 확인해야 합니다. 실제 근로시간을 판단한 결과는 아닙니다."}
         return {"status": "needs_review", "label": "기재 내용 확인 필요",
                 "reason": "문서에서 일부 기재를 찾지 못했거나 판독·적용 조건의 확인이 필요합니다."}
     if any(isinstance(calc.get("expected_amount"), (int, float)) and
            isinstance(calc.get("actual_amount"), (int, float)) for calc in calculations):
         return {"status": "no_issue_found", "label": "계산 범위에서 부족액 없음",
                 "reason": "확인된 같은 기간·범위의 지급액이 계산액 이상입니다."}
+    # M1: 제50조에 연결된 M3 work_hours는 기재 시각 구간 후보이지 실제 근로시간 합계가 아니다.
+    # 근거를 찾은 경우와 찾지 못한 경우를 구분하되 법 적용·위반 여부를 확정하지 않는다.
+    if any((ref["law"], _base_article(ref["article"])) == ("근로기준법", "제50조") for ref in refs):
+        work_hours = [fact for fact in document_evidence if fact.get("field") == "work_hours"]
+        if work_hours:
+            review_note = " 자동 판독 결과는 원본 대조가 필요합니다." if any(
+                fact.get("needs_review") for fact in work_hours) else ""
+            return {"status": "needs_review", "label": "근로시간 기재 확인·실제 시간 확인 필요",
+                    "reason": "문서에서 근로시간 기재를 찾았습니다." + review_note +
+                    " 기재된 시각 구간만으로 실제 근로시간 합계를 알 수 없습니다. 근로일별 출퇴근·휴게시간과 대상 기간을 확인해야 합니다."}
+        if any(fact.get("field") == "weekly_scheduled_hours" for fact in narrative_evidence):
+            return {"status": "needs_review", "label": "설명한 근로시간 확인 필요",
+                    "reason": "질문에서 주 소정근로시간 수치를 찾았습니다. 실제 근로일별 출퇴근·휴게시간과 대상 기간을 확인해야 합니다."}
+        return {"status": "needs_review", "label": "근로시간 기재·실제 시간 확인 필요",
+                "reason": "연결된 문서 근거에서 근로시간 기재를 찾지 못했습니다. 계약상 시간과 실제 근로일별 출퇴근·휴게시간을 확인해야 합니다."}
     if checks and all(check.get("status") == "present" for check in checks) and not any(
             evidence.get("needs_review") for evidence in document_evidence):
         return {"status": "no_issue_found", "label": "확인한 기재 항목에서 이상 없음",

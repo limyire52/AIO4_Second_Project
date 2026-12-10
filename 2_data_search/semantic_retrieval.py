@@ -76,11 +76,17 @@ def _encoder(model_dir: Path) -> Encoder | None:
 
 
 def configured_encoder() -> Encoder | None:
+    # M1과 M2가 같은 로컬 ONNX 경로를 읽는다. 별도 다운로드나 유료 호출은 하지 않는다.
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     model_dir = os.environ.get(_MODEL_ENV)
     if not model_dir:
         return None
+    path = Path(model_dir).expanduser()
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[1] / path
     with _INDEX_LOCK:
-        return _encoder(Path(model_dir).resolve())
+        return _encoder(path.resolve())
 
 
 def _passages(title: str, text: str) -> list[str]:

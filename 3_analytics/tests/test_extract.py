@@ -659,7 +659,7 @@ def test_ocr_pages_keep_numbers(tmp_path, monkeypatch):
 
 def _patch_pdf_page_failures(monkeypatch, failed_pages, phase, last_page_text='근로계약서\n시급 12000원'):
     """파일 열기 검사는 유지하고 페이지 접근·추출 실패만 재현한다."""
-    import pypdf
+    import pymupdf
     contents = ['근로계약서\n근로자 성명: 홍길동\n월급 2500000원',
                 '근로계약서\n근무시간 09:00~18:00', last_page_text]
 
@@ -667,24 +667,23 @@ def _patch_pdf_page_failures(monkeypatch, failed_pages, phase, last_page_text='�
         def __init__(self, number):
             self.number = number
 
-        def extract_text(self, **kwargs):
+        def get_text(self, *args, **kwargs):
             if phase == 'extract' and self.number in failed_pages:
                 raise ValueError('홍길동 900101-1234567 private_name.pdf')
             return contents[self.number - 1]
 
-    class Pages:
-        def __len__(self):
-            return len(contents)
+        def get_images(self, **kwargs):
+            return []
 
-        def __getitem__(self, index):
+    class Reader:
+        needs_pass = False
+        page_count = len(contents)
+
+        def load_page(self, index):
             number = index + 1
             if phase == 'access' and number in failed_pages:
                 raise ValueError('홍길동 900101-1234567 private_name.pdf')
             return Page(number)
-
-    class Reader:
-        is_encrypted = False
-        pages = Pages()
 
         def __enter__(self):
             return self
@@ -695,7 +694,7 @@ def _patch_pdf_page_failures(monkeypatch, failed_pages, phase, last_page_text='�
         def close(self):
             pass
 
-    monkeypatch.setattr(pypdf, 'PdfReader', lambda *args, **kwargs: Reader())
+    monkeypatch.setattr(pymupdf, 'open', lambda *args, **kwargs: Reader())
 
 
 @pytest.mark.parametrize('failed_pages', [{1}, {2}, {3}, {1, 2, 3}])
@@ -774,7 +773,7 @@ def _pdf_with_image_and_text(path, size=(500, 700), fixture_page=None, form=Fals
 
 
 @pytest.mark.parametrize('form', [False, True])
-def test_sparse_text_scan_proposes_ocr_without_replacing_existing_facts(tmp_path, monkeypatch, form):
+def test_sparse_text_scan_attempts_ocr_without_replacing_existing_facts(tmp_path, monkeypatch, form):
     path = tmp_path / 'sparse_scan.pdf'
     _pdf_with_image_and_text(path, fixture_page=1, form=form)
     calls = []
@@ -783,7 +782,7 @@ def test_sparse_text_scan_proposes_ocr_without_replacing_existing_facts(tmp_path
     baseline = m3._result([str(texts[0])], methods, failures)
     result = m3.extract_document_facts('f_sparse_scan', str(path))
     assert_contract(result)
-    assert not calls and methods == ['text'] and not failures
+    assert len(calls) == 2 and methods == ['text'] and not failures
     assert result['status'] == 'success'
     assert result['data']['facts']
     assert [{k: v for k, v in f.items() if k != 'needs_review'} for f in result['data']['facts']] == [
@@ -803,13 +802,27 @@ def test_sparse_text_scan_proposes_ocr_without_replacing_existing_facts(tmp_path
 def test_watermark_only_scan_returns_review_even_without_facts(tmp_path, monkeypatch):
     path = tmp_path / 'watermark.pdf'
     _pdf_with_image_and_text(path)
-    monkeypatch.setattr(m3, '_ocr_page', lambda *args: pytest.fail('자동 OCR 실행'))
+    calls = []
+    monkeypatch.setattr(m3, '_ocr_page', lambda *args: calls.append(args) or '')
     result = m3.extract_document_facts('f_watermark', str(path))
     assert_contract(result)
     assert result['status'] == 'empty' and not result['data']['facts']
+    assert len(calls) == 1
     assert result['data']['precision_suggestion']['recommended']
     assert result['data']['precision_suggestion']['target_pages'] == [1]
     assert any('OCR' in item for item in result['missing_inputs'])
+
+
+def test_watermark_scan_ocr_adds_page_fact_and_preserves_native_text(tmp_path, monkeypatch):
+    path = tmp_path / 'watermark-with-contract.pdf'
+    _pdf_with_image_and_text(path)
+    monkeypatch.setattr(m3, '_ocr_page', lambda *args: '근로계약서\n시급 12000원')
+    result = m3.extract_document_facts('f_watermark_ocr', str(path))
+    assert result['status'] == 'success'
+    assert result['data']['facts'][0]['field'] == 'hourly_wage'
+    assert result['data']['facts'][0]['needs_review']
+    assert result['data']['source_locations'][-1]['ocr_review']['automatic_execution']
+    assert 'scanned by scanner' in result['data']['masked_pages'][0]
 
 
 @pytest.mark.parametrize('size,fixture_page', [((80, 80), 1), ((500, 700), 0)])
