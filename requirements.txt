@@ -24,6 +24,7 @@ tokenizers==0.22.1
 # 3_analytics: PDF 텍스트 추출, 한국어 OCR, 이미지 처리
 langchain-community==0.4.2
 pypdf==6.21.4
+PyMuPDF==1.26.7
 rapidocr==3.10.0
 onnxruntime==1.32.0
 pypdfium2==5.15.2

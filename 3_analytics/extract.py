@@ -46,6 +46,8 @@ class DocumentData(BaseModel):
     masked: bool = True
     pages: int
     facts: list[Fact]
+    # M1 로컬 검색용 마스킹 본문. API 응답에는 포함하지 않는다.
+    masked_pages: list[str] = Field(default_factory=list)
     # masked는 지원 패턴 처리를 뜻한다. 외부 전송 허가가 아니다.
     privacy_review_required: bool = True
     warnings: list[str]
@@ -54,7 +56,7 @@ class DocumentData(BaseModel):
     source_format: Literal["pdf", "image", "docx"] = "pdf"
     location_basis: Literal["pdf_page", "image", "docx_block"] = "pdf_page"
     source_locations: list[dict[str, Any]] = Field(default_factory=list)
-    reader_backend: str = "pypdf"
+    reader_backend: str = "pymupdf"
     precision_suggestion: dict[str, Any] = Field(default_factory=dict)
     statement_details: dict[str, Any] = Field(default_factory=dict)
     work_log: dict[str, Any] = Field(default_factory=dict)
@@ -170,16 +172,12 @@ def _validate_file(path: Path) -> None:
     with path.open("rb") as stream:
         if b"%PDF-" not in stream.read(1024):
             raise DocumentInputError("유효한 PDF 파일이 아닙니다.")
-    from pypdf import PdfReader
-
-    reader = PdfReader(str(path))
-    try:
-        if reader.is_encrypted:
+    import pymupdf
+    with pymupdf.open(str(path)) as reader:
+        if reader.needs_pass:
             raise DocumentInputError("암호화되지 않은 PDF를 사용해 주세요.")
-        if len(reader.pages) > MAX_PAGES:
+        if reader.page_count > MAX_PAGES:
             raise DocumentInputError("100쪽 이하의 PDF만 지원합니다.")
-    finally:
-        reader.close()
 
 
 class _PDFText(str):
@@ -190,6 +188,19 @@ def _pdf_ocr_review(page, text):
     compact = re.sub(r'\s', '', text)
     if not compact or (len(compact) > 80 and text.count('\ufffd') < 3):
         return None
+    if hasattr(page, 'get_images'):
+        try:
+            for image in page.get_images(full=True)[:200]:
+                width, height = int(image[2]), int(image[3])
+                if min(width, height) >= 400 and width * height >= 250000:
+                    return dict(required=True, reason='limited_text_with_large_image',
+                                text_character_count=len(compact), automatic_execution=False,
+                                original_text_preserved=True)
+            return None
+        except Exception as exc:
+            logger.warning('PDF 이미지 확인 실패: type=%s', type(exc).__name__)
+            return dict(required=True, reason='image_resources_unchecked',
+                        automatic_execution=False, original_text_preserved=True)
     if not hasattr(page, 'get'):
         return None
     try:
@@ -223,26 +234,44 @@ def _pdf_ocr_review(page, text):
 
 
 def _read_pages(path: Path) -> tuple[list[str], list[str], list[str]]:
-    from pypdf import PdfReader
+    import pymupdf
 
     texts, methods, failures = [], [], []
-    with PdfReader(str(path)) as reader:
-        for number in range(1, len(reader.pages) + 1):
+    with pymupdf.open(str(path)) as reader:
+        for number in range(1, reader.page_count + 1):
             text, method = '', 'text'
             try:
                 # 페이지 접근 자체의 실패도 격리하고 실제 쪽 번호를 유지한다.
-                page = reader.pages[number - 1]
-                text = (page.extract_text(extraction_mode='plain') or '').strip()
+                page = reader.load_page(number - 1)
+                # sort=True는 일부 한국어 CID 표에서 행 사이에 빈 줄을 삽입해
+                # M3의 표/라벨 인식이 끊긴다. PDF 자체의 블록 순서를 유지한다.
+                text = (page.get_text('text', sort=False) or '').strip()
             except Exception as exc:
                 logger.warning("PDF 페이지 추출 실패: page=%d type=%s", number, type(exc).__name__)
                 failures.append(f"{number}쪽 PDF 텍스트 추출 실패: 페이지 상태 또는 원본 확인 필요")
                 texts.append(text)
                 methods.append(method)
-                _pdf_progress(texts, methods, failures, len(reader.pages))
+                _pdf_progress(texts, methods, failures, reader.page_count)
                 continue
             if text and (review := _pdf_ocr_review(page, text)):
-                text = _PDFText(text)
-                text.ocr_review = review
+                if review.get('reason') == 'limited_text_with_large_image':
+                    try:
+                        recognized = _ocr_page(path, number)
+                        if isinstance(recognized, str) and recognized.strip():
+                            combined = _PDFText(text + '\n' + str(recognized))
+                            combined.ocr_tokens = getattr(recognized, 'ocr_tokens', [])
+                            combined.image_size = getattr(recognized, 'image_size', None)
+                            text, method = combined, 'ocr'
+                            review['automatic_execution'] = True
+                    except Exception as exc:
+                        logger.warning("부분 스캔 OCR 실패: page=%d type=%s", number, type(exc).__name__)
+                        failures.append(f"{number}쪽 부분 스캔 OCR 실행 실패: 원본 확인 필요")
+                marked = _PDFText(text)
+                for attribute in ('ocr_tokens', 'image_size'):
+                    if hasattr(text, attribute):
+                        setattr(marked, attribute, getattr(text, attribute))
+                marked.ocr_review = review
+                text = marked
             if not text:
                 method = "ocr"
                 try:
@@ -252,7 +281,7 @@ def _read_pages(path: Path) -> tuple[list[str], list[str], list[str]]:
                     failures.append(f"{number}쪽 OCR 실행 실패: 설치·모델 다운로드·페이지 상태 확인 필요")
             texts.append(text)
             methods.append(method)
-            _pdf_progress(texts, methods, failures, len(reader.pages))
+            _pdf_progress(texts, methods, failures, reader.page_count)
     return texts, methods, failures
 
 
@@ -261,7 +290,7 @@ def _pdf_parts(texts, methods, failures):
                  if hasattr(text, 'ocr_tokens')]
     positions.extend(dict(page=page, kind='pdf_page', ocr_review=text.ocr_review)
                      for page, text in enumerate(texts, 1) if hasattr(text, 'ocr_review'))
-    return texts, methods, failures, 'pdf', 'pdf_page', positions, 'pypdf_rapidocr'
+    return texts, methods, failures, 'pdf', 'pdf_page', positions, 'pymupdf_rapidocr'
 
 
 def _pdf_progress(texts, methods, failures, total):
@@ -1496,7 +1525,7 @@ def _safe_document_checks(masked, methods, kind, failures, facts, source_format,
     return reviews,suggestion,errors
 
 
-def _result(texts: list[str], methods: list[str], failures: list[str], source_format="pdf", location_basis="pdf_page", source_locations=None, reader_backend="pypdf") -> dict[str, Any]:
+def _result(texts: list[str], methods: list[str], failures: list[str], source_format="pdf", location_basis="pdf_page", source_locations=None, reader_backend="pymupdf") -> dict[str, Any]:
     masked = _mask_pages(texts)
     facts, alias_warnings = _collect_facts(masked, methods)
     facts = _layout_text_facts(facts,source_locations or [])
@@ -1531,7 +1560,10 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     for location in source_locations or []:
         if location.get('ocr_review', {}).get('required'):
             page = location['page']
-            missing.append(f'{page}쪽 부분 텍스트·이미지: OCR 필요 여부 원본 확인 필요 (기존 추출 결과 보존)')
+            if location['ocr_review'].get('automatic_execution'):
+                missing.append(f'{page}쪽 부분 스캔 OCR 결과 원본 확인 필요 (기존 텍스트 보존)')
+            else:
+                missing.append(f'{page}쪽 부분 텍스트·이미지: OCR 필요 여부 원본 확인 필요 (기존 추출 결과 보존)')
             for fact in facts:
                 if fact.page == page:
                     fact.needs_review = True
@@ -1569,6 +1601,7 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     error = '사실 추출 결과는 보존했지만 문서 읽기 또는 서식 점검 일부가 실패했습니다. 추가 확인 항목을 확인하세요.' if check_errors else (
         "문서 일부 내용을 읽지 못했습니다. 추가 확인 항목을 확인하세요." if failures else None)
     return Response(status=status, data=DocumentData(kind=kind, pages=len(texts), facts=facts,
+                    masked_pages=list(masked),
                     warnings=warnings, contract_review=reviews['contract_review'], payslip_review=reviews['payslip_review'], source_format=source_format,
                     location_basis=location_basis, source_locations=source_locations or [], reader_backend=reader_backend,
                     precision_suggestion=suggestion,statement_details=details,work_log=work_log), missing_inputs=missing + failures + check_errors,

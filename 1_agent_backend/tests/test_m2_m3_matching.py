@@ -51,6 +51,45 @@ class MatchedResultsTests(unittest.TestCase):
         self.assertEqual(result[0]["document_checks"][0]["evidence"], [])
         self.assertEqual(result[0]["document_evidence"], [])
 
+    def test_contract_hours_entry_and_actual_hours_are_distinct(self):
+        def ref(article):
+            return {"law": "근로기준법", "article": article, "verified": "verified",
+                    "url": f"https://www.law.go.kr/법령/근로기준법/{article}"}
+
+        issues = [{"issue_id": 1, "label": "근로조건 명시", "law_refs": [ref("제17조")]},
+                  {"issue_id": 2, "label": "근로시간", "law_refs": [ref("제50조")]}]
+        document = {"file_id": "contract", "kind": "contract", "masked": True,
+                    "facts": [{"field": "work_hours", "raw_text": "소정근로시간 09:00~18:00", "page": 1}],
+                    "contract_review": {"applied": True, "items": [
+                        {"field": "work_hours", "status": "present"},
+                        {"field": "holidays", "status": "missing"}]}}
+        contract, hours = matcher.match_results(issues, [], [document], [], "근로시간을 확인해 주세요")
+        self.assertEqual([fact["field"] for fact in hours["document_evidence"]], ["work_hours"])
+        self.assertEqual(contract["assessment"]["status"], "needs_review")
+        self.assertIn("근로시간 기재는 찾았습니다", contract["assessment"]["reason"])
+        self.assertEqual(hours["assessment"]["status"], "needs_review")
+        self.assertIn("근로시간 기재를 찾았습니다", hours["assessment"]["reason"])
+        self.assertIn("실제 근로시간", hours["assessment"]["reason"])
+
+    def test_work_hours_without_document_evidence_does_not_claim_found(self):
+        ref = {"law": "근로기준법", "article": "제50조", "verified": "verified",
+               "url": "https://www.law.go.kr/법령/근로기준법/제50조"}
+        result = matcher.match_results([{"issue_id": 2, "label": "근로시간", "law_refs": [ref]}],
+                                       [], [], [], "근로시간을 확인해 주세요")
+        self.assertIn("기재를 찾지 못했습니다", result[0]["assessment"]["reason"])
+        self.assertEqual(result[0]["assessment"]["status"], "needs_review")
+
+    def test_ocr_hours_entry_requires_original_comparison(self):
+        ref = {"law": "근로기준법", "article": "제50조", "verified": "verified",
+               "url": "https://www.law.go.kr/법령/근로기준법/제50조"}
+        document = {"file_id": "contract", "kind": "contract", "masked": True,
+                    "facts": [{"field": "work_hours", "raw_text": "근무시간 09:00~18:00",
+                               "page": 1, "needs_review": True}]}
+        result = matcher.match_results([{"issue_id": 2, "label": "근로시간", "law_refs": [ref]}],
+                                       [], [document], [], "근로시간을 확인해 주세요")
+        self.assertIn("원본 대조", result[0]["assessment"]["reason"])
+        self.assertEqual(result[0]["assessment"]["status"], "needs_review")
+
     def test_graph_exposes_matched_issue_and_exact_question_span(self):
         question = "연장수당 확인"
         ref = {"law": "근로기준법", "article": "제56조", "summary": "시험용",
