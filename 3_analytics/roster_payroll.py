@@ -129,9 +129,10 @@ def _shift(text, day, source, overnight_confirmed):
 def _records(sheets, name, options):
     records, issues = [], []
     for sheet in sheets:
+        if sheet.get('notes_only'): continue
         values = [str(c['value']) for row in sheet['rows'] for c in row['cells'].values() if not c.get('formula')]
         years = set(re.findall(r'(?<!\d)(\d{4})\s*년', '\n'.join(values)))
-        year = next(iter(years)) if len(years) == 1 else None
+        year = next(iter(years)) if len(years) == 1 else sheet.get('year')
         name_col, date_cols, vertical = None, {}, {}
         rows = sheet['rows']
         for index, row in enumerate(rows):
@@ -223,14 +224,15 @@ def _amounts(records, rate, options):
                 exact_amount=str(exact), components={k: str(v) for k, v in total.items()}, minutes=minutes)
 
 
-def calculate_roster(path, question, settings=None):
+def calculate_roster(path, question, settings=None, *, sheets=None):
     """Return common Tool envelope, with no names, raw question, or source cell text."""
     data = dict(worker_id=None, records=[], external_llm_used=False, estimate=True)
     def response(status, missing=(), error=None):
         return dict(status=status, data=data, sources=[], missing_inputs=list(missing), error=error)
     try:
         options = Options.model_validate(settings or {})
-        sheets = office.read_workbook(Path(path))
+        if sheets is None:
+            sheets = import_module('3_analytics.roster_readers').read_roster(Path(path))
         names = office.worker_names(sheets)
         mentioned = [n for n in names if re.search(r'(?<![가-힣A-Za-z])'+re.escape(n)+r'(?=$|[의은는이가을를님와과\s,.:!?])', question)]
         if options.worker_name:
@@ -243,8 +245,10 @@ def calculate_roster(path, question, settings=None):
             return response('missing_input', ['대상 이름을 정확히 한 명 지정하세요. 이름·성명 열이 필요하며 동명이인은 별도 시트로 구분하세요.'])
         data['worker_id'] = 'worker_'+secrets.token_hex(4)
         records, issues = _records(sheets, matches[0], options)
+        issues.extend(issue for sheet in sheets for issue in sheet.get('read_issues', []))
         data['records'] = records
         if issues or not records:
+            data['record_issues'] = issues or ['대상자의 날짜별 근무기록을 읽지 못했습니다. 이름 열·날짜 열·출퇴근·휴게를 확인하세요.']
             return response('missing_input', issues or ['대상자의 날짜별 근무기록을 읽지 못했습니다. 이름 열·날짜 열·출퇴근·휴게를 확인하세요.'])
         data['record_type'] = options.record_type
         missing = []

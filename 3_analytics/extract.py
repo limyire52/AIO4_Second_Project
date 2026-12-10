@@ -1696,6 +1696,10 @@ def _run_basic_worker(request, config):
     command = _basic_command(request)
     env = os.environ.copy()
     env['PYTHONIOENCODING'] = 'utf-8'
+    # A file-launched child has 3_analytics/, not the project root, on sys.path.
+    # Office readers use package imports; preserve existing dependency paths too.
+    root = str(Path(__file__).resolve().parents[1])
+    env['PYTHONPATH'] = os.pathsep.join(filter(None, (root, env.get('PYTHONPATH', ''))))
     runtime = _basic_runtime()
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                           encoding='utf-8', errors='replace', env=env, start_new_session=os.name != 'nt') as process:

@@ -179,6 +179,12 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             **{key: value for key, value in document.data.items() if key != "masked_pages"},
             "missing_inputs": document.missing_inputs,
         }
+        document_response["read_summary"] = {
+            "text_locations": sum(bool(str(text).strip()) for text in document.data.get("masked_pages", [])),
+            "total_locations": document.data.get("pages", 0),
+            "fact_count": len(document.data.get("facts") or []),
+            "partial": document.status == "error",
+        }
 
         if isinstance(query, str) and query.strip():
             try:

@@ -65,6 +65,24 @@ def test_spreadsheet_without_settings_stays_local(client, tmp_path):
     assert result.json()['payroll']['external_llm_used'] is False
 
 
+def test_generic_spreadsheet_question_uses_document_analysis(client, tmp_path, monkeypatch):
+    uploaded = upload(client, tmp_path)
+    calls = []
+    monkeypatch.setattr(api.graph, 'run_agent', lambda payload: calls.append(payload) or {
+        'status': 'completed', 'answer': '일반 문서 분석 결과'})
+    response = client.post('/v1/analyze', json=dict(question='이 문서의 근로조건을 확인해 주세요', reference_date='2026-12-14',
+        file_ids=[uploaded['file_id']], file_access_tokens={uploaded['file_id']: uploaded['access_token']}))
+    assert response.status_code == 200 and len(calls) == 1
+    assert response.json()['payroll'] is None
+
+
+def test_stale_payroll_does_not_hijack_non_excel_documents(monkeypatch):
+    local = import_module('1_agent_backend.api.roster_analysis')
+    for suffix in ['pdf', 'docx', 'hwp', 'hwpx']:
+        monkeypatch.setattr(local, 'authorized_file', lambda *args: Path('contract.'+suffix))
+        assert local.local_roster_response({'question': '계약서 전체 분석', 'file_ids': ['x'], 'payroll': {}}) is None
+
+
 def test_native_xlsx_preview_and_precision_conversion(client, tmp_path):
     uploaded = upload(client, tmp_path)
     fid, token = uploaded['file_id'], uploaded['access_token']

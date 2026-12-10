@@ -148,6 +148,7 @@ def read_workbook(path):
 def worker_names(sheets):
     names = set()
     for sheet in sheets:
+        if sheet.get('notes_only'): continue
         name_col = None
         for row in sheet['rows']:
             for col, cell in row['cells'].items():
@@ -221,13 +222,12 @@ def read_hwpx(path):
     return texts or [''], ['text']*max(1, len(texts)), [], locations, ['HWPX의 그림·도형·원본 쪽 배치는 PDF 변환 후 확인하세요.']
 
 
-def read_hwp(path):
-    """HWP 5 body text only, bounded inflation; no preview-text fallback."""
+def hwp_records(path):
+    """Yield bounded (part, tag, level, payload) records; no preview fallback."""
     try:
         import olefile
     except ImportError:
         raise ValueError("HWP 읽기에는 requirements-office.txt의 olefile이 필요합니다. 또는 HWPX/PDF로 저장해 주세요.") from None
-    texts, locations = [], []
     with olefile.OleFileIO(str(path)) as value:
         header = value.openstream('FileHeader').read(256)
         if len(header) < 40 or not header.startswith(b'HWP Document File') or header[35] != 5:
@@ -237,7 +237,7 @@ def read_hwp(path):
             raise ValueError("암호·배포용·보호·특수 HWP는 HWPX/PDF로 저장해 주세요.")
         sections = sorted((s for s in value.listdir() if len(s) == 2 and s[0] == 'BodyText' and re.fullmatch(r'Section\d+', s[1])),
                           key=lambda s: int(s[1][7:]))
-        total = 0
+        total, record_count = 0, 0
         for section in sections:
             if value.get_size(section) > MAX_XML:
                 raise ValueError("한글 본문 크기 제한을 초과했습니다.")
@@ -259,6 +259,7 @@ def read_hwp(path):
                     raise ValueError("잘린 HWP 레코드입니다.")
                 record = struct.unpack_from('<I', data, pos)[0]; pos += 4
                 tag, size = record & 1023, record >> 20
+                level = (record >> 10) & 1023
                 if size == 4095:
                     if pos+4 > len(data):
                         raise ValueError("잘린 HWP 레코드입니다.")
@@ -266,26 +267,38 @@ def read_hwp(path):
                 if pos+size > len(data):
                     raise ValueError("잘린 HWP 본문입니다.")
                 block = data[pos:pos+size]; pos += size
-                if tag != 67:
-                    continue
-                clean, offset = bytearray(), 0
-                while offset+2 <= len(block):
-                    code = struct.unpack_from('<H', block, offset)[0]
-                    if code in {*range(1, 10), 11, 12, *range(14, 24)}:
-                        clean.extend(' '.encode('utf-16le')); offset += 16
-                    else:
-                        if code >= 32 or code in (10, 13):
-                            clean.extend(block[offset:offset+2])
-                        offset += 2
-                text = clean.decode('utf-16le').strip()
-                if text:
-                    if len(texts) >= MAX_ROWS or len(text) > 20000:
-                        raise ValueError("한글 문서는 2000블록 이하만 지원합니다.")
-                    texts.append(text)
-                    locations.append(dict(page=len(texts), physical_page=None, kind='paragraph', part='/'.join(section)))
+                record_count += 1
+                if record_count > 100000:
+                    raise ValueError('HWP 레코드 수 제한을 초과했습니다.')
+                yield '/'.join(section), tag, level, block
         if not sections:
-            raise ValueError("읽을 수 있는 HWP 본문이 없습니다.")
-    return texts or [''], ['text']*max(1, len(texts)), [], locations, ['HWP는 본문 텍스트만 읽습니다. 표의 셀 대응·그림·쪽 배치는 원본 대조 또는 HWPX/PDF 변환이 필요합니다.']
+            raise ValueError('읽을 수 있는 HWP 본문이 없습니다.')
+
+
+def hwp_text(block):
+    clean, offset = bytearray(), 0
+    while offset+2 <= len(block):
+        code = struct.unpack_from('<H', block, offset)[0]
+        if code in {*range(1, 10), 11, 12, *range(14, 24)}:
+            clean.extend(' '.encode('utf-16le')); offset += 16
+        else:
+            if code >= 32 or code in (10, 13):
+                clean.extend(block[offset:offset+2])
+            offset += 2
+    return clean.decode('utf-16le').strip()
+
+
+def read_hwp(path):
+    texts, locations = [], []
+    for part, tag, level, block in hwp_records(path):
+        if tag != 67: continue
+        text = hwp_text(block)
+        if text:
+            if len(texts) >= MAX_ROWS or len(text) > 20000:
+                raise ValueError('한글 문서는 2000블록 이하만 지원합니다.')
+            texts.append(text)
+            locations.append(dict(page=len(texts), physical_page=None, kind='paragraph', part=part))
+    return texts or [''], ['text']*max(1,len(texts)), [], locations, ['HWP는 본문 텍스트만 읽습니다. 표의 셀 대응·그림·쪽 배치는 원본 대조 또는 HWPX/PDF 변환이 필요합니다.']
 
 
 def read_office(path):

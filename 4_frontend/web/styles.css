@@ -61,13 +61,6 @@ legend span,.option-fields label span{font-weight:400;color:var(--muted)}
 .category-list{display:flex;flex-wrap:wrap;gap:8px}
 .category-list label{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#f8faff;font-size:.84rem}
 .option-fields{display:flex;flex-direction:column;align-items:stretch}
-.roster-fields label{display:block;margin:12px 0 6px;font-weight:650}
-.roster-fields input,.roster-fields textarea,.roster-fields select{width:100%;padding:9px 10px;border:1px solid #ced9e8;border-radius:9px;background:white;color:var(--ink)}
-#roster-options>p{padding:0 17px;font-size:.88rem}
-#roster-result{margin:18px 0}
-.roster-table-wrap{overflow-x:auto}
-.roster-table-wrap table{width:100%;border-collapse:collapse;font-size:.88rem}
-.roster-table-wrap th,.roster-table-wrap td{padding:9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .option-fields input,.option-fields textarea,.lookup-form input{width:100%;border:1px solid #ced9e8;border-radius:9px;background:white;padding:9px 10px;color:var(--ink)}
 .option-fields label:not(:first-child){margin-top:12px}
 .hero-disclaimer{font-size:.84rem;color:#7888a0;margin:10px 0}

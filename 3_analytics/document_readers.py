@@ -134,10 +134,13 @@ def read_docx(path):
 # ── 기본 PDF·이미지 OCR ──
 @lru_cache(maxsize=1)
 def _engine():
+    root = Path(os.environ.get("M3_RAPIDOCR_MODEL_DIR",str(Path(__file__).parent / ".ocr_models")))
+    if not all((root/name).is_file() for name in ('ch_PP-OCRv5_det_mobile.onnx','korean_PP-OCRv5_rec_mobile.onnx')):
+        raise ValueError('로컬 OCR 모델이 없습니다. 모델 다운로드 전에 사용자 승인이 필요합니다.')
     from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR
 
     return RapidOCR(params={
-        "Global.model_root_dir": os.environ.get("M3_RAPIDOCR_MODEL_DIR",str(Path(__file__).parent / ".ocr_models")),
+        "Global.model_root_dir": str(root),
         "Global.log_level": "critical",
         "Global.use_cls": False,
         "Det.ocr_version": OCRVersion.PPOCRV5,

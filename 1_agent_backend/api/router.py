@@ -105,8 +105,11 @@ def analyze(req: contracts.AnalyzeRequest):
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
-    local = local_roster_response(req.model_dump())
+    payload = req.model_dump()
+    local = local_roster_response(payload)
     if local is not None:
+        if local.get('missing_inputs'):
+            local['session_id'] = create_session(payload, local['missing_inputs'])
         return contracts.AnalyzeResponse.model_validate(local)
     started = perf_counter()
     result = graph.run_agent(req.model_dump())
@@ -133,10 +136,19 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         if authorized_file(file_id, tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="분석 파일 접근 권한이 없거나 만료되었습니다.")
 
+    if payload.get('_roster_state') is not None:
+        local = local_roster_response(payload, answer=req.answer)
+        if local is None:
+            raise HTTPException(status_code=422, detail='근무표 파일을 확인하고 다시 업로드해 주세요.')
+        local['session_id'] = session_id
+        update_session(session_id, payload, local.get('missing_inputs', []))
+        return contracts.AnalyzeResponse.model_validate(local)
     previous = payload.get("additional_note") or ""
     payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
-    local = local_roster_response(payload)
+    local = local_roster_response(payload, answer=req.answer)
     if local is not None:
+        local['session_id'] = session_id
+        update_session(session_id, payload, local.get('missing_inputs', []))
         return contracts.AnalyzeResponse.model_validate(local)
     result = graph.run_agent(payload)
     result["session_id"] = session_id
@@ -154,8 +166,11 @@ def analyze_stream(req: contracts.AnalyzeRequest):
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
 
-    local = local_roster_response(req.model_dump())
+    payload = req.model_dump()
+    local = local_roster_response(payload)
     if local is not None:
+        if local.get('missing_inputs'):
+            local['session_id'] = create_session(payload, local['missing_inputs'])
         def local_events():
             yield json.dumps({'type': 'progress', 'stage': 'roster', 'status': 'completed',
                               'message': '이름과 근무표는 서버 내부에서만 처리했습니다.'}, ensure_ascii=False)+'\n'

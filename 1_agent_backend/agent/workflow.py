@@ -170,6 +170,10 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
         options, fallback = ["laws", "assemble"], "laws"
     elif last == "laws" and status in {"success", "empty"}:
         options, fallback = ["assemble"], "assemble"
+    elif last == "laws" and status == "error" and isinstance(law.data.get("issue_links"), list) and law.data["issue_links"]:
+        # M2 can identify topics even when official lookup fails. Preserve those
+        # topics and document checks, while keeping all legal conclusions pending.
+        options, fallback = ["assemble"], "assemble"
     elif last == "assemble" and has_plan and reviewed:
         options, fallback = ["calculate", "explain"], "calculate"
     elif last == "assemble" and has_plan:
@@ -251,6 +255,7 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
             categories=payload.get("categories", []), include_cases=True))
     except Exception as exc:
         logger.error("법령 Tool 처리 실패: type=%s", type(exc).__name__)
+        response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
         _emit(state, "laws", "failed", "법령 조회에 실패했습니다.")
         return {"law": None, "response": response, "source_text": source_text,
                 "law_attempts": attempts, "last_action": "laws"}
@@ -259,6 +264,8 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
     response["missing_inputs"].extend(law.missing_inputs)
     if law.status == "error":
         response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
+        if "LAW_API_OC" in (law.error or ""):
+            response["missing_inputs"].append("법령 조회 설정 필요: LAW_API_OC를 루트 .env 또는 2_data_search/.env에 설정하세요.")
     elif law.status == "missing_input":
         response["status"] = "needs_input"
     _emit(state, "laws", "completed" if law.status in {"success", "empty"} else "failed",
@@ -400,6 +407,10 @@ def _match(state: WorkflowState) -> dict[str, Any]:
         response["issue_links"], response["summary_items"], response["documents"],
         response["calculations"], state["source_text"], response["narrative_facts"],
         response["fact_conflicts"])
+    if law.status == "error":
+        for issue in response["matched_issues"]:
+            issue["assessment"] = {"status": "needs_review", "label": "법령 조회 확인 필요",
+                                   "reason": "문서 판독 결과는 보존했지만 공식 법령 조회를 완료하지 못했습니다. 설정·연결 상태를 확인한 뒤 다시 분석하세요."}
     assessments = [item["assessment"]["status"] for item in response["matched_issues"]]
     response["overall_assessment"] = (
         "issue_suspected" if "issue_suspected" in assessments else
@@ -491,7 +502,7 @@ def _answer(state: WorkflowState) -> dict[str, Any]:
         location_note = f"; 확인한 문서 위치: {', '.join(dict.fromkeys(locations[:3]))}" if locations else ""
         parts.append(f"{item['title']}: {item['description']} (법령 근거: {', '.join(dict.fromkeys(refs))}{location_note})")
     if not parts:
-        response["answer"] = "질문에 답할 법령 근거를 확인하지 못했습니다. 추가 사실이나 조회 조건을 확인해 주세요."
+        response["answer"] = _document_read_note(response) + "질문에 답할 법령 근거를 확인하지 못했습니다. 추가 사실이나 조회 조건을 확인해 주세요."
     else:
         response["answer"] = "질문하신 내용에 대해 확인된 근거는 다음과 같습니다. " + " ".join(parts)
         if state.get("mcp_lookup", {}).get("provider") == "korean-law-mcp":
@@ -505,6 +516,15 @@ def _answer(state: WorkflowState) -> dict[str, Any]:
                                    f"자료의 관련 대목: {excerpt}… "
                                    "해당 회시의 사실관계와 질문 상황이 같은지는 원문에서 확인해 주세요.")
     return {"response": response, "last_action": "answer"}
+
+
+def _document_read_note(response: dict[str, Any]) -> str:
+    documents = response.get("documents") or []
+    if not documents:
+        return ""
+    count = sum(len(doc.get("facts") or []) for doc in documents)
+    return (f"첨부 문서 {len(documents)}개의 판독 결과를 보존했습니다. "
+            f"자동으로 구조화한 항목은 {count}개이며 문서의 기재 점검과 원문을 확인할 수 있습니다. ")
 
 
 def _validate(state: WorkflowState) -> dict[str, Any]:
@@ -525,6 +545,12 @@ def _validate(state: WorkflowState) -> dict[str, Any]:
 
 
 def _finish(state: WorkflowState) -> dict[str, Any]:
+    response = state["response"]
+    if response.get("documents") and not response.get("answer"):
+        response["answer"] = (_document_read_note(response) +
+                              "법령 조회·분석을 완료하지 못했습니다. 문서 판독 결과와 추가 확인 항목을 확인하세요.")
+        if response.get("status") == "failed":
+            response["status"] = "partial"
     status = state["response"].get("status")
     _emit(state, "final", "completed", "분석을 완료하지 못해 확인이 필요합니다." if status == "failed"
           else "추가 정보가 필요한 항목을 정리했습니다." if status == "needs_input"
