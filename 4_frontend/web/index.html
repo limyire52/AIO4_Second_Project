@@ -7,6 +7,8 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./styles.css?v=roster-question-dialogue">
 <script src="./app.js?v=roster-pdf-hangul-image" defer></script>
+<link rel="stylesheet" href="./chat.css?v=i-layout-1">
+<script src="./chat.js?v=i-layout-1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -14,12 +16,15 @@
   <a class="brand" href="#start" aria-label="근로기준법.zip">
     <span class="brand-wordmark" aria-hidden="true"></span>
   </a>
-  <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a href="#lookup">법령·판례</a></nav>
+  <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a href="#lookup">법령·판례</a><button id="header-new" type="button">새 질문</button></nav>
 </div></header>
 <main id="main">
+<section id="chat-scroll" aria-label="질문과 답변" hidden><div id="chat-turns" class="chat-column"></div></section>
+<button id="new-answer" type="button" hidden>새 답변 보기 ↓</button>
 <section id="start" class="hero wrap">
-  <h1>근로계약서·급여명세서·근무표,<br><em>함께 확인하세요.</em></h1>
+  <div id="chat-hero"><h1>어떤 근로 문제를 확인할까요?</h1>
   <p class="hero-lead">문서를 첨부해 근로조건을 확인하거나, 엑셀·PDF·한글·이미지 근무표에서 이름을 지정해 조건부 예상 임금을 계산하세요.</p>
+  </div>
   <form id="analysis-form" class="composer">
     <p id="results-link-message" class="results-link-message" role="status"></p>
     <label class="sr-only" for="question">궁금한 내용</label>
@@ -112,6 +117,9 @@
 </section>
 </main>
 <footer class="site-footer"><div class="wrap">본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다.</div></footer>
+<aside id="side-panel" aria-label="근거와 법령" hidden>
+<div class="side-heading"><h2 id="side-title">근거</h2><button id="side-close" type="button">닫기</button></div>
+<p id="side-question"></p><div id="side-content"></div></aside>
 </body>
 </html>
 
