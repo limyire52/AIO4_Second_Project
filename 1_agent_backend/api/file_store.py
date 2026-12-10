@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi import UploadFile
 
 ROOT = Path(__file__).resolve().parents[2]
-ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".docx"}
+ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".docx", ".xlsx", ".hwpx", ".hwp"}
 MAX_BYTES = 20 * 1024 * 1024
 FILE_ID = re.compile(r"^[0-9a-f]{32}$")
 RETENTION = timedelta(hours=24)
@@ -28,7 +28,7 @@ def upload_dir() -> Path:
 async def save_upload(file: UploadFile) -> tuple[str, Path, str]:
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
-        raise ValueError("PDF, PNG, JPG, JPEG, DOCX 파일만 업로드할 수 있습니다.")
+        raise ValueError("PDF·이미지·DOCX·XLSX·HWPX·HWP를 사용하세요. XLS는 XLSX로 저장해 주세요.")
     folder = upload_dir()
     file_id = uuid4().hex
     path = folder / f"{file_id}{suffix}"

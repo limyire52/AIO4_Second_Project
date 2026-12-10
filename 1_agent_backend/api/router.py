@@ -22,6 +22,7 @@ from .extraction_cache import save_extraction, delete_extraction
 from .document_preview import page_png, evidence_boxes
 from .review_store import create_review, remove_file_reviews
 from .session_store import create_session, load_session, update_session
+from .roster_analysis import local_roster_response
 
 contracts = import_module("1_agent_backend.schemas.contracts")
 graph = import_module("1_agent_backend.agent.graph")
@@ -80,7 +81,7 @@ async def upload_file(file: UploadFile = File(...)):
         (path.parent / f"{file_id}.meta.json").unlink(missing_ok=True)
         return contracts.FileUploadResponse(
             status="error", file_id="", filename=filename,
-            kind="unknown", pages=0, masked=False,
+            kind="unknown", pages=0, masked=False, error=checked.error or '문서 형식·손상·판독 환경을 확인하세요.',
         )
     # M1: upload extraction is reused by /v1/analyze after file hash verification.
     try:
@@ -104,6 +105,9 @@ def analyze(req: contracts.AnalyzeRequest):
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
+    local = local_roster_response(req.model_dump())
+    if local is not None:
+        return contracts.AnalyzeResponse.model_validate(local)
     started = perf_counter()
     result = graph.run_agent(req.model_dump())
     if result.get("missing_inputs"):
@@ -131,6 +135,9 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
 
     previous = payload.get("additional_note") or ""
     payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
+    local = local_roster_response(payload)
+    if local is not None:
+        return contracts.AnalyzeResponse.model_validate(local)
     result = graph.run_agent(payload)
     result["session_id"] = session_id
     update_session(session_id, payload, result.get("missing_inputs", []))
@@ -146,6 +153,14 @@ def analyze_stream(req: contracts.AnalyzeRequest):
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
+
+    local = local_roster_response(req.model_dump())
+    if local is not None:
+        def local_events():
+            yield json.dumps({'type': 'progress', 'stage': 'roster', 'status': 'completed',
+                              'message': '이름과 근무표는 서버 내부에서만 처리했습니다.'}, ensure_ascii=False)+'\n'
+            yield json.dumps({'type': 'result', 'data': contracts.AnalyzeResponse.model_validate(local).model_dump(mode='json')}, ensure_ascii=False)+'\n'
+        return StreamingResponse(local_events(), media_type='application/x-ndjson', headers={'Cache-Control': 'no-store'})
 
     def events():
         output = SimpleQueue()

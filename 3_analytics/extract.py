@@ -53,8 +53,8 @@ class DocumentData(BaseModel):
     warnings: list[str]
     contract_review: dict[str, Any] = Field(default_factory=dict)
     payslip_review: dict[str, Any] = Field(default_factory=dict)
-    source_format: Literal["pdf", "image", "docx"] = "pdf"
-    location_basis: Literal["pdf_page", "image", "docx_block"] = "pdf_page"
+    source_format: Literal["pdf", "image", "docx", "xlsx", "hwpx", "hwp"] = "pdf"
+    location_basis: Literal["pdf_page", "image", "docx_block", "office_block"] = "pdf_page"
     source_locations: list[dict[str, Any]] = Field(default_factory=list)
     reader_backend: str = "pymupdf"
     precision_suggestion: dict[str, Any] = Field(default_factory=dict)
@@ -156,14 +156,18 @@ def _mask_pages(texts: list[str]) -> list[str]:
 
 def _validate_file(path: Path) -> None:
     suffix = path.suffix.lower()
-    if suffix not in {".pdf", ".jpg", ".jpeg", ".png", ".docx"} or not path.is_file():
-        raise DocumentInputError("로컬 PDF·JPG·JPEG·PNG·DOCX 파일의 경로와 확장자를 확인해 주세요.")
+    if suffix not in {".pdf", ".jpg", ".jpeg", ".png", ".docx", ".xlsx", ".hwpx", ".hwp"} or not path.is_file():
+        raise DocumentInputError("PDF·이미지·DOCX·XLSX·HWPX·HWP를 사용하세요. XLS는 XLSX로 저장해 주세요.")
     if path.stat().st_size > MAX_BYTES:
         raise DocumentInputError("20MB 이하의 파일만 지원합니다.")
+    if suffix == '.hwp' and importlib.util.find_spec('olefile') is None:
+        raise DocumentInputError('HWP 읽기에는 requirements-office.txt의 olefile 설치가 필요합니다. HWPX/PDF로 저장해 업로드할 수도 있습니다.')
     if suffix != ".pdf":
         try:
             if suffix == ".docx":
                 _format_readers().validate_docx(path)
+            elif suffix in {'.xlsx', '.hwpx', '.hwp'}:
+                _format_readers().read_text_document(path)
             else:
                 _format_readers().validate_image(path)
         except Exception:
@@ -333,6 +337,9 @@ def _read_document(path, backend="rapidocr"):
     if suffix == ".docx":
         texts, methods, failures, locations = _format_readers().read_docx(path)
         return texts, methods, failures, "docx", "docx_block", locations, "native_docx"
+    if suffix in {'.xlsx', '.hwpx', '.hwp'}:
+        texts, methods, failures, locations = _format_readers().read_text_document(path)
+        return texts, methods, failures, suffix[1:], 'office_block', locations, 'native_'+suffix[1:]
     if backend == "granite":
         module = _granite_module()
         return module.read_pdf(path) if suffix == ".pdf" else module.read_image(path)
@@ -1550,10 +1557,10 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
                         legal_judgment_performed=False, automatic_calculation=False)
         work_log_errors.append('근무일지 구조화 일부 실패: 기존 facts는 보존했으며 원본 확인이 필요합니다.')
     conflict_warnings = _mark_amount_conflicts(facts)
-    if location_basis == "docx_block":
+    if location_basis in {"docx_block", "office_block"}:
         for fact in facts:
             fact.needs_review = True  # 표의 키-값 대응과 논리 위치를 원본에서 대조한다.
-    location_label = "블록" if location_basis == "docx_block" else "쪽"
+    location_label = "블록" if location_basis in {"docx_block", "office_block"} else "쪽"
     missing = [f"{i}{location_label}의 텍스트 확인 필요" for i, t in enumerate(masked, 1) if not t.strip()]
     if details.get('repeat_groups'):
         missing.append('동일 항목명·금액의 반복 행: 중복 지급인지 단순 재기재인지 원본 확인 필요. 자동 합산하지 않습니다.')
@@ -1587,6 +1594,8 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
         warnings.append("OCR 페이지의 금액·시간은 반드시 원본과 대조하세요.")
     if location_basis == "docx_block":
         warnings.append("DOCX의 pages·page는 인쇄 쪽수가 아닌 문단·표 행의 논리 블록 번호입니다. source_locations에서 위치를 확인하세요. 표의 셀 대응·병합은 원본 대조가 필요합니다.")
+    if location_basis == 'office_block':
+        warnings.append('엑셀·한글의 page는 인쇄 쪽수가 아닌 행·문단 블록 번호입니다. 그림·도형·표 셀 대응은 원본 대조가 필요합니다. 엑셀 수식 셀은 실행·계산에 사용하지 않습니다. HWP는 본문 텍스트만 읽습니다.')
     if reader_backend == "granite_docling":
         warnings.append("Granite의 raw_text·표·위치는 모델 인식 결과이며 실제 원문 전사·정확도를 보증하지 않습니다. 수치와 구조를 원본 대조하세요.")
     reviews,suggestion,check_errors = _safe_document_checks(masked,methods,kind,failures,facts,

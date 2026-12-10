@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const state = { selectedFiles: [], uploaded: [], request: null, sessionId: null, busy: false, preview: null, previewUrl: null, previewSeq: 0 };
-const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx"]);
+const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx", "xlsx", "hwpx", "hwp"]);
 const maxFileCount = 5;
 const maxFileBytes = 20 * 1024 * 1024;
 const progressStepIntervalMs = 2000;
@@ -138,7 +138,7 @@ function defaultDate() {
 }
 function validateFile(file) {
   const extension = file.name.split(".").pop().toLowerCase();
-  if (!supported.has(extension)) throw new Error("PDF, PNG, JPG, JPEG, DOCX 파일만 첨부할 수 있습니다.");
+  if (!supported.has(extension)) throw new Error("PDF·이미지·DOCX·XLSX·HWPX·HWP를 첨부하세요. XLS는 XLSX로 저장해 주세요.");
   if (file.size === 0) throw new Error("빈 파일은 업로드할 수 없습니다.");
   if (file.size > maxFileBytes) throw new Error("파일은 각각 20MB 이하여야 합니다.");
 }
@@ -171,6 +171,7 @@ function addFiles(files) {
         throw new Error("최대 " + maxFileCount + "개까지 첨부할 수 있습니다.");
       }
       state.selectedFiles.push(file);
+      if (file.name.toLowerCase().endsWith('.xlsx')) $("roster-options").open = true;
     } catch (error) {
       errors.append(element("li", "", file.name + " — " + errorMessage(error)));
     }
@@ -211,7 +212,7 @@ async function uploadFile(file) {
   form.append("file", file, file.name);
   const result = await api("/v1/files", { method: "POST", body: form });
   if (result.status !== "success" || !result.file_id || !result.access_token || !result.masked) {
-    throw new Error(file.name + " 파일 처리에 실패했습니다.");
+    throw new Error(result.error || file.name + " 파일 처리에 실패했습니다.");
   }
   return result;
 }
@@ -220,13 +221,29 @@ function makeRequest() {
   if (!question) throw new Error("질문을 입력해 주세요.");
   const referenceDate = $("reference-date").value;
   if (!referenceDate) throw new Error("법령 기준일을 선택해 주세요.");
+  const payroll = state.selectedFiles.some((file) => file.name.toLowerCase().endsWith('.xlsx')) ? rosterSettings() : null;
   return {
     question, categories: selectedCategories(),
     additional_note: $("additional-note").value.trim() || null,
     file_ids: state.uploaded.map((item) => item.file_id),
     file_access_tokens: Object.fromEntries(state.uploaded.map((item) => [item.file_id, item.access_token])),
-    confirmed_inputs: {}, reference_date: referenceDate, review_id: null
+    confirmed_inputs: {}, reference_date: referenceDate, review_id: null, payroll
   };
+}
+function rosterSettings() {
+  const weekly = {};
+  for (const line of $("roster-weekly").value.split(/[\n,]+/).map((v) => v.trim()).filter(Boolean)) {
+    const match = /^(\d{4}-\d{2}-\d{2})\s*=\s*(\d+(?:\.\d+)?)$/.exec(line);
+    if (!match || Object.hasOwn(weekly, match[1])) throw new Error("주휴 시간은 중복 없이 YYYY-MM-DD=시간 형식으로 입력하세요.");
+    weekly[match[1]] = match[2];
+  }
+  return { worker_name: $("worker-name").value.trim(), hourly_wage: $("roster-wage").value.trim(),
+    record_type: $("roster-type").value, inputs_confirmed: $("roster-confirm").checked,
+    premium_applies: $("roster-premium").value === "" ? null : $("roster-premium").value === "yes",
+    holiday_dates: $("roster-holidays").value.split(/[\s,]+/).filter(Boolean),
+    holidays_confirmed: $("roster-holiday-confirm").checked, overnight_confirmed: $("roster-overnight").checked,
+    weekly_paid_hours: weekly, other_paid_hours: $("roster-paid").value.trim() || "0",
+    paid_hours_confirmed: $("roster-paid-confirm").checked };
 }
 async function cleanupUploads() {
   const uploads = state.uploaded.splice(0);
@@ -331,6 +348,8 @@ async function analyze(event) {
   }
 }
 function renderFailure(message) {
+  $("roster-result").hidden = true;
+  clear($("roster-result"));
   clearPreview();
   $("progress").hidden = true;
   $("results").hidden = false;
@@ -399,7 +418,7 @@ async function openPreview(fileId, page, rawText = "") {
   document.body.classList.add("preview-open");
   $("preview-stage").hidden = true;
   clear($("preview-marks"));
-  const docx = file.filename.toLowerCase().endsWith(".docx");
+  const docx = /\.(docx|xlsx|hwpx|hwp)$/i.test(file.filename);
   text("preview-title", file.filename + (docx ? " · 추출 내용 이미지" : " · 원본 이미지"));
   text("preview-page", (docx ? "블록 " : "") + page + " / " + (file.pages || 1) + (docx ? "" : "쪽"));
   $("preview-prev").disabled = page <= 1;
@@ -417,7 +436,7 @@ async function openPreview(fileId, page, rawText = "") {
     $("preview-image").src = objectUrl;
     $("preview-stage").hidden = false;
     text("preview-status", rawText ? "근거 위치를 확인하는 중입니다."
-      : (docx ? "DOCX 추출 내용을 이미지로 표시했습니다. 원본 서식과 다를 수 있습니다." : "원본 쪽을 표시했습니다."));
+      : (docx ? "문서 추출 내용을 이미지로 표시했습니다. 원본 서식과 다를 수 있습니다." : "원본 쪽을 표시했습니다."));
     if (!rawText) return;
     const location = await fetch("/v1/files/" + encodeURIComponent(fileId) + "/locations/" + page, {
       method: "POST", headers: { "X-M1-File-Token": file.access_token, "Content-Type": "application/json" },
@@ -444,7 +463,7 @@ async function openPreview(fileId, page, rawText = "") {
         (box.y + box.height / 2) * stage.clientHeight - viewport.clientHeight / 2);
     }
     text("preview-status", data.matched ? (docx
-      ? "근거가 있는 DOCX 추출 블록을 표시했습니다. 원본 서식과 대조해 주세요."
+      ? "근거가 있는 문서 추출 블록을 표시했습니다. 원본 서식과 대조해 주세요."
       : "일치하는 원문 위치를 표시했습니다. OCR 결과를 원본과 대조해 주세요.")
       : "정확히 일치하는 위치를 찾지 못해 해당 부분의 이미지만 표시했습니다.");
   } catch (error) {
@@ -459,21 +478,15 @@ function renderMissingInputs(values) {
   $("missing-empty").hidden = items.length > 0;
 }
 function renderResult(result) {
-  // M1 스트리밍 응답의 세션 ID로 같은 질문과 문서를 다시 분석한다.
   state.sessionId = result.session_id || state.sessionId;
-  $("progress-animation").hidden = true;
-  $("progress-message").hidden = true;
-  text("progress-title", "AI 문서 분석 진행 내역");
-  if (result.status === "completed" || result.status === "partial") {
-    $("progress-steps").replaceChildren(element("li", "analysis-complete", "문서 분석이 완료되었습니다."));
-    $("progress-confirm").hidden = false;
-  }
+  renderRoster(result.payroll);
+  $("progress").hidden = true;
   $("results").hidden = false;
   const banner = $("result-state");
   banner.dataset.state = result.status || "partial";
   banner.textContent = (assessmentText[result.overall_assessment] || "") + " " +
     (statusText[result.status] || "분석 응답을 확인해 주세요.");
-  text("result-question", state.request?.question || $("question").value.trim());
+  text("result-question", result.payroll ? "이름은 서버 내부에서 선택에만 사용했습니다." : state.request?.question || $("question").value.trim());
   const resultFiles = $("result-files");
   clear(resultFiles);
   state.uploaded.forEach((file) => {
@@ -592,6 +605,32 @@ function renderIssueWorkspace(result) {
     card.append(actions);
     summaries.append(card);
   });
+}
+function renderRoster(payroll) {
+  const panel = $("roster-result");
+  clear(panel);
+  panel.hidden = !payroll;
+  if (!payroll) return;
+  panel.append(element("h3", "", "선택한 근무자 · " + (payroll.worker_id || "선택 필요")));
+  panel.append(element("p", "", "외부 LLM 전송 없음 · " + (payroll.record_type === "actual" ? "실제 기록 기준 조건부 예상액" : "예정 근무표 기준 예상액")));
+  if (payroll.expected_amount != null) panel.append(element("h4", "", "세전 예상 합계: " + formatNumber(payroll.expected_amount)));
+  const labels = { base: "순근무시간 기본분", overtime: "연장 가산분", night: "야간 가산분", holiday: "휴일 가산분", weekly_paid: "확인한 주휴분", other_paid: "확인한 기타 유급휴일분" };
+  for (const [key, value] of Object.entries(payroll.components || {})) panel.append(element("p", "", (labels[key] || key) + ": " + value + "원"));
+  if (payroll.minutes) panel.append(element("p", "", "순근무 " + payroll.minutes.work + "분 · 연장 " + payroll.minutes.overtime + "분 · 야간 " + payroll.minutes.night + "분"));
+  const table = element("table", "");
+  const header = element("tr", "");
+  ["날짜", "출근", "퇴근", "순근무(분)", "야간(분)", "휴일"].forEach((v) => header.append(element("th", "", v)));
+  table.append(header);
+  for (const record of payroll.records || []) {
+    const row = element("tr", "");
+    [record.date, record.off ? "휴무" : record.check_in, record.off ? "—" : (record.check_out_day_offset ? "익일 " : "") + record.check_out,
+      record.work_minutes, record.night_minutes, record.holiday ? "확인된 휴일" : ""].forEach((v) => row.append(element("td", "", v)));
+    table.append(row);
+  }
+  const tableWrap = element("div", "roster-table-wrap");
+  tableWrap.append(table);
+  panel.append(tableWrap);
+  (payroll.assumptions || []).forEach((v) => panel.append(element("p", "quiet", v)));
 }
 function renderCalculations(calculations) {
   const list = $("calculation-list");
@@ -851,6 +890,8 @@ async function newQuestion() {
   renderSelectedFiles();
   clear($("file-errors"));
   $("analysis-form").reset();
+  clear($("roster-result"));
+  $("roster-result").hidden = true;
   $("reference-date").value = defaultDate();
   $("results").hidden = true;
   $("progress").hidden = true;

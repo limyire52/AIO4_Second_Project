@@ -17,6 +17,15 @@ MAX_DOCX_BLOCKS = 2000
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
+def read_text_document(path):
+    """Shared extraction/preview dispatch for non-paginated office documents."""
+    if path.suffix.lower() == '.docx':
+        return read_docx(path)
+    from importlib import import_module
+    texts, methods, failures, locations, _ = import_module('3_analytics.office_readers').read_office(path)
+    return texts, methods, failures, locations
+
+
 def validate_image(path: Path):
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
