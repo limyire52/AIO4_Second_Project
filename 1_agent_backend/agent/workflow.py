@@ -16,6 +16,7 @@ from .tools import get_registered_tools
 from .action_planner import choose_action
 from .reference_guidance import verified_guidance
 from .document_context import select_context, legal_search_terms, whole_document_terms, clarification_answered
+from .weekly_wage_intent import detect as detect_weekly_wage, assess as assess_weekly_wage
 
 # 설계 참고 (코드 복사 없음):
 # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
@@ -46,6 +47,9 @@ class WorkflowState(TypedDict, total=False):
     decisions: list[dict[str, str]]
     question_purpose: str
     document_context: list[dict[str, Any]]
+    skill_context: dict[str, Any]
+    mcp_lookup: dict[str, Any]
+    request_intent: dict[str, Any] | None
 
 
 def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
@@ -96,7 +100,23 @@ def _understand(state: WorkflowState) -> dict[str, Any]:
         state["response"]["status"] = "needs_input"
         return {"question_purpose": "", "valid_issues": False, "last_action": "understand",
                 "response": state["response"]}
-    return {"question_purpose": question, "last_action": "understand"}
+    # 현장어 스킬은 M2와 같은 로컬 사전을 사용하며, 일치한 표현이 있을 때만 선택한다.
+    skill_context = {}
+    skill_tool = state.get("tools", {}).get("retrieve_workplace_skill")
+    if skill_tool is not None:
+        try:
+            found = skill_tool(question, state["payload"].get("reference_date", ""))
+            if found.get("status") == "success" and isinstance(found.get("data"), dict):
+                skill_context = found["data"]
+        except (TypeError, ValueError, OSError) as exc:
+            logger.warning("현장 용어 자료 조회 실패: type=%s", type(exc).__name__)
+    observations = [*state.get("observations", [])]
+    if skill_context.get("matches"):
+        observations.append({"tool": "retrieve_workplace_skill", "status": "success"})
+    request_intent = detect_weekly_wage(question, state["payload"].get("additional_note"))
+    return {"question_purpose": question, "request_intent": request_intent,
+            "skill_context": skill_context,
+            "observations": observations, "last_action": "understand"}
 
 
 def _documents(state: WorkflowState) -> dict[str, Any]:
@@ -114,7 +134,12 @@ def _documents(state: WorkflowState) -> dict[str, Any]:
         return {"documents": {}, "response": response, "valid_issues": False,
                 "last_action": "documents", "observations": [{"tool": "extract_document_facts", "status": "error"}]}
     _emit(state, "documents", "completed", "문서에서 확인할 사실을 정리했습니다.")
-    context = select_context(state.get("question_purpose", ""), documents)
+    if state.get("request_intent"):
+        # M3의 사람별 근무 행이 없으면 총임금과 시간을 추정하지 않는다.
+        assess_weekly_wage(state["request_intent"], documents, response, bool(payload.get("file_ids")))
+        context = []
+    else:
+        context = select_context(state.get("question_purpose", ""), documents)
     return {"documents": documents, "document_context": context,
             "response": response, "valid_issues": True,
             "last_action": "documents", "observations": [{"tool": "extract_document_facts",
@@ -130,7 +155,9 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
     plan = law.data.get("analytics_plan") if law is not None and isinstance(law.data, dict) else None
     has_plan = isinstance(plan, dict) and bool(plan.get("calculations"))
     reviewed = bool(state.get("reviewed"))
-    if not state.get("tools") or state.get("valid_issues") is False:
+    if state.get("request_intent"):
+        options, fallback = ["finish"], "finish"
+    elif not state.get("tools") or state.get("valid_issues") is False:
         options, fallback = ["finish"], "finish"
     elif last == "documents" and state["payload"].get("file_ids") and not state.get("documents"):
         state["response"]["status"] = ("failed" if any(
@@ -208,6 +235,11 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
                       else legal_search_terms(context))
     if document_terms:
         search_issue += "\n계약서 확인 용어: " + " ".join(document_terms)
+    # 스킬에서 실제로 일치한 현장 표현의 법률 검색어만 추가한다.
+    skill_terms = [term for match in state.get("skill_context", {}).get("matches", [])
+                   for term in match.get("search_terms", []) if isinstance(term, str)]
+    if skill_terms:
+        search_issue += "\n현장 용어 대응 검색어: " + " ".join(dict.fromkeys(skill_terms))[:200]
     attempts = state.get("law_attempts", 0) + 1
     if attempts > 1:
         search_issue += "\n관련 법령 재확인: " + " ".join(topics or payload.get("categories") or ["근로기준법"])
@@ -415,6 +447,33 @@ def _reference(state: WorkflowState) -> dict[str, Any]:
                              {"tool": "search_reference_guidance", "status": status}]}
 
 
+def _mcp(state: WorkflowState) -> dict[str, Any]:
+    """M2가 검증한 조문만 MCP 원문으로 추가 조회한다. 실패해도 M2 근거는 유지한다."""
+    # 주입된 테스트/Mock Tool 경로에서는 실제 외부 MCP 프로세스를 실행하지 않는다.
+    if state.get("registered_tools") is not None:
+        return {"last_action": "mcp"}
+    question = state.get("question_purpose", "")
+    if not (state.get("skill_context", {}).get("matches") or
+            any(word in question for word in ("원문", "조문", "법령", "법률", "근거"))):
+        return {"last_action": "mcp"}
+    lookup = state.get("tools", {}).get("lookup_law_with_mcp")
+    refs = [ref for item in state["response"].get("summary_items", [])
+            for ref in item.get("law_refs", []) if ref.get("verified") == "verified"]
+    if lookup is None or not refs:
+        return {"last_action": "mcp"}
+    ref = refs[0]
+    try:
+        result = lookup(ref["law"], ref["article"],
+                        state["payload"].get("reference_date", ""))
+        status = result.get("status", "error")
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        logger.warning("MCP 보충 조회 실패: type=%s", type(exc).__name__)
+        status, result = "error", {}
+    return {"mcp_lookup": result.get("data", {}) if status == "success" else {},
+            "last_action": "mcp", "observations": [*state.get("observations", []),
+                                                 {"tool": "lookup_law_with_mcp", "status": status}]}
+
+
 def _answer(state: WorkflowState) -> dict[str, Any]:
     """M1: 확인된 법령과 문서 사실만으로 질문에 직접 답하고 참고 자료를 구분한다."""
     response = state["response"]
@@ -435,6 +494,8 @@ def _answer(state: WorkflowState) -> dict[str, Any]:
         response["answer"] = "질문에 답할 법령 근거를 확인하지 못했습니다. 추가 사실이나 조회 조건을 확인해 주세요."
     else:
         response["answer"] = "질문하신 내용에 대해 확인된 근거는 다음과 같습니다. " + " ".join(parts)
+        if state.get("mcp_lookup", {}).get("provider") == "korean-law-mcp":
+            response["answer"] += " Korean Law MCP에서 해당 조문 원문도 보충 조회했습니다."
         if response.get("missing_inputs"):
             response["answer"] += " 추가 확인이 필요한 사항: " + " ".join(response["missing_inputs"])
         if response.get("reference_guidance"):
@@ -477,7 +538,7 @@ def build_workflow():
     for name, node in (("prepare", _prepare), ("understand", _understand), ("documents", _documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
                        ("explain", _explain), ("match", _match),
-                       ("reference", _reference), ("answer", _answer),
+                       ("reference", _reference), ("mcp", _mcp), ("answer", _answer),
                        ("validate", _validate), ("finish", _finish)):
         builder.add_node(name, node)
     builder.add_edge(START, "prepare")
@@ -493,7 +554,8 @@ def build_workflow():
     builder.add_edge("calculate", "decide")
     builder.add_edge("explain", "match")
     builder.add_edge("match", "reference")
-    builder.add_edge("reference", "answer")
+    builder.add_edge("reference", "mcp")
+    builder.add_edge("mcp", "answer")
     builder.add_edge("answer", "validate")
     builder.add_edge("validate", "finish")
     builder.add_edge("finish", END)

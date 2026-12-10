@@ -36,6 +36,7 @@ def get_registered_tools() -> dict[str, Any]:
     # M1 패키지 모듈은 정상 import해 dataclass가 sys.modules를 참조할 수 있게 한다.
     mapping = import_module("1_agent_backend.agent.term_mapping")
     guidance = import_module("1_agent_backend.agent.reference_guidance")
+    knowledge = import_module("1_agent_backend.agent.external_knowledge")
     
 
     return {
@@ -53,4 +54,7 @@ def get_registered_tools() -> dict[str, Any]:
         "map_law_issue": mapping.map_law_issue,
         "map_document_facts": mapping.map_document_facts,
         "search_reference_guidance": guidance.search_reference_guidance,
+        # M1 전용: 현장어 자료는 로컬에서, MCP는 설치된 경우에만 보충 조회한다.
+        "retrieve_workplace_skill": knowledge.retrieve_workplace_skill,
+        "lookup_law_with_mcp": knowledge.lookup_law_with_mcp,
     }
