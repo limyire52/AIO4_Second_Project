@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>근로기준법.zip</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<link rel="stylesheet" href="./styles.css?v=result-heading-spacing">
-<script src="./app.js?v=smooth-menu-navigation" defer></script>
+<link rel="stylesheet" href="./styles.css?v=preview-modal-1">
+<script src="./app.js?v=preview-modal-1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 <header class="site-header"><div class="header-inner">
   <a class="brand" href="#start" aria-label="근로기준법.zip">
-    <span class="brand-icon" aria-hidden="true"></span><span class="brand-wordmark" aria-hidden="true"></span>
+    <span class="brand-wordmark" aria-hidden="true"></span>
   </a>
   <nav aria-label="주 메뉴"><a id="question-link" href="#start">질문하기</a><a id="results-link" href="#results">분석 결과</a><a href="#lookup">법령·판례</a></nav>
 </div></header>
@@ -76,29 +76,51 @@
   <p class="hero-disclaimer">자동 판독한 문서의 수치와 개인정보 가림은 원본 확인이 필요합니다.</p>
 </section>
 <section id="progress" class="wrap stage-view" hidden aria-labelledby="progress-title">
-  <span class="eyebrow">분석 진행</span><h2 id="progress-title">문서를 살펴보고 있습니다</h2>
+  <h2 id="progress-title">AI가 문서를 살펴보고 있습니다</h2>
   <div class="processing-layout">
     <div class="processing-document"><div id="progress-icon" class="document-icon" aria-hidden="true">문서</div><h3>첨부 문서</h3><div id="progress-files"></div><p>업로드된 문서는 자동으로 판독·가림 처리됩니다. 원본 확인은 별도로 필요합니다.</p></div>
-    <div class="processing-status"><div class="pulse-icon" aria-hidden="true"><span></span><span></span><span></span></div><ol id="progress-steps" aria-live="polite"></ol><p id="progress-message">파일 업로드를 준비하고 있습니다.</p></div>
+    <div class="processing-status"><div id="progress-animation" class="pulse-icon" aria-hidden="true"><span></span><span></span><span></span></div><ul id="progress-steps" role="list" aria-live="polite"></ul><p id="progress-message" role="status">파일 업로드를 준비하고 있습니다.</p><button id="progress-confirm" class="primary-button" type="button" aria-controls="results" hidden>확인하기</button></div>
   </div>
 </section>
 <section id="results" class="wrap results-section" hidden aria-labelledby="result-title">
-  <div class="section-heading"><div><h2 id="result-title">확인한 내용과 근거</h2></div><button id="new-question" class="text-button" type="button">새 질문하기 ↗</button></div>
-  <div id="result-state" class="state-banner" role="status"></div>
-  <section id="roster-result" class="panel" hidden aria-label="개인별 근무표 계산"></section>
-  <div class="result-grid">
-    <aside class="panel law-panel"><h3>관계 법령</h3><div id="law-ref-list" class="stack"></div></aside>
-    <div class="panel summary-panel"><h3>확인한 내용</h3><div id="summary-list" class="stack"></div><div id="missing-panel" class="missing-panel" hidden><h4>추가 확인이 필요합니다</h4><ul id="missing-list"></ul></div><div id="calculation-panel" hidden><h4>검증된 계산 결과</h4><div id="calculation-list" class="stack"></div></div></div>
-    <aside class="panel evidence-panel"><h3>질문과 문서의 해당 부분</h3><p id="result-question" class="question-quote"></p><div id="result-files"></div><div id="evidence-list" class="stack"></div><p class="quiet">근거 카드를 누르면 원본의 해당 쪽을 확인할 수 있습니다. 자동 위치 표시가 불확실하면 쪽만 표시합니다.</p></aside>
+  <div class="section-heading">
+    <h2 id="result-title" tabindex="-1">AI가 확인한 내용과 근거</h2>
+    <button id="new-question" class="text-button" type="button">새 질문하기 ↗</button>
+    <p id="result-state" role="status"></p>
   </div>
-  <section id="preview-panel" class="panel preview-panel" hidden aria-label="첨부 문서 이미지">
-    <div class="preview-heading"><h3 id="preview-title">첨부 문서 이미지</h3><div><button id="preview-prev" class="text-button" type="button">이전</button><span id="preview-page"></span><button id="preview-next" class="text-button" type="button">다음</button></div></div>
-    <p id="preview-status" class="quiet" role="status"></p>
-    <div id="preview-viewport" class="preview-viewport"><div id="preview-stage" class="preview-stage" hidden><img id="preview-image" alt="첨부 문서의 이미지"><div id="preview-marks" class="preview-marks" aria-hidden="true"></div></div></div>
-    <p class="quiet">PDF·사진은 원본 이미지입니다. DOCX·엑셀·한글은 추출 문단·표 행을 재구성한 이미지로 원본 서식과 다릅니다. 엑셀 이름은 가려서 표시합니다.</p>
-  </section>
+  <div class="result-grid">
+    <aside class="panel law-panel"><h3>관련 법령</h3><p id="law-panel-hint" class="quiet">분석 항목의 ‘관련법령 보기’를 누르세요.</p><div id="law-ref-list" class="stack"></div></aside>
+    <div class="panel summary-panel">
+      <h3>AI 분석 확인 결과</h3>
+      <div id="summary-tab-panel">
+        <div id="summary-list" class="stack"></div>
+      </div>
+      <details id="missing-panel" class="missing-panel" hidden><summary>추가 확인 항목 보기</summary>
+        <div id="missing-content" hidden>
+          <ul id="missing-list"></ul>
+        </div>
+        <p id="missing-empty" class="quiet">추가로 확인할 항목이 없습니다.</p>
+      </details>
+      <form id="followup-form" class="followup-form" hidden>
+        <label for="followup-answer">추가 확인 항목에 답변하기</label>
+        <textarea id="followup-answer" rows="3" maxlength="2000" required placeholder="확인한 근무시간, 급여 조건 등을 적어 주세요."></textarea>
+        <button id="followup-submit" class="primary-button" type="submit">답변하고 분석 이어가기</button>
+        <p id="followup-error" role="alert"></p>
+      </form>
+      <div id="followup-history" class="followup-history" aria-live="polite"></div>
+      <div id="calculation-panel" hidden><div id="calculation-list" class="stack"></div></div>
+    </div>
+    <aside id="evidence-panel" class="panel evidence-panel"><h3>문서·질문 근거</h3><p id="evidence-panel-hint" class="quiet">분석 항목의 ‘근거 보기’를 누르세요.</p><div id="evidence-list" class="stack"></div><p id="result-question" class="question-quote" hidden></p><div id="result-files" hidden></div>
+    </aside>
+  </div>
   <details id="document-details" class="details-panel"><summary>문서에서 추출한 사실·기재 점검 보기</summary><div id="document-list"></div></details>
 </section>
+<dialog id="preview-panel" class="preview-panel" aria-labelledby="preview-title">
+  <div class="preview-heading"><h3 id="preview-title">첨부 문서 이미지</h3><div><button id="preview-prev" class="text-button" type="button">이전</button><span id="preview-page"></span><button id="preview-next" class="text-button" type="button">다음</button><button id="preview-close" class="preview-close" type="button" aria-label="원문 보기 닫기">× 닫기</button></div></div>
+  <p id="preview-status" class="quiet" role="status"></p>
+  <div id="preview-viewport" class="preview-viewport"><div id="preview-stage" class="preview-stage" hidden><img id="preview-image" alt="첨부 문서의 이미지"><div id="preview-marks" class="preview-marks" aria-hidden="true"></div></div></div>
+  <p class="quiet">PDF·사진은 원본 이미지입니다. DOCX는 추출 문단·표 행으로 재구성한 이미지이며 원본 서식과 다를 수 있습니다.</p>
+</dialog>
 <section id="lookup" class="wrap lookup-section" aria-labelledby="lookup-title">
   <div class="section-heading"><div><h2 id="lookup-title">법령·판례 검색</h2></div></div>
   <form id="lookup-form" class="lookup-form"><label for="lookup-query">검색어</label><input id="lookup-query" required placeholder="예: 연장근로수당"><label for="lookup-date">법령 기준일</label><input id="lookup-date" type="date" required><button class="secondary-button" type="submit">법령·판례 조회</button></form>

@@ -34,7 +34,7 @@ def choose_action(options: list[Action], *, law_status: Literal["none", "success
             from openai import OpenAI
             client = OpenAI(timeout=4.0, max_retries=0)
         result = client.responses.parse(
-            model=os.getenv("M1_PLANNER_MODEL", os.getenv("OPENAI_MODEL", "gpt-6-sol")),
+            model=os.getenv("M1_PLANNER_MODEL", os.getenv("OPENAI_MODEL", "gpt-6.2-sol")),
             instructions=(
                 "options에 있는 다음 action만 선택하세요. 법령 결과가 empty이고 재시도 가능하면 laws를 우선하세요. "
                 "has_plan=true일 때 calculate를 선택할 수 있습니다. reviewed=false이면 계산 Tool은 부족한 승인·입력만 확인합니다. "

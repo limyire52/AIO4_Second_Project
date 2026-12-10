@@ -1,13 +1,14 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { selectedFiles: [], uploaded: [], request: null, busy: false, preview: null, previewUrl: null, previewSeq: 0 };
-const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx", "xlsx", "hwpx", "hwp"]);
+const state = { selectedFiles: [], uploaded: [], request: null, sessionId: null, busy: false, preview: null, previewUrl: null, previewSeq: 0 };
+const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx"]);
 const maxFileCount = 5;
 const maxFileBytes = 20 * 1024 * 1024;
+const progressStepIntervalMs = 2000;
 const statusText = {
   completed: "분석이 완료됐습니다. 문서 수치와 적용 조건은 원본으로 확인해 주세요.",
-  partial: "일부만 확인됐습니다. 아래 추가 확인 항목을 살펴보세요.",
+  partial: "일부만 확인됐습니다. ‘추가 확인’ 탭을 살펴보세요.",
   needs_input: "분석에 필요한 입력이 더 있습니다.",
   out_of_scope: "현재 제공 범위에서 확인할 결과가 없습니다.",
   failed: "분석에 실패했습니다. 요청 또는 서버 상태를 확인해 주세요."
@@ -125,6 +126,8 @@ function setBusy(value) {
   $("analyze-button").disabled = value;
   $("files").disabled = value;
   $("question").readOnly = value;
+  $("followup-submit").disabled = value;
+  $("followup-answer").readOnly = value;
 }
 function defaultDate() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -179,26 +182,30 @@ function addFiles(files) {
 function selectedCategories() {
   return Array.from(document.querySelectorAll('input[name="category"]:checked')).map((node) => node.value);
 }
-function showProgress(step, filename) {
-  $("progress").hidden = false;
+function showProgress() {
+  const progress = $("progress");
+  progress.hidden = false;
+  $("progress-animation").hidden = false;
+  $("progress-message").hidden = false;
+  $("progress-confirm").hidden = true;
   $("results").hidden = true;
+  text("progress-title", "AI가 문서를 살펴보고 있습니다");
   text("results-link-message", "");
   const files = $("progress-files");
-  text("progress-icon", filename ? filename.split(".").pop().toUpperCase() : "문서");
+  const firstFile = state.selectedFiles[0];
+  text("progress-icon", firstFile ? firstFile.name.split(".").pop().toUpperCase() : "문서");
   clear(files);
   state.selectedFiles.forEach((file) => files.append(element("div", "result-file", file.name)));
   if (!state.selectedFiles.length) appendMessage(files, "첨부 문서 없음 · 질문으로 분석합니다.");
   const steps = $("progress-steps");
   clear(steps);
-  const labels = state.selectedFiles.length ? ["파일 업로드·판독"] : [];
-  labels.forEach((label, index) => {
-    const item = element("li", index < step ? "done" : index === step ? "active" : "", label);
-    steps.append(item);
-  });
-  text("progress-message", filename
-    ? filename + " 업로드·판독 응답을 기다리는 중입니다."
+  const uploadStep = firstFile ? element("li", "active", "파일 업로드·판독") : null;
+  if (uploadStep) steps.append(uploadStep);
+  text("progress-message", firstFile
+    ? firstFile.name + " 업로드·판독 응답을 기다리는 중입니다."
     : "분석 단계를 확인하고 있습니다.");
-  $("progress").scrollIntoView({ behavior: "smooth", block: "start" });
+  progress.scrollIntoView({ block: "start" });
+  return uploadStep;
 }
 async function uploadFile(file) {
   const form = new FormData();
@@ -246,22 +253,31 @@ async function cleanupUploads() {
 }
 // Streaming reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
 // Show only server-approved progress labels; never show model reasoning or document contents.
-function renderProgressEvent(event) {
-  if (event.type !== "progress" || !["running", "completed", "failed"].includes(event.status)) return;
-  if (typeof event.message !== "string" || !event.message) return;
+async function renderProgressEvent(event, lastStepShownAt) {
+  if (!["running", "completed", "failed"].includes(event.status)) return lastStepShownAt;
+  if (typeof event.message !== "string" || !event.message) return lastStepShownAt;
   const list = $("progress-steps");
-  let item = event.status === "running" ? null :
-    [...list.children].reverse().find((node) => node.dataset.stage === event.stage && node.classList.contains("active"));
-  if (!item) {
-    item = element("li", "", "");
-    item.dataset.stage = event.stage || "step";
-    list.append(item);
+  const current = list.firstElementChild;
+  const updatesCurrent = current && event.status !== "running" && current.dataset.stage === event.stage &&
+    current.classList.contains("active");
+  if (!updatesCurrent) {
+    if (lastStepShownAt !== null) {
+      const remaining = Math.ceil(progressStepIntervalMs - (performance.now() - lastStepShownAt));
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    }
   }
+  const item = updatesCurrent ? current : element("li", "", "");
   item.className = event.status === "running" ? "active" : event.status === "completed" ? "done" : "error";
   item.textContent = event.message;
-  text("progress-message", event.message);
+  if (!updatesCurrent) {
+    item.dataset.stage = event.stage || "step";
+    list.replaceChildren(item);
+    lastStepShownAt = performance.now();
+  }
+  $("progress-message").hidden = true;
+  return lastStepShownAt;
 }
-async function streamAnalysis(request) {
+async function streamAnalysis(request, lastStepShownAt) {
   const response = await fetch("/v1/analyze/stream", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request), cache: "no-store"
@@ -275,10 +291,10 @@ async function streamAnalysis(request) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = "", result = null;
-  function consume(line) {
+  async function consume(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
-    if (event.type === "progress") renderProgressEvent(event);
+    if (event.type === "progress") lastStepShownAt = await renderProgressEvent(event, lastStepShownAt);
     else if (event.type === "result") result = event.data;
     else if (event.type === "error") throw new Error(event.message || "분석에 실패했습니다.");
   }
@@ -289,12 +305,12 @@ async function streamAnalysis(request) {
       if (pending.length > 4_000_000) throw new Error("분석 응답이 너무 큽니다.");
       let newline;
       while ((newline = pending.indexOf("\n")) >= 0) {
-        consume(pending.slice(0, newline));
+        await consume(pending.slice(0, newline));
         pending = pending.slice(newline + 1);
       }
       if (done) break;
     }
-    consume(pending);
+    await consume(pending);
   } finally {
     reader.releaseLock();
   }
@@ -308,14 +324,18 @@ async function analyze(event) {
   await cleanupUploads();
   try {
     makeRequest();
-    showProgress(0, state.selectedFiles[0]?.name);
+    const uploadStep = showProgress();
+    const lastStepShownAt = uploadStep ? performance.now() : null;
     for (const file of state.selectedFiles) {
       text("progress-message", file.name + " 업로드·판독 응답을 기다리는 중입니다.");
       state.uploaded.push(await uploadFile(file));
     }
-    showProgress(state.selectedFiles.length ? 1 : 0);
+    if (uploadStep) uploadStep.className = "done";
+    text("progress-message", "분석 단계를 확인하고 있습니다.");
     state.request = makeRequest();
-    const result = await streamAnalysis(state.request);
+    state.sessionId = null;
+    clear($("followup-history"));
+    const result = await streamAnalysis(state.request, lastStepShownAt);
     renderResult(result);
   } catch (error) {
     const message = errorMessage(error);
@@ -337,8 +357,8 @@ function renderFailure(message) {
   banner.dataset.state = "failed";
   banner.textContent = message;
   text("result-question", $("question").value.trim());
-  ["result-files", "summary-list", "missing-list", "calculation-list", "evidence-list", "law-ref-list", "document-list"].forEach((id) => clear($(id)));
-  $("missing-panel").hidden = true;
+  ["result-files", "summary-list", "calculation-list", "evidence-list", "law-ref-list", "document-list"].forEach((id) => clear($(id)));
+  renderMissingInputs([]);
   $("calculation-panel").hidden = true;
   $("document-details").hidden = true;
   $("results").scrollIntoView({ behavior: "smooth" });
@@ -358,7 +378,7 @@ function previewButton(fileId, page, rawText) {
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();
-    openPreview(fileId, Number(page) || 1, rawText || "", true);
+    openPreview(fileId, Number(page) || 1, rawText || "");
   });
   return button;
 }
@@ -367,7 +387,8 @@ function clearPreview() {
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = null;
   state.preview = null;
-  $("preview-panel").hidden = true;
+  if ($("preview-panel").open) $("preview-panel").close();
+  document.body.classList.remove("preview-open");
   $("preview-stage").hidden = true;
   $("preview-image").removeAttribute("src");
   clear($("preview-marks"));
@@ -385,14 +406,16 @@ function firstDocumentEvidence(result) {
   }
   return null;
 }
-async function openPreview(fileId, page, rawText = "", scroll = false) {
+async function openPreview(fileId, page, rawText = "") {
   const file = state.uploaded.find((item) => item.file_id === fileId);
   if (!file) return;
   const sequence = ++state.previewSeq;
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = null;
   state.preview = { fileId, page, pages: file.pages || 1 };
-  $("preview-panel").hidden = false;
+  // M4: 원문 이미지는 결과 화면을 밀어내지 않고 모달 위에서 확인한다.
+  if (!$("preview-panel").open) $("preview-panel").showModal();
+  document.body.classList.add("preview-open");
   $("preview-stage").hidden = true;
   clear($("preview-marks"));
   const docx = /\.(docx|xlsx|hwpx|hwp)$/i.test(file.filename);
@@ -401,7 +424,7 @@ async function openPreview(fileId, page, rawText = "", scroll = false) {
   $("preview-prev").disabled = page <= 1;
   $("preview-next").disabled = page >= (file.pages || 1);
   text("preview-status", "원문 이미지를 불러오는 중입니다.");
-  if (scroll) $("preview-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("preview-viewport").scrollTop = 0;
   try {
     const url = "/v1/files/" + encodeURIComponent(fileId) + "/pages/" + page;
     const response = await fetch(url, { headers: { "X-M1-File-Token": file.access_token }, cache: "no-store" });
@@ -447,9 +470,23 @@ async function openPreview(fileId, page, rawText = "", scroll = false) {
     if (sequence === state.previewSeq) text("preview-status", errorMessage(error));
   }
 }
+function renderMissingInputs(values) {
+  const items = displayMissingInputs(Array.isArray(values) ? values : [], state.request?.review_id);
+  $("missing-list").replaceChildren(...items.map((item) => element("li", "", item)));
+  $("missing-panel").hidden = items.length === 0;
+  $("missing-content").hidden = items.length === 0;
+  $("missing-empty").hidden = items.length > 0;
+}
 function renderResult(result) {
-  renderRoster(result.payroll);
-  $("progress").hidden = true;
+  // M1 스트리밍 응답의 세션 ID로 같은 질문과 문서를 다시 분석한다.
+  state.sessionId = result.session_id || state.sessionId;
+  $("progress-animation").hidden = true;
+  $("progress-message").hidden = true;
+  text("progress-title", "AI 문서 분석 진행 내역");
+  if (result.status === "completed" || result.status === "partial") {
+    $("progress-steps").replaceChildren(element("li", "analysis-complete", "문서 분석이 완료되었습니다."));
+    $("progress-confirm").hidden = false;
+  }
   $("results").hidden = false;
   const banner = $("result-state");
   banner.dataset.state = result.status || "partial";
@@ -470,41 +507,110 @@ function renderResult(result) {
   });
   if (!state.uploaded.length) appendMessage(resultFiles, "첨부 문서 없음");
 
-  const summary = $("summary-list");
-  clear(summary);
-  const items = Array.isArray(result.summary_items) ? result.summary_items : [];
-  const seen = new Set();
-  const uniqueItems = items.filter((item) => {
-    const key = String(item.topic_id) + "|" + String(item.title);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  uniqueItems.forEach((item) => {
-    const card = element("article", "item-card severity-" + (["danger", "warning", "ok"].includes(item.severity) ? item.severity : "warning"));
-    card.append(element("h4", "", item.title || "확인 사항"));
-    card.append(element("p", "", item.description || ""));
-    summary.append(card);
-  });
-  if (!uniqueItems.length) appendMessage(summary, "확인된 요약 항목이 없습니다.");
-
-  const missing = displayMissingInputs(
-    Array.isArray(result.missing_inputs) ? result.missing_inputs : [], state.request?.review_id
-  );
-  $("missing-panel").hidden = missing.length === 0;
-  const missingList = $("missing-list");
-  clear(missingList);
-  missing.forEach((item) => missingList.append(element("li", "", item)));
-
-  renderCalculations(result.calculations);
-  renderSources(uniqueItems);
-  renderMatched(result);
+  renderMissingInputs(result.missing_inputs);
+  $("followup-form").hidden = !(state.sessionId && Array.isArray(result.missing_inputs) && result.missing_inputs.length);
+  text("followup-error", "");
+  renderIssueWorkspace(result);
   renderDocuments(uniqueDocuments(result));
-  const initialEvidence = firstDocumentEvidence(result);
-  if (initialEvidence) openPreview(initialEvidence.file_id, Number(initialEvidence.page), initialEvidence.raw_text);
-  else if (state.uploaded.length) openPreview(state.uploaded[0].file_id, 1, "");
-  else clearPreview();
-  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  clearPreview();
+}
+
+// M4: 각 결과는 M1의 issue_id 하나에 속한 법령·문서 근거만 펼친다.
+function renderIssueWorkspace(result) {
+  const issues = Array.isArray(result.matched_issues) ? result.matched_issues : [];
+  const summaries = $("summary-list"), laws = $("law-ref-list"), evidence = $("evidence-list");
+  clear(summaries); clear(laws); clear(evidence);
+  $("calculation-panel").hidden = true;
+  $("law-panel-hint").hidden = false;
+  $("evidence-panel-hint").hidden = false;
+  if (!issues.length) {
+    appendMessage(summaries, result.answer || "확인된 분석 항목이 없습니다.");
+    return;
+  }
+  function showIssue(issue, panel) {
+    clear(laws); clear(evidence);
+    clearPreview();
+    $("law-panel-hint").hidden = panel === "law";
+    $("evidence-panel-hint").hidden = panel === "evidence";
+    document.querySelectorAll(".analysis-item").forEach((card) => {
+      card.classList.toggle("is-active", card.dataset.issue === String(issue.issue_id));
+    });
+    if (panel === "law") {
+      const refs = (issue.law_refs || []).filter((ref) => ref.verified === "verified" || ref.verified == null);
+      if (!refs.length) appendMessage(laws, "이 항목에서 확인된 조문이 없습니다.");
+      refs.forEach((ref) => {
+        const card = element("article", "source-compact");
+        card.append(element("strong", "", (ref.law || "법령") + " " + (ref.article || "")));
+        if (ref.effective_date) card.append(element("small", "match-note", "시행일 " + ref.effective_date));
+        card.append(externalLink("원문 보기 ↗", ref.url));
+        laws.append(card);
+      });
+    } else {
+      const facts = Array.isArray(issue.document_evidence) ? issue.document_evidence : [];
+      const checks = Array.isArray(issue.document_checks) ? issue.document_checks : [];
+      const narratives = Array.isArray(issue.narrative_evidence) ? issue.narrative_evidence : [];
+      facts.forEach((fact) => {
+        const card = element("article", "source-compact");
+        const file = state.uploaded.find((item) => item.file_id === fact.file_id);
+        const block = file?.filename?.toLowerCase().endsWith(".docx");
+        card.append(element("strong", "", fieldNames[fact.field] || fact.field || "문서 항목"));
+        card.append(element("p", "source-excerpt", fact.raw_text || ""));
+        card.append(element("small", "match-note", (file?.filename || "첨부 문서") + " · " +
+          (fact.page || "?") + (block ? "블록" : "쪽") + (fact.needs_review ? " · 원본 대조 필요" : "")));
+        if (fact.file_id && fact.page) card.append(previewButton(fact.file_id, fact.page, fact.raw_text));
+        evidence.append(card);
+      });
+      checks.forEach((check) => {
+        const card = element("article", "source-compact");
+        card.append(element("strong", "", check.label || check.field || "기재 항목"));
+        card.append(element("p", "source-excerpt", check.message || "기재 상태를 확인해 주세요."));
+        (check.evidence || []).filter((entry) => check.file_id && entry.page && entry.raw_text).slice(0, 1).forEach((entry) => {
+          card.append(previewButton(check.file_id, entry.page, entry.raw_text));
+        });
+        evidence.append(card);
+      });
+      narratives.forEach((fact) => {
+        const card = element("article", "source-compact");
+        card.append(element("strong", "", "사용자 설명 · " + (fieldNames[fact.field] || fact.field || "사실")));
+        card.append(element("p", "source-excerpt", fact.raw_text || ""));
+        evidence.append(card);
+      });
+      (issue.calculations || []).forEach((calc) => {
+        const detail = element("details", "source-compact calc-detail");
+        detail.append(element("summary", "", "계산식·가정 보기"));
+        if (calc.expected_amount != null) detail.append(element("p", "", "확인된 계산액: " + formatNumber(calc.expected_amount)));
+        if (calc.actual_amount != null) detail.append(element("p", "", "같은 범위의 지급액: " + formatNumber(calc.actual_amount)));
+        if (calc.formula) detail.append(element("p", "", "산식: " + calc.formula));
+        (calc.assumptions || []).forEach((value) => detail.append(element("small", "match-note", "가정: " + value)));
+        evidence.append(detail);
+      });
+      if (!evidence.childElementCount) appendMessage(evidence, "이 항목에 연결된 문서 근거가 없습니다.");
+    }
+  }
+  issues.forEach((issue, index) => {
+    const status = issue.assessment?.status || "needs_review";
+    const known = ["issue_suspected", "needs_review", "no_issue_found"].includes(status) ? status : "needs_review";
+    // M4: 판정 색상과 별도로 쟁점 유형을 구분한다. 파란 카드도 '확인 필요' 배지는 그대로 유지한다.
+    const articles = new Set((issue.law_refs || []).map((ref) => String(ref.article || "").split(" ")[0]));
+    const title = String(issue.title || "");
+    const kind = /근로조건|근로계약/.test(title) ? "contract" : /근로시간/.test(title) ? "hours" :
+      articles.has("제50조") ? "hours" : articles.has("제17조") ? "contract" : "";
+    const card = element("article", "analysis-item assessment-" + known + (kind ? " topic-" + kind : ""));
+    card.dataset.issue = String(issue.issue_id);
+    if (kind) card.append(element("span", "analysis-kind", kind === "contract" ? "계약서 기재 점검" : "근로시간 검토"));
+    card.append(element("h4", "", (index + 1) + ". " + (issue.title || "확인 사항")));
+    if (issue.assessment?.label) card.append(element("span", "assessment-label", issue.assessment.label));
+    card.append(element("p", "", issue.assessment?.reason || "판단에 필요한 조건을 확인해 주세요."));
+    const actions = element("div", "analysis-actions");
+    for (const [label, panel] of [["관련법령 보기", "law"], ["근거 보기", "evidence"]]) {
+      const button = element("button", "text-button", label);
+      button.type = "button";
+      button.addEventListener("click", () => showIssue(issue, panel));
+      actions.append(button);
+    }
+    card.append(actions);
+    summaries.append(card);
+  });
 }
 function renderRoster(payroll) {
   const panel = $("roster-result");
@@ -783,6 +889,9 @@ async function newQuestion() {
   clearPreview();
   await cleanupUploads();
   state.request = null;
+  state.sessionId = null;
+  $("followup-form").hidden = true;
+  clear($("followup-history"));
   state.selectedFiles = [];
   renderSelectedFiles();
   clear($("file-errors"));
@@ -796,10 +905,35 @@ async function newQuestion() {
   $("question").focus();
 }
 
+async function continueAnalysis(event) {
+  event.preventDefault();
+  if (state.busy || !state.sessionId) return;
+  const answer = $("followup-answer").value.trim();
+  if (!answer) return;
+  setBusy(true);
+  text("followup-error", "");
+  try {
+    const result = await api("/v1/analyze/" + encodeURIComponent(state.sessionId) + "/continue", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer })
+    });
+    const history = $("followup-history");
+    history.append(element("p", "followup-user", "추가 답변: " + answer));
+    history.append(element("p", "followup-agent", result.answer || "추가 답변을 반영해 다시 확인했습니다."));
+    $("followup-answer").value = "";
+    renderResult(result);
+  } catch (error) {
+    text("followup-error", errorMessage(error));
+  } finally {
+    setBusy(false);
+  }
+}
+
 $("reference-date").value = defaultDate();
 $("lookup-date").value = defaultDate();
 $("files").addEventListener("change", (event) => addFiles(event.target.files));
 $("analysis-form").addEventListener("submit", analyze);
+$("followup-form").addEventListener("submit", continueAnalysis);
 for (const id of ["question-link", "results-link"]) {
   $(id).addEventListener("click", (event) => {
     event.preventDefault();
@@ -815,12 +949,24 @@ for (const id of ["question-link", "results-link"]) {
   });
 }
 $("lookup-form").addEventListener("submit", lookup);
+$("progress-confirm").addEventListener("click", () => {
+  $("result-title").focus({ preventScroll: true });
+  $("results").scrollIntoView({ block: "start" });
+});
 $("new-question").addEventListener("click", newQuestion);
 $("preview-prev").addEventListener("click", () => {
   if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1);
 });
 $("preview-next").addEventListener("click", () => {
   if (state.preview && state.preview.page < state.preview.pages) openPreview(state.preview.fileId, state.preview.page + 1);
+});
+$("preview-close").addEventListener("click", clearPreview);
+$("preview-panel").addEventListener("close", () => {
+  // Esc 키로 닫아도 이미지 URL과 진행 중인 위치 조회를 정리한다.
+  if (state.preview) clearPreview();
+});
+$("preview-panel").addEventListener("click", (event) => {
+  if (event.target === $("preview-panel")) clearPreview();
 });
 document.querySelectorAll("[data-prompt]").forEach((button) => {
   button.addEventListener("click", () => {

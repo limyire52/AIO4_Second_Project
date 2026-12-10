@@ -74,7 +74,9 @@ async def upload_file(file: UploadFile = File(...)):
             status="error", file_id="", filename=filename,
             kind="unknown", pages=0, masked=False,
         )
-    if checked.status == "error" or not checked.data.get("masked"):
+    # 페이지별 실패가 있어도 읽힌 마스킹 자료가 있으면 분석에서 실패 쪽을 표시한다.
+    usable = bool(checked.data.get("facts") or any(checked.data.get("masked_pages") or []))
+    if not checked.data.get("masked") or (checked.status == "error" and not usable):
         path.unlink(missing_ok=True)
         (path.parent / f"{file_id}.meta.json").unlink(missing_ok=True)
         return contracts.FileUploadResponse(
@@ -170,6 +172,9 @@ def analyze_stream(req: contracts.AnalyzeRequest):
             started = perf_counter()
             try:
                 result = graph.run_agent(req.model_dump(), progress_callback=publish)
+                # 스트리밍 경로도 REST와 동일하게 이어가기 세션을 생성한다.
+                if result.get("missing_inputs"):
+                    result["session_id"] = create_session(req.model_dump(), result["missing_inputs"])
                 validated = contracts.AnalyzeResponse.model_validate(result)
                 output.put({"type": "result", "data": validated.model_dump(mode="json")})
             except Exception as exc:

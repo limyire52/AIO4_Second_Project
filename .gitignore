@@ -5,6 +5,7 @@ __pycache__/
 
 # M3 OCR models (downloaded locally)
 .ocr_models/
+2_data_search/.mcp-runtime/
 dev/uploads/
 dev/reviews/
 dev/sessions/

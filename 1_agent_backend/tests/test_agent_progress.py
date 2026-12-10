@@ -116,6 +116,7 @@ def test_planner_receives_only_allowlisted_status_codes():
                                       has_plan=False, reviewed=False, retry_count=1,
                                       fallback="laws", client=client)
     assert decision.action == "laws"
+    assert captured["model"] == "gpt-6.2-sol"
     assert set(json.loads(captured["input"])) == {
         "options", "law_status", "has_plan", "reviewed", "retry_count"}
     assert captured["store"] is False
