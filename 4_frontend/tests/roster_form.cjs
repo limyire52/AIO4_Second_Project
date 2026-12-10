@@ -17,23 +17,13 @@ const context = vm.createContext({ console, Intl, URL, document: {
   getElementById: field, querySelectorAll() { return []; }
 }});
 vm.runInContext(code.slice(0, end), context);
-field('worker-name').value = '가상가';
-field('roster-wage').value = '12000';
-field('roster-type').value = 'planned';
-field('roster-premium').value = 'yes';
-field('roster-weekly').value = '2026-12-14=8\n2026-12-21=4';
-field('roster-holidays').value = '2026-12-20, 2026-12-25';
-field('roster-paid').value = '8';
-for (const id of ['roster-confirm', 'roster-holiday-confirm', 'roster-paid-confirm']) field(id).checked = true;
-const settings = JSON.parse(vm.runInContext('JSON.stringify(rosterSettings())', context));
-assert.equal(settings.worker_name, '가상가');
-assert.equal(settings.hourly_wage, '12000');
-assert.deepEqual(settings.weekly_paid_hours, { '2026-12-14': '8', '2026-12-21': '4' });
-assert.deepEqual(settings.holiday_dates, ['2026-12-20', '2026-12-25']);
-assert.equal(settings.premium_applies, true);
-field('roster-weekly').value = '2026-12-14=8\n2026-12-14=8';
-assert.throws(() => vm.runInContext('rosterSettings()', context));
-field('roster-weekly').value = '';
-field('roster-premium').value = '';
-assert.equal(vm.runInContext('rosterSettings().premium_applies', context), null);
-console.log('roster form serialization: passed');
+
+field('question').value = '가상가의 임금을 계산해줘';
+field('reference-date').value = '2026-12-10';
+vm.runInContext('state.selectedFiles = [{name: "roster.xlsx"}]', context);
+assert.equal(vm.runInContext('makeRequest().payroll', context), null);
+assert.equal(vm.runInContext('makeRequest().question', context), '가상가의 임금을 계산해줘');
+const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+assert.doesNotMatch(html, /id="roster-options"|id="roster-result"|id="worker-name"/);
+assert.doesNotMatch(code, /rosterSettings|is-roster|roster-result/);
+console.log('question-only roster form: passed');

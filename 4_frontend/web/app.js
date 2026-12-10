@@ -14,6 +14,9 @@ const statusText = {
   failed: "분석에 실패했습니다. 요청 또는 서버 상태를 확인해 주세요."
 };
 const fieldNames = {
+  break_time: "휴게시간", break_minutes: "휴게시간(분)", workplace: "근무장소",
+  job_description: "업무내용", working_days: "근무일", holidays: "휴일", wage_basis: "임금 산정 기준",
+  base_hourly_wage: "기본시급", weekly_holiday_allowance: "주휴수당", stated_hourly_total: "기재 시급 합계",
   monthly_salary: "월급", hourly_wage: "시급", base_pay: "기본급", base_salary: "기본급",
   overtime_pay: "연장수당", night_pay: "야간수당", holiday_pay: "휴일수당",
   payment_period: "귀속기간", work_hours: "근무시간", contract_period: "계약기간",
@@ -171,7 +174,6 @@ function addFiles(files) {
         throw new Error("최대 " + maxFileCount + "개까지 첨부할 수 있습니다.");
       }
       state.selectedFiles.push(file);
-      if (file.name.toLowerCase().endsWith('.xlsx')) $("roster-options").open = true;
     } catch (error) {
       errors.append(element("li", "", file.name + " — " + errorMessage(error)));
     }
@@ -221,29 +223,13 @@ function makeRequest() {
   if (!question) throw new Error("질문을 입력해 주세요.");
   const referenceDate = $("reference-date").value;
   if (!referenceDate) throw new Error("법령 기준일을 선택해 주세요.");
-  const payroll = state.selectedFiles.some((file) => file.name.toLowerCase().endsWith('.xlsx')) ? rosterSettings() : null;
   return {
     question, categories: selectedCategories(),
     additional_note: $("additional-note").value.trim() || null,
     file_ids: state.uploaded.map((item) => item.file_id),
     file_access_tokens: Object.fromEntries(state.uploaded.map((item) => [item.file_id, item.access_token])),
-    confirmed_inputs: {}, reference_date: referenceDate, review_id: null, payroll
+    confirmed_inputs: {}, reference_date: referenceDate, review_id: null, payroll: null
   };
-}
-function rosterSettings() {
-  const weekly = {};
-  for (const line of $("roster-weekly").value.split(/[\n,]+/).map((v) => v.trim()).filter(Boolean)) {
-    const match = /^(\d{4}-\d{2}-\d{2})\s*=\s*(\d+(?:\.\d+)?)$/.exec(line);
-    if (!match || Object.hasOwn(weekly, match[1])) throw new Error("주휴 시간은 중복 없이 YYYY-MM-DD=시간 형식으로 입력하세요.");
-    weekly[match[1]] = match[2];
-  }
-  return { worker_name: $("worker-name").value.trim(), hourly_wage: $("roster-wage").value.trim(),
-    record_type: $("roster-type").value, inputs_confirmed: $("roster-confirm").checked,
-    premium_applies: $("roster-premium").value === "" ? null : $("roster-premium").value === "yes",
-    holiday_dates: $("roster-holidays").value.split(/[\s,]+/).filter(Boolean),
-    holidays_confirmed: $("roster-holiday-confirm").checked, overnight_confirmed: $("roster-overnight").checked,
-    weekly_paid_hours: weekly, other_paid_hours: $("roster-paid").value.trim() || "0",
-    paid_hours_confirmed: $("roster-paid-confirm").checked };
 }
 async function cleanupUploads() {
   const uploads = state.uploaded.splice(0);
@@ -348,8 +334,6 @@ async function analyze(event) {
   }
 }
 function renderFailure(message) {
-  $("roster-result").hidden = true;
-  clear($("roster-result"));
   clearPreview();
   $("progress").hidden = true;
   $("results").hidden = false;
@@ -479,13 +463,15 @@ function renderMissingInputs(values) {
 }
 function renderResult(result) {
   state.sessionId = result.session_id || state.sessionId;
-  renderRoster(result.payroll);
   $("progress").hidden = true;
   $("results").hidden = false;
   const banner = $("result-state");
   banner.dataset.state = result.status || "partial";
   banner.textContent = (assessmentText[result.overall_assessment] || "") + " " +
     (statusText[result.status] || "분석 응답을 확인해 주세요.");
+  if ((result.missing_inputs || []).some((value) => String(value).includes("LAW_API_OC"))) {
+    banner.textContent = "법령 조회 설정이 없어 공식 법령 검증을 완료하지 못했습니다. 아래에는 문서 판독 결과와 확인할 쟁점을 표시합니다.";
+  }
   text("result-question", result.payroll ? "이름은 서버 내부에서 선택에만 사용했습니다." : state.request?.question || $("question").value.trim());
   const resultFiles = $("result-files");
   clear(resultFiles);
@@ -519,6 +505,7 @@ function renderIssueWorkspace(result) {
   $("evidence-panel-hint").hidden = false;
   if (!issues.length) {
     appendMessage(summaries, result.answer || "확인된 분석 항목이 없습니다.");
+    renderUnmatchedDocuments(result, evidence);
     return;
   }
   function showIssue(issue, panel) {
@@ -531,7 +518,9 @@ function renderIssueWorkspace(result) {
     });
     if (panel === "law") {
       const refs = (issue.law_refs || []).filter((ref) => ref.verified === "verified" || ref.verified == null);
-      if (!refs.length) appendMessage(laws, "이 항목에서 확인된 조문이 없습니다.");
+      if (!refs.length) appendMessage(laws, (result.missing_inputs || []).some((v) => String(v).includes("LAW_API_OC"))
+        ? "법령 조회 설정이 없어 공식 조문을 불러오지 못했습니다. 조회 설정 후 다시 분석해 주세요."
+        : "이 항목에서 확인된 조문이 없습니다.");
       refs.forEach((ref) => {
         const card = element("article", "source-compact");
         card.append(element("strong", "", (ref.law || "법령") + " " + (ref.article || "")));
@@ -546,7 +535,7 @@ function renderIssueWorkspace(result) {
       facts.forEach((fact) => {
         const card = element("article", "source-compact");
         const file = state.uploaded.find((item) => item.file_id === fact.file_id);
-        const block = file?.filename?.toLowerCase().endsWith(".docx");
+        const block = /\.(docx|xlsx|hwpx|hwp)$/i.test(file?.filename || "");
         card.append(element("strong", "", fieldNames[fact.field] || fact.field || "문서 항목"));
         card.append(element("p", "source-excerpt", fact.raw_text || ""));
         card.append(element("small", "match-note", (file?.filename || "첨부 문서") + " · " +
@@ -575,10 +564,14 @@ function renderIssueWorkspace(result) {
         if (calc.expected_amount != null) detail.append(element("p", "", "확인된 계산액: " + formatNumber(calc.expected_amount)));
         if (calc.actual_amount != null) detail.append(element("p", "", "같은 범위의 지급액: " + formatNumber(calc.actual_amount)));
         if (calc.formula) detail.append(element("p", "", "산식: " + calc.formula));
+        appendCalculationRows(detail, calc);
         (calc.assumptions || []).forEach((value) => detail.append(element("small", "match-note", "가정: " + value)));
         evidence.append(detail);
       });
-      if (!evidence.childElementCount) appendMessage(evidence, "이 항목에 연결된 문서 근거가 없습니다.");
+      if (!evidence.childElementCount) {
+        appendMessage(evidence, "이 쟁점에 직접 연결된 문서 항목은 없습니다. 아래 첨부 문서의 판독 결과를 별도로 확인하세요.");
+        renderUnmatchedDocuments(result, evidence);
+      }
     }
   }
   issues.forEach((issue, index) => {
@@ -606,31 +599,31 @@ function renderIssueWorkspace(result) {
     summaries.append(card);
   });
 }
-function renderRoster(payroll) {
-  const panel = $("roster-result");
-  clear(panel);
-  panel.hidden = !payroll;
-  if (!payroll) return;
-  panel.append(element("h3", "", "선택한 근무자 · " + (payroll.worker_id || "선택 필요")));
-  panel.append(element("p", "", "외부 LLM 전송 없음 · " + (payroll.record_type === "actual" ? "실제 기록 기준 조건부 예상액" : "예정 근무표 기준 예상액")));
-  if (payroll.expected_amount != null) panel.append(element("h4", "", "세전 예상 합계: " + formatNumber(payroll.expected_amount)));
-  const labels = { base: "순근무시간 기본분", overtime: "연장 가산분", night: "야간 가산분", holiday: "휴일 가산분", weekly_paid: "확인한 주휴분", other_paid: "확인한 기타 유급휴일분" };
-  for (const [key, value] of Object.entries(payroll.components || {})) panel.append(element("p", "", (labels[key] || key) + ": " + value + "원"));
-  if (payroll.minutes) panel.append(element("p", "", "순근무 " + payroll.minutes.work + "분 · 연장 " + payroll.minutes.overtime + "분 · 야간 " + payroll.minutes.night + "분"));
-  const table = element("table", "");
-  const header = element("tr", "");
-  ["날짜", "출근", "퇴근", "순근무(분)", "야간(분)", "휴일"].forEach((v) => header.append(element("th", "", v)));
-  table.append(header);
-  for (const record of payroll.records || []) {
-    const row = element("tr", "");
-    [record.date, record.off ? "휴무" : record.check_in, record.off ? "—" : (record.check_out_day_offset ? "익일 " : "") + record.check_out,
-      record.work_minutes, record.night_minutes, record.holiday ? "확인된 휴일" : ""].forEach((v) => row.append(element("td", "", v)));
-    table.append(row);
-  }
-  const tableWrap = element("div", "roster-table-wrap");
-  tableWrap.append(table);
-  panel.append(tableWrap);
-  (payroll.assumptions || []).forEach((v) => panel.append(element("p", "quiet", v)));
+function renderUnmatchedDocuments(result, target) {
+  uniqueDocuments(result).forEach((doc) => {
+    const file = state.uploaded.find((item) => item.file_id === doc.file_id);
+    const card = element("article", "source-compact");
+    card.append(element("strong", "", (file?.filename || "첨부 문서") + " · 문서 판독 결과"));
+    const read = doc.read_summary || {};
+    card.append(element("p", "", "자동 추출 항목 " + (read.fact_count ?? doc.facts?.length ?? 0) +
+      "개. 법령 쟁점과의 직접 연결 여부와 별개인 문서 판독 결과입니다."));
+    if (read.text_locations > 0) card.append(element("small", "", "텍스트를 읽은 위치 " + read.text_locations + " / " + (read.total_locations || doc.pages || "?") + "곳"));
+    const seen = new Set();
+    (doc.facts || []).filter((fact) => {
+      const key = JSON.stringify([fact.field, fact.value, fact.unit]);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 8).forEach((fact) => {
+      card.append(element("p", "source-excerpt", (fieldNames[fact.field] || fact.field || "문서 항목") + ": " + String(fact.value ?? "") + (fact.unit ? " " + fact.unit : "")));
+    });
+    if (doc.file_id) card.append(previewButton(doc.file_id, 1, ""));
+    target.append(card);
+  });
+}
+function appendCalculationRows(target, calc) {
+  const labels = {base: "순근무시간 기본분", overtime: "연장 가산분", night: "야간 가산분", holiday: "휴일 가산분", weekly_paid: "확인한 주휴분", other_paid: "확인한 유급휴일분"};
+  if (calc.calc_type !== "roster") return;
+  (calc.rows || []).forEach(([key, value]) => target.append(element("p", "", (labels[key] || key) + ": " + formatNumber(Number(value)))));
 }
 function renderCalculations(calculations) {
   const list = $("calculation-list");
@@ -758,6 +751,7 @@ function renderMatched(result) {
       detail.addEventListener("click", (event) => event.stopPropagation());
       detail.append(element("summary", "", "산식·가정 보기"));
       if (calc.formula) detail.append(element("p", "", "산식: " + calc.formula));
+        appendCalculationRows(detail, calc);
       (calc.assumptions || []).forEach((value) => detail.append(element("small", "match-note", "가정: " + value)));
       summary.append(detail);
     });
@@ -824,7 +818,9 @@ function renderDocuments(docs) {
       card.append(previewButton(doc.file_id, fact.page, fact.raw_text));
       facts.append(card);
     });
-    if (!facts.childElementCount) appendMessage(facts, "추출한 사실이 없습니다.");
+    if (!facts.childElementCount) appendMessage(facts, doc.read_summary?.text_locations > 0
+      ? "문서 텍스트는 읽었지만 자동으로 구조화할 숫자·근무조건을 찾지 못했습니다. 문서가 비어 있다는 뜻은 아니며 원문을 확인해 주세요."
+      : "자동으로 구조화한 항목이 없습니다. 판독 상태와 원문을 확인해 주세요.");
     section.append(facts);
     [doc.contract_review, doc.payslip_review].forEach((review) => {
       if (!review || !review.applied) return;
@@ -890,8 +886,6 @@ async function newQuestion() {
   renderSelectedFiles();
   clear($("file-errors"));
   $("analysis-form").reset();
-  clear($("roster-result"));
-  $("roster-result").hidden = true;
   $("reference-date").value = defaultDate();
   $("results").hidden = true;
   $("progress").hidden = true;
