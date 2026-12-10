@@ -1,0 +1,6976 @@
+{
+  "cases": 48,
+  "success": 48,
+  "usage": {
+    "input_tokens": 426840,
+    "output_tokens": 24189,
+    "total_tokens": 451029
+  },
+  "models": [
+    "gpt-4.1-mini"
+  ],
+  "overall": {
+    "basic": {
+      "amount": {
+        "correct": 29,
+        "expected": 136,
+        "wrong": 2,
+        "missing_or_conflicting": 105,
+        "accuracy": 0.21323529411764705
+      },
+      "date": {
+        "correct": 94,
+        "expected": 128,
+        "missing_or_conflicting": 33,
+        "wrong": 1,
+        "accuracy": 0.734375
+      },
+      "items": {
+        "hits": 69,
+        "expected": 220,
+        "predicted": 129,
+        "precision": 0.5348837209302325,
+        "recall": 0.31363636363636366,
+        "f1": 0.3954154727793696
+      },
+      "categorized_items": {
+        "hits": 69,
+        "expected": 220,
+        "predicted": 129,
+        "precision": 0.5348837209302325,
+        "recall": 0.31363636363636366,
+        "f1": 0.3954154727793696
+      }
+    },
+    "api": {
+      "amount": {
+        "correct": 76,
+        "expected": 136,
+        "missing_or_conflicting": 56,
+        "wrong": 4,
+        "accuracy": 0.5588235294117647
+      },
+      "date": {
+        "correct": 38,
+        "expected": 128,
+        "missing_or_conflicting": 89,
+        "wrong": 1,
+        "accuracy": 0.296875
+      },
+      "items": {
+        "expected": 220,
+        "hits": 159,
+        "predicted": 249,
+        "precision": 0.6385542168674698,
+        "recall": 0.7227272727272728,
+        "f1": 0.6780383795309168
+      },
+      "categorized_items": {
+        "expected": 220,
+        "hits": 109,
+        "predicted": 249,
+        "precision": 0.43775100401606426,
+        "recall": 0.4954545454545455,
+        "f1": 0.464818763326226
+      }
+    },
+    "merged": {
+      "amount": {
+        "expected": 136,
+        "missing_or_conflicting": 51,
+        "correct": 81,
+        "wrong": 4,
+        "accuracy": 0.5955882352941176
+      },
+      "date": {
+        "correct": 97,
+        "expected": 128,
+        "missing_or_conflicting": 29,
+        "wrong": 2,
+        "accuracy": 0.7578125
+      },
+      "items": {
+        "hits": 166,
+        "expected": 220,
+        "predicted": 378,
+        "precision": 0.43915343915343913,
+        "recall": 0.7545454545454545,
+        "f1": 0.5551839464882943
+      },
+      "categorized_items": {
+        "hits": 131,
+        "expected": 220,
+        "predicted": 378,
+        "precision": 0.34656084656084657,
+        "recall": 0.5954545454545455,
+        "f1": 0.43812709030100333
+      }
+    }
+  },
+  "by_level": {
+    "4": {
+      "basic": {
+        "amount": {
+          "correct": 29,
+          "expected": 68,
+          "wrong": 1,
+          "missing_or_conflicting": 38,
+          "accuracy": 0.4264705882352941
+        },
+        "date": {
+          "correct": 60,
+          "expected": 64,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.9375
+        },
+        "items": {
+          "hits": 56,
+          "expected": 110,
+          "predicted": 90,
+          "precision": 0.6222222222222222,
+          "recall": 0.509090909090909,
+          "f1": 0.56
+        },
+        "categorized_items": {
+          "hits": 56,
+          "expected": 110,
+          "predicted": 90,
+          "precision": 0.6222222222222222,
+          "recall": 0.509090909090909,
+          "f1": 0.56
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 46,
+          "expected": 68,
+          "missing_or_conflicting": 22,
+          "accuracy": 0.6764705882352942
+        },
+        "date": {
+          "correct": 23,
+          "expected": 64,
+          "missing_or_conflicting": 41,
+          "accuracy": 0.359375
+        },
+        "items": {
+          "expected": 110,
+          "hits": 91,
+          "predicted": 129,
+          "precision": 0.7054263565891473,
+          "recall": 0.8272727272727273,
+          "f1": 0.7615062761506276
+        },
+        "categorized_items": {
+          "expected": 110,
+          "hits": 61,
+          "predicted": 129,
+          "precision": 0.4728682170542636,
+          "recall": 0.5545454545454546,
+          "f1": 0.5104602510460251
+        }
+      },
+      "merged": {
+        "amount": {
+          "expected": 68,
+          "missing_or_conflicting": 16,
+          "correct": 52,
+          "accuracy": 0.7647058823529411
+        },
+        "date": {
+          "correct": 60,
+          "expected": 64,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.9375
+        },
+        "items": {
+          "hits": 97,
+          "expected": 110,
+          "predicted": 219,
+          "precision": 0.4429223744292237,
+          "recall": 0.8818181818181818,
+          "f1": 0.5896656534954408
+        },
+        "categorized_items": {
+          "hits": 80,
+          "expected": 110,
+          "predicted": 219,
+          "precision": 0.365296803652968,
+          "recall": 0.7272727272727273,
+          "f1": 0.48632218844984804
+        }
+      }
+    },
+    "5": {
+      "basic": {
+        "amount": {
+          "expected": 68,
+          "missing_or_conflicting": 67,
+          "wrong": 1,
+          "accuracy": 0.0
+        },
+        "date": {
+          "correct": 34,
+          "expected": 64,
+          "missing_or_conflicting": 29,
+          "wrong": 1,
+          "accuracy": 0.53125
+        },
+        "items": {
+          "expected": 110,
+          "predicted": 39,
+          "hits": 13,
+          "precision": 0.3333333333333333,
+          "recall": 0.11818181818181818,
+          "f1": 0.174496644295302
+        },
+        "categorized_items": {
+          "expected": 110,
+          "predicted": 39,
+          "hits": 13,
+          "precision": 0.3333333333333333,
+          "recall": 0.11818181818181818,
+          "f1": 0.174496644295302
+        }
+      },
+      "api": {
+        "amount": {
+          "expected": 68,
+          "missing_or_conflicting": 34,
+          "correct": 30,
+          "wrong": 4,
+          "accuracy": 0.4411764705882353
+        },
+        "date": {
+          "expected": 64,
+          "missing_or_conflicting": 48,
+          "correct": 15,
+          "wrong": 1,
+          "accuracy": 0.234375
+        },
+        "items": {
+          "expected": 110,
+          "predicted": 120,
+          "hits": 68,
+          "precision": 0.5666666666666667,
+          "recall": 0.6181818181818182,
+          "f1": 0.591304347826087
+        },
+        "categorized_items": {
+          "expected": 110,
+          "predicted": 120,
+          "hits": 48,
+          "precision": 0.4,
+          "recall": 0.43636363636363634,
+          "f1": 0.41739130434782606
+        }
+      },
+      "merged": {
+        "amount": {
+          "expected": 68,
+          "missing_or_conflicting": 35,
+          "correct": 29,
+          "wrong": 4,
+          "accuracy": 0.4264705882352941
+        },
+        "date": {
+          "correct": 37,
+          "expected": 64,
+          "missing_or_conflicting": 25,
+          "wrong": 2,
+          "accuracy": 0.578125
+        },
+        "items": {
+          "expected": 110,
+          "predicted": 159,
+          "hits": 69,
+          "precision": 0.4339622641509434,
+          "recall": 0.6272727272727273,
+          "f1": 0.5130111524163569
+        },
+        "categorized_items": {
+          "expected": 110,
+          "predicted": 159,
+          "hits": 51,
+          "precision": 0.32075471698113206,
+          "recall": 0.4636363636363636,
+          "f1": 0.379182156133829
+        }
+      }
+    }
+  },
+  "by_type": {
+    "annual_leave": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 7,
+          "expected": 8,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.875
+        },
+        "items": {
+          "hits": 6,
+          "expected": 16,
+          "predicted": 9,
+          "precision": 0.6666666666666666,
+          "recall": 0.375,
+          "f1": 0.48
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 16,
+          "predicted": 9,
+          "precision": 0.6666666666666666,
+          "recall": 0.375,
+          "f1": 0.48
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "wrong": 1,
+          "accuracy": 0.5833333333333334
+        },
+        "date": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "items": {
+          "hits": 12,
+          "expected": 16,
+          "predicted": 18,
+          "precision": 0.6666666666666666,
+          "recall": 0.75,
+          "f1": 0.7058823529411765
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 16,
+          "predicted": 18,
+          "precision": 0.3333333333333333,
+          "recall": 0.375,
+          "f1": 0.35294117647058826
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 8,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.6666666666666666
+        },
+        "date": {
+          "correct": 7,
+          "expected": 8,
+          "wrong": 1,
+          "accuracy": 0.875
+        },
+        "items": {
+          "hits": 13,
+          "expected": 16,
+          "predicted": 27,
+          "precision": 0.48148148148148145,
+          "recall": 0.8125,
+          "f1": 0.6046511627906976
+        },
+        "categorized_items": {
+          "hits": 9,
+          "expected": 16,
+          "predicted": 27,
+          "precision": 0.3333333333333333,
+          "recall": 0.5625,
+          "f1": 0.4186046511627907
+        }
+      }
+    },
+    "dismissal_notice_pay": {
+      "basic": {
+        "amount": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "date": {
+          "correct": 7,
+          "expected": 8,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.875
+        },
+        "items": {
+          "hits": 3,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.42857142857142855,
+          "recall": 0.25,
+          "f1": 0.3157894736842105
+        },
+        "categorized_items": {
+          "hits": 3,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.42857142857142855,
+          "recall": 0.25,
+          "f1": 0.3157894736842105
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 10,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.8333333333333334
+        },
+        "date": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 7,
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.4117647058823529,
+          "recall": 0.5833333333333334,
+          "f1": 0.4827586206896552
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.35294117647058826,
+          "recall": 0.5,
+          "f1": 0.41379310344827586
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 10,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.8333333333333334
+        },
+        "date": {
+          "correct": 8,
+          "expected": 8,
+          "accuracy": 1.0
+        },
+        "items": {
+          "hits": 7,
+          "expected": 12,
+          "predicted": 24,
+          "precision": 0.2916666666666667,
+          "recall": 0.5833333333333334,
+          "f1": 0.3888888888888889
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 12,
+          "predicted": 24,
+          "precision": 0.25,
+          "recall": 0.5,
+          "f1": 0.3333333333333333
+        }
+      }
+    },
+    "ind_acc_disability": {
+      "basic": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "wrong": 2,
+          "missing_or_conflicting": 6,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 4,
+          "expected": 12,
+          "predicted": 6,
+          "precision": 0.6666666666666666,
+          "recall": 0.3333333333333333,
+          "f1": 0.4444444444444444
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 12,
+          "predicted": 6,
+          "precision": 0.6666666666666666,
+          "recall": 0.3333333333333333,
+          "f1": 0.4444444444444444
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "items": {
+          "expected": 12,
+          "predicted": 12,
+          "hits": 4,
+          "precision": 0.3333333333333333,
+          "recall": 0.3333333333333333,
+          "f1": 0.3333333333333333
+        },
+        "categorized_items": {
+          "expected": 12,
+          "predicted": 12,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "merged": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "correct": 3,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 6,
+          "expected": 12,
+          "predicted": 18,
+          "precision": 0.3333333333333333,
+          "recall": 0.5,
+          "f1": 0.4
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 12,
+          "predicted": 18,
+          "precision": 0.2222222222222222,
+          "recall": 0.3333333333333333,
+          "f1": 0.26666666666666666
+        }
+      }
+    },
+    "ind_acc_survivor": {
+      "basic": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 1,
+          "expected": 20,
+          "predicted": 7,
+          "precision": 0.14285714285714285,
+          "recall": 0.05,
+          "f1": 0.07407407407407407
+        },
+        "categorized_items": {
+          "hits": 1,
+          "expected": 20,
+          "predicted": 7,
+          "precision": 0.14285714285714285,
+          "recall": 0.05,
+          "f1": 0.07407407407407407
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "correct": 3,
+          "accuracy": 0.25
+        },
+        "items": {
+          "expected": 20,
+          "hits": 6,
+          "predicted": 14,
+          "precision": 0.42857142857142855,
+          "recall": 0.3,
+          "f1": 0.35294117647058826
+        },
+        "categorized_items": {
+          "expected": 20,
+          "hits": 6,
+          "predicted": 14,
+          "precision": 0.42857142857142855,
+          "recall": 0.3,
+          "f1": 0.35294117647058826
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.5833333333333334
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 7,
+          "expected": 20,
+          "predicted": 21,
+          "precision": 0.3333333333333333,
+          "recall": 0.35,
+          "f1": 0.34146341463414637
+        },
+        "categorized_items": {
+          "hits": 7,
+          "expected": 20,
+          "predicted": 21,
+          "precision": 0.3333333333333333,
+          "recall": 0.35,
+          "f1": 0.34146341463414637
+        }
+      }
+    },
+    "industrial_accident": {
+      "basic": {
+        "amount": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "date": {
+          "correct": 13,
+          "expected": 16,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.8125
+        },
+        "items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 13,
+          "precision": 0.3076923076923077,
+          "recall": 0.25,
+          "f1": 0.27586206896551724
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 13,
+          "precision": 0.3076923076923077,
+          "recall": 0.25,
+          "f1": 0.27586206896551724
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 6,
+          "expected": 16,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 13,
+          "expected": 16,
+          "predicted": 28,
+          "precision": 0.4642857142857143,
+          "recall": 0.8125,
+          "f1": 0.5909090909090909
+        },
+        "categorized_items": {
+          "expected": 16,
+          "predicted": 28,
+          "hits": 3,
+          "precision": 0.10714285714285714,
+          "recall": 0.1875,
+          "f1": 0.13636363636363635
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "wrong": 1,
+          "accuracy": 0.5833333333333334
+        },
+        "date": {
+          "correct": 13,
+          "expected": 16,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.8125
+        },
+        "items": {
+          "hits": 13,
+          "expected": 16,
+          "predicted": 41,
+          "precision": 0.3170731707317073,
+          "recall": 0.8125,
+          "f1": 0.45614035087719296
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 16,
+          "predicted": 41,
+          "precision": 0.14634146341463414,
+          "recall": 0.375,
+          "f1": 0.21052631578947367
+        }
+      }
+    },
+    "license": {
+      "basic": {
+        "amount": {
+          "expected": 8,
+          "missing_or_conflicting": 7,
+          "correct": 1,
+          "accuracy": 0.125
+        },
+        "date": {
+          "correct": 6,
+          "expected": 8,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 8,
+          "expected": 14,
+          "predicted": 11,
+          "precision": 0.7272727272727273,
+          "recall": 0.5714285714285714,
+          "f1": 0.64
+        },
+        "categorized_items": {
+          "hits": 8,
+          "expected": 14,
+          "predicted": 11,
+          "precision": 0.7272727272727273,
+          "recall": 0.5714285714285714,
+          "f1": 0.64
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 13,
+          "expected": 14,
+          "predicted": 22,
+          "precision": 0.5909090909090909,
+          "recall": 0.9285714285714286,
+          "f1": 0.7222222222222222
+        },
+        "categorized_items": {
+          "hits": 10,
+          "expected": 14,
+          "predicted": 22,
+          "precision": 0.45454545454545453,
+          "recall": 0.7142857142857143,
+          "f1": 0.5555555555555556
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 6,
+          "expected": 8,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 13,
+          "expected": 14,
+          "predicted": 33,
+          "precision": 0.3939393939393939,
+          "recall": 0.9285714285714286,
+          "f1": 0.5531914893617021
+        },
+        "categorized_items": {
+          "hits": 11,
+          "expected": 14,
+          "predicted": 33,
+          "precision": 0.3333333333333333,
+          "recall": 0.7857142857142857,
+          "f1": 0.46808510638297873
+        }
+      }
+    },
+    "maternity_parental": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 2,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.2857142857142857,
+          "recall": 0.16666666666666666,
+          "f1": 0.21052631578947367
+        },
+        "categorized_items": {
+          "hits": 2,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.2857142857142857,
+          "recall": 0.16666666666666666,
+          "f1": 0.21052631578947367
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "items": {
+          "hits": 7,
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.4117647058823529,
+          "recall": 0.5833333333333334,
+          "f1": 0.4827586206896552
+        },
+        "categorized_items": {
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.5833333333333334
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 7,
+          "expected": 12,
+          "predicted": 24,
+          "precision": 0.2916666666666667,
+          "recall": 0.5833333333333334,
+          "f1": 0.3888888888888889
+        },
+        "categorized_items": {
+          "hits": 2,
+          "expected": 12,
+          "predicted": 24,
+          "precision": 0.08333333333333333,
+          "recall": 0.16666666666666666,
+          "f1": 0.1111111111111111
+        }
+      }
+    },
+    "overtime_detail": {
+      "basic": {
+        "amount": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 6,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 2,
+          "expected": 16,
+          "predicted": 7,
+          "precision": 0.2857142857142857,
+          "recall": 0.125,
+          "f1": 0.17391304347826086
+        },
+        "categorized_items": {
+          "hits": 2,
+          "expected": 16,
+          "predicted": 7,
+          "precision": 0.2857142857142857,
+          "recall": 0.125,
+          "f1": 0.17391304347826086
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 6,
+          "accuracy": 0.25
+        },
+        "items": {
+          "hits": 14,
+          "expected": 16,
+          "predicted": 20,
+          "precision": 0.7,
+          "recall": 0.875,
+          "f1": 0.7777777777777778
+        },
+        "categorized_items": {
+          "expected": 16,
+          "predicted": 20,
+          "hits": 6,
+          "precision": 0.3,
+          "recall": 0.375,
+          "f1": 0.3333333333333333
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 14,
+          "expected": 16,
+          "predicted": 27,
+          "precision": 0.5185185185185185,
+          "recall": 0.875,
+          "f1": 0.6511627906976745
+        },
+        "categorized_items": {
+          "hits": 7,
+          "expected": 16,
+          "predicted": 27,
+          "precision": 0.25925925925925924,
+          "recall": 0.4375,
+          "f1": 0.32558139534883723
+        }
+      }
+    },
+    "payroll": {
+      "basic": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "date": {
+          "correct": 5,
+          "expected": 8,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.625
+        },
+        "items": {
+          "hits": 26,
+          "expected": 42,
+          "predicted": 28,
+          "precision": 0.9285714285714286,
+          "recall": 0.6190476190476191,
+          "f1": 0.7428571428571429
+        },
+        "categorized_items": {
+          "hits": 26,
+          "expected": 42,
+          "predicted": 28,
+          "precision": 0.9285714285714286,
+          "recall": 0.6190476190476191,
+          "f1": 0.7428571428571429
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "correct": 3,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 41,
+          "expected": 42,
+          "predicted": 42,
+          "precision": 0.9761904761904762,
+          "recall": 0.9761904761904762,
+          "f1": 0.9761904761904762
+        },
+        "categorized_items": {
+          "hits": 41,
+          "expected": 42,
+          "predicted": 42,
+          "precision": 0.9761904761904762,
+          "recall": 0.9761904761904762,
+          "f1": 0.9761904761904762
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 5,
+          "expected": 8,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.625
+        },
+        "items": {
+          "hits": 41,
+          "expected": 42,
+          "predicted": 70,
+          "precision": 0.5857142857142857,
+          "recall": 0.9761904761904762,
+          "f1": 0.7321428571428571
+        },
+        "categorized_items": {
+          "hits": 41,
+          "expected": 42,
+          "predicted": 70,
+          "precision": 0.5857142857142857,
+          "recall": 0.9761904761904762,
+          "f1": 0.7321428571428571
+        }
+      }
+    },
+    "severance": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 5,
+          "expected": 24,
+          "predicted": 16,
+          "precision": 0.3125,
+          "recall": 0.20833333333333334,
+          "f1": 0.25
+        },
+        "categorized_items": {
+          "hits": 5,
+          "expected": 24,
+          "predicted": 16,
+          "precision": 0.3125,
+          "recall": 0.20833333333333334,
+          "f1": 0.25
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "items": {
+          "hits": 18,
+          "expected": 24,
+          "predicted": 21,
+          "precision": 0.8571428571428571,
+          "recall": 0.75,
+          "f1": 0.8
+        },
+        "categorized_items": {
+          "hits": 10,
+          "expected": 24,
+          "predicted": 21,
+          "precision": 0.47619047619047616,
+          "recall": 0.4166666666666667,
+          "f1": 0.4444444444444444
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.5833333333333334
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 19,
+          "expected": 24,
+          "predicted": 37,
+          "precision": 0.5135135135135135,
+          "recall": 0.7916666666666666,
+          "f1": 0.6229508196721312
+        },
+        "categorized_items": {
+          "hits": 13,
+          "expected": 24,
+          "predicted": 37,
+          "precision": 0.35135135135135137,
+          "recall": 0.5416666666666666,
+          "f1": 0.4262295081967213
+        }
+      }
+    },
+    "shutdown_allowance": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 9,
+          "precision": 0.4444444444444444,
+          "recall": 0.25,
+          "f1": 0.32
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 9,
+          "precision": 0.4444444444444444,
+          "recall": 0.25,
+          "f1": 0.32
+        }
+      },
+      "api": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 6,
+          "correct": 6,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "items": {
+          "hits": 8,
+          "expected": 16,
+          "predicted": 12,
+          "precision": 0.6666666666666666,
+          "recall": 0.5,
+          "f1": 0.5714285714285714
+        },
+        "categorized_items": {
+          "hits": 5,
+          "expected": 16,
+          "predicted": 12,
+          "precision": 0.4166666666666667,
+          "recall": 0.3125,
+          "f1": 0.35714285714285715
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 8,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.6666666666666666
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 10,
+          "expected": 16,
+          "predicted": 21,
+          "precision": 0.47619047619047616,
+          "recall": 0.625,
+          "f1": 0.5405405405405406
+        },
+        "categorized_items": {
+          "hits": 9,
+          "expected": 16,
+          "predicted": 21,
+          "precision": 0.42857142857142855,
+          "recall": 0.5625,
+          "f1": 0.4864864864864865
+        }
+      }
+    },
+    "travel": {
+      "basic": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "date": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "wrong": 1,
+          "accuracy": 0.5833333333333334
+        },
+        "items": {
+          "expected": 20,
+          "predicted": 9,
+          "hits": 4,
+          "precision": 0.4444444444444444,
+          "recall": 0.2,
+          "f1": 0.27586206896551724
+        },
+        "categorized_items": {
+          "expected": 20,
+          "predicted": 9,
+          "hits": 4,
+          "precision": 0.4444444444444444,
+          "recall": 0.2,
+          "f1": 0.27586206896551724
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "items": {
+          "hits": 16,
+          "expected": 20,
+          "predicted": 26,
+          "precision": 0.6153846153846154,
+          "recall": 0.8,
+          "f1": 0.6956521739130435
+        },
+        "categorized_items": {
+          "hits": 16,
+          "expected": 20,
+          "predicted": 26,
+          "precision": 0.6153846153846154,
+          "recall": 0.8,
+          "f1": 0.6956521739130435
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "wrong": 1,
+          "accuracy": 0.5833333333333334
+        },
+        "items": {
+          "hits": 16,
+          "expected": 20,
+          "predicted": 35,
+          "precision": 0.45714285714285713,
+          "recall": 0.8,
+          "f1": 0.5818181818181818
+        },
+        "categorized_items": {
+          "hits": 16,
+          "expected": 20,
+          "predicted": 35,
+          "precision": 0.45714285714285713,
+          "recall": 0.8,
+          "f1": 0.5818181818181818
+        }
+      }
+    }
+  },
+  "conflicts": 19,
+  "rejected": 3,
+  "rows": [
+    {
+      "id": "1_4_202501_ind_acc_disability_0011",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "ind_acc_disability",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 22.043214082717896,
+      "conflicts": 2,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 0
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202501_license_0003",
+      "level": 4,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "license",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 21.11638379096985,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202502_maternity_parental_0009",
+      "level": 4,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "maternity_parental",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.846816062927246,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202506_industrial_accident_0010",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "industrial_accident",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 31.674938917160034,
+      "conflicts": 1,
+      "rejected": 1,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 4,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 7
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 4,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202507_annual_leave_0002",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "annual_leave",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.169332027435303,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 7
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202510_dismissal_notice_pay_0008",
+      "level": 4,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "dismissal_notice_pay",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.067564964294434,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 9
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 9
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202511_severance_0005",
+      "level": 4,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "severance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 24.29404640197754,
+      "conflicts": 4,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 5
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 5,
+            "expected": 6,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 6,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 6,
+            "expected": 6,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 6,
+            "expected": 6,
+            "predicted": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202604_overtime_detail_0006",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "overtime_detail",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 21.574188232421875,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202604_travel_0004",
+      "level": 4,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "travel",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 24.607892990112305,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202610_ind_acc_survivor_0012",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "ind_acc_survivor",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.175912618637085,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 5,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 5,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 0
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 5,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 5,
+            "predicted": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202610_shutdown_allowance_0007",
+      "level": 4,
+      "seed": 20291017,
+      "style": "modern",
+      "type": "shutdown_allowance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 18.39447784423828,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "1_4_202612_payroll_0001",
+      "level": 4,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "payroll",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 24.244088888168335,
+      "conflicts": 0,
+      "rejected": 2,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 10,
+            "expected": 11,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 10,
+            "expected": 11,
+            "predicted": 10
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 11
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 21
+          },
+          "categorized_items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 21
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202501_ind_acc_disability_0011",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "ind_acc_disability",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.227881908416748,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202501_license_0003",
+      "level": 5,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "license",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 41.657156467437744,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202502_maternity_parental_0009",
+      "level": 5,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "maternity_parental",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 19.97162652015686,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202506_industrial_accident_0010",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "industrial_accident",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.119555711746216,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 3,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 7
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 9
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 9
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202507_annual_leave_0002",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "annual_leave",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 22.498966693878174,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 2
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202510_dismissal_notice_pay_0008",
+      "level": 5,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "dismissal_notice_pay",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.733261108398438,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 2
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202511_severance_0005",
+      "level": 5,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "severance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.286134481430054,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 0,
+            "expected": 6,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 6,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202604_overtime_detail_0006",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "overtime_detail",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.11202311515808,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 1,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 1,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202604_travel_0004",
+      "level": 5,
+      "seed": 20291017,
+      "style": "minimal",
+      "type": "travel",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 21.234757661819458,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 0
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202610_ind_acc_survivor_0012",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "ind_acc_survivor",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.797855615615845,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202610_shutdown_allowance_0007",
+      "level": 5,
+      "seed": 20291017,
+      "style": "modern",
+      "type": "shutdown_allowance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 22.66821599006653,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "1_5_202612_payroll_0001",
+      "level": 5,
+      "seed": 20291017,
+      "style": "official_form",
+      "type": "payroll",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 27.201078414916992,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 11,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 11,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 11
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 15
+          },
+          "categorized_items": {
+            "hits": 11,
+            "expected": 11,
+            "predicted": 15
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202501_shutdown_allowance_0007",
+      "level": 4,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "shutdown_allowance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.335312366485596,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202504_industrial_accident_0010",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "industrial_accident",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 21.271690607070923,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 4,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 7
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 4,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 11
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202504_license_0003",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "license",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 17.60104274749756,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202510_ind_acc_survivor_0012",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "ind_acc_survivor",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 25.97679901123047,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202511_annual_leave_0002",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "annual_leave",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 27.04636263847351,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202511_payroll_0001",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "payroll",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 25.525437831878662,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 8,
+            "expected": 10,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 8,
+            "expected": 10,
+            "predicted": 8
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 10,
+            "expected": 10,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 10,
+            "expected": 10,
+            "predicted": 10
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 10,
+            "expected": 10,
+            "predicted": 18
+          },
+          "categorized_items": {
+            "hits": 10,
+            "expected": 10,
+            "predicted": 18
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202601_severance_0005",
+      "level": 4,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "severance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 39.7040855884552,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 6,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 6,
+            "predicted": 6
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 6,
+            "expected": 6,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 6,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 6,
+            "expected": 6,
+            "predicted": 12
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 6,
+            "predicted": 12
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202608_travel_0004",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "travel",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 23.30575180053711,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 5,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 5,
+            "predicted": 5
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 8
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 13
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 5,
+            "predicted": 13
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202609_maternity_parental_0009",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "maternity_parental",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 19.790820837020874,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202610_overtime_detail_0006",
+      "level": 4,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "overtime_detail",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 24.22435998916626,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 4
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202611_ind_acc_disability_0011",
+      "level": 4,
+      "seed": 20291129,
+      "style": "minimal",
+      "type": "ind_acc_disability",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 22.39730405807495,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "2_4_202612_dismissal_notice_pay_0008",
+      "level": 4,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "dismissal_notice_pay",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 19.368555068969727,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 3,
+            "predicted": 9
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 9
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202501_shutdown_allowance_0007",
+      "level": 5,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "shutdown_allowance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 20.288841485977173,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202504_industrial_accident_0010",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "industrial_accident",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 19.668900966644287,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 3
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 7
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 4,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202504_license_0003",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "license",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 21.698636770248413,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 4,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202510_ind_acc_survivor_0012",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "ind_acc_survivor",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 23.009117603302002,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 7
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 5,
+            "predicted": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202511_annual_leave_0002",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "annual_leave",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 27.611557483673096,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 1,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 5
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 4,
+            "expected": 4,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 4,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202511_payroll_0001",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "payroll",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 49.839858055114746,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 5,
+            "expected": 10,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 5,
+            "expected": 10,
+            "predicted": 6
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 9,
+            "expected": 10,
+            "predicted": 10
+          },
+          "categorized_items": {
+            "hits": 9,
+            "expected": 10,
+            "predicted": 10
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 9,
+            "expected": 10,
+            "predicted": 16
+          },
+          "categorized_items": {
+            "hits": 9,
+            "expected": 10,
+            "predicted": 16
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202601_severance_0005",
+      "level": 5,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "severance",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 29.01771593093872,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 6,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 6,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 5,
+            "expected": 6,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 6,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 5,
+            "expected": 6,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 6,
+            "predicted": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202608_travel_0004",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "travel",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 31.617170333862305,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 5,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 8
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 8
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 9
+          },
+          "categorized_items": {
+            "hits": 3,
+            "expected": 5,
+            "predicted": 9
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202609_maternity_parental_0009",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "maternity_parental",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 28.31064534187317,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 2
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 2
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 5
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202610_overtime_detail_0006",
+      "level": 5,
+      "seed": 20291129,
+      "style": "classic",
+      "type": "overtime_detail",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 29.27616024017334,
+      "conflicts": 1,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 4,
+            "predicted": 0
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 6
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 0,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 6
+          },
+          "categorized_items": {
+            "hits": 2,
+            "expected": 4,
+            "predicted": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202611_ind_acc_disability_0011",
+      "level": 5,
+      "seed": 20291129,
+      "style": "minimal",
+      "type": "ind_acc_disability",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 28.66899585723877,
+      "conflicts": 2,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 1,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 1
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 1
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "date": {
+            "correct": 1,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 2
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 2,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 2,
+            "expected": 3,
+            "predicted": 4
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "2_5_202612_dismissal_notice_pay_0008",
+      "level": 5,
+      "seed": 20291129,
+      "style": "modern",
+      "type": "dismissal_notice_pay",
+      "status": "success",
+      "model": "gpt-4.1-mini",
+      "seconds": 26.92483901977539,
+      "conflicts": 0,
+      "rejected": 0,
+      "scores": {
+        "basic": {
+          "amount": {
+            "correct": 0,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 3
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 0
+          },
+          "categorized_items": {
+            "hits": 0,
+            "expected": 3,
+            "predicted": 0
+          }
+        },
+        "api": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 1,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 1
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          }
+        },
+        "merged": {
+          "amount": {
+            "correct": 3,
+            "expected": 3,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "date": {
+            "correct": 2,
+            "expected": 2,
+            "wrong": 0,
+            "missing_or_conflicting": 0
+          },
+          "items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          },
+          "categorized_items": {
+            "hits": 1,
+            "expected": 3,
+            "predicted": 3
+          }
+        }
+      }
+    }
+  ],
+  "runtime": {
+    "python": "3.12.15 (main, Oct  9 2026, 15:21:55) [MSC v.1944 64 bit (AMD64)]",
+    "base_prefix": "C:\\Second_Project\\3_analytics\\.venv\\python-runtime\\cpython-3.12.15-windows-x86_64-none",
+    "pymupdf": "1.26.7"
+  },
+  "previous_by_type": {
+    "annual_leave": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 7,
+          "expected": 8,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.875
+        },
+        "items": {
+          "hits": 7,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.875,
+          "recall": 0.4375,
+          "f1": 0.5833333333333334
+        },
+        "categorized_items": {
+          "hits": 7,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.875,
+          "recall": 0.4375,
+          "f1": 0.5833333333333334
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 16,
+          "expected": 16,
+          "predicted": 21,
+          "precision": 0.7619047619047619,
+          "recall": 1.0,
+          "f1": 0.8648648648648649
+        },
+        "categorized_items": {
+          "hits": 11,
+          "expected": 16,
+          "predicted": 21,
+          "precision": 0.5238095238095238,
+          "recall": 0.6875,
+          "f1": 0.5945945945945946
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 6,
+          "expected": 12,
+          "missing_or_conflicting": 6,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 7,
+          "expected": 8,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.875
+        },
+        "items": {
+          "hits": 16,
+          "expected": 16,
+          "predicted": 20,
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.8888888888888888
+        },
+        "categorized_items": {
+          "hits": 13,
+          "expected": 16,
+          "predicted": 20,
+          "precision": 0.65,
+          "recall": 0.8125,
+          "f1": 0.7222222222222222
+        }
+      }
+    },
+    "dismissal_notice_pay": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 8,
+          "expected": 8,
+          "accuracy": 1.0
+        },
+        "items": {
+          "hits": 5,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.7142857142857143,
+          "recall": 0.4166666666666667,
+          "f1": 0.5263157894736842
+        },
+        "categorized_items": {
+          "hits": 5,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.7142857142857143,
+          "recall": 0.4166666666666667,
+          "f1": 0.5263157894736842
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "date": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 9,
+          "expected": 12,
+          "predicted": 9,
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571428571428571
+        },
+        "categorized_items": {
+          "hits": 8,
+          "expected": 12,
+          "predicted": 9,
+          "precision": 0.8888888888888888,
+          "recall": 0.6666666666666666,
+          "f1": 0.7619047619047619
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 8,
+          "expected": 8,
+          "accuracy": 1.0
+        },
+        "items": {
+          "hits": 9,
+          "expected": 12,
+          "predicted": 11,
+          "precision": 0.8181818181818182,
+          "recall": 0.75,
+          "f1": 0.782608695652174
+        },
+        "categorized_items": {
+          "hits": 8,
+          "expected": 12,
+          "predicted": 11,
+          "precision": 0.7272727272727273,
+          "recall": 0.6666666666666666,
+          "f1": 0.6956521739130435
+        }
+      }
+    },
+    "ind_acc_disability": {
+      "basic": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 3,
+          "expected": 8,
+          "predicted": 6,
+          "precision": 0.5,
+          "recall": 0.375,
+          "f1": 0.42857142857142855
+        },
+        "categorized_items": {
+          "hits": 3,
+          "expected": 8,
+          "predicted": 6,
+          "precision": 0.5,
+          "recall": 0.375,
+          "f1": 0.42857142857142855
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 8,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.6666666666666666
+        },
+        "date": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "items": {
+          "hits": 8,
+          "expected": 8,
+          "predicted": 10,
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.8888888888888888
+        },
+        "categorized_items": {
+          "expected": 8,
+          "predicted": 10,
+          "hits": 3,
+          "precision": 0.3,
+          "recall": 0.375,
+          "f1": 0.3333333333333333
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 8,
+          "expected": 8,
+          "predicted": 12,
+          "precision": 0.6666666666666666,
+          "recall": 1.0,
+          "f1": 0.8
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 8,
+          "predicted": 12,
+          "precision": 0.3333333333333333,
+          "recall": 0.5,
+          "f1": 0.4
+        }
+      }
+    },
+    "ind_acc_survivor": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 3,
+          "expected": 20,
+          "predicted": 9,
+          "precision": 0.3333333333333333,
+          "recall": 0.15,
+          "f1": 0.20689655172413793
+        },
+        "categorized_items": {
+          "hits": 3,
+          "expected": 20,
+          "predicted": 9,
+          "precision": 0.3333333333333333,
+          "recall": 0.15,
+          "f1": 0.20689655172413793
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "items": {
+          "hits": 8,
+          "expected": 20,
+          "predicted": 20,
+          "precision": 0.4,
+          "recall": 0.4,
+          "f1": 0.4
+        },
+        "categorized_items": {
+          "hits": 8,
+          "expected": 20,
+          "predicted": 20,
+          "precision": 0.4,
+          "recall": 0.4,
+          "f1": 0.4
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 9,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 9,
+          "expected": 20,
+          "predicted": 27,
+          "precision": 0.3333333333333333,
+          "recall": 0.45,
+          "f1": 0.3829787234042553
+        },
+        "categorized_items": {
+          "hits": 9,
+          "expected": 20,
+          "predicted": 27,
+          "precision": 0.3333333333333333,
+          "recall": 0.45,
+          "f1": 0.3829787234042553
+        }
+      }
+    },
+    "industrial_accident": {
+      "basic": {
+        "amount": {
+          "correct": 4,
+          "expected": 12,
+          "missing_or_conflicting": 8,
+          "accuracy": 0.3333333333333333
+        },
+        "date": {
+          "correct": 11,
+          "expected": 16,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.6875
+        },
+        "items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.3333333333333333
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.3333333333333333
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 2,
+          "expected": 16,
+          "missing_or_conflicting": 11,
+          "wrong": 3,
+          "accuracy": 0.125
+        },
+        "items": {
+          "hits": 11,
+          "expected": 16,
+          "predicted": 25,
+          "precision": 0.44,
+          "recall": 0.6875,
+          "f1": 0.5365853658536586
+        },
+        "categorized_items": {
+          "expected": 16,
+          "predicted": 25,
+          "hits": 4,
+          "precision": 0.16,
+          "recall": 0.25,
+          "f1": 0.1951219512195122
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 9,
+          "expected": 12,
+          "wrong": 1,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "date": {
+          "correct": 10,
+          "expected": 16,
+          "wrong": 2,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.625
+        },
+        "items": {
+          "hits": 12,
+          "expected": 16,
+          "predicted": 32,
+          "precision": 0.375,
+          "recall": 0.75,
+          "f1": 0.5
+        },
+        "categorized_items": {
+          "hits": 7,
+          "expected": 16,
+          "predicted": 32,
+          "precision": 0.21875,
+          "recall": 0.4375,
+          "f1": 0.2916666666666667
+        }
+      }
+    },
+    "license": {
+      "basic": {
+        "amount": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 9,
+          "expected": 12,
+          "predicted": 10,
+          "precision": 0.9,
+          "recall": 0.75,
+          "f1": 0.8181818181818182
+        },
+        "categorized_items": {
+          "hits": 9,
+          "expected": 12,
+          "predicted": 10,
+          "precision": 0.9,
+          "recall": 0.75,
+          "f1": 0.8181818181818182
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "date": {
+          "correct": 2,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "wrong": 1,
+          "accuracy": 0.25
+        },
+        "items": {
+          "hits": 12,
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.7058823529411765,
+          "recall": 1.0,
+          "f1": 0.8275862068965517
+        },
+        "categorized_items": {
+          "hits": 8,
+          "expected": 12,
+          "predicted": 17,
+          "precision": 0.47058823529411764,
+          "recall": 0.6666666666666666,
+          "f1": 0.5517241379310345
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 5,
+          "expected": 8,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.625
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "wrong": 1,
+          "missing_or_conflicting": 3,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 12,
+          "expected": 12,
+          "predicted": 20,
+          "precision": 0.6,
+          "recall": 1.0,
+          "f1": 0.75
+        },
+        "categorized_items": {
+          "hits": 10,
+          "expected": 12,
+          "predicted": 20,
+          "precision": 0.5,
+          "recall": 0.8333333333333334,
+          "f1": 0.625
+        }
+      }
+    },
+    "maternity_parental": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 11,
+          "expected": 12,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.9166666666666666
+        },
+        "items": {
+          "hits": 4,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.5714285714285714,
+          "recall": 0.3333333333333333,
+          "f1": 0.42105263157894735
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 12,
+          "predicted": 7,
+          "precision": 0.5714285714285714,
+          "recall": 0.3333333333333333,
+          "f1": 0.42105263157894735
+        }
+      },
+      "api": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "correct": 3,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "items": {
+          "hits": 6,
+          "expected": 12,
+          "predicted": 11,
+          "precision": 0.5454545454545454,
+          "recall": 0.5,
+          "f1": 0.5217391304347826
+        },
+        "categorized_items": {
+          "hits": 5,
+          "expected": 12,
+          "predicted": 11,
+          "precision": 0.45454545454545453,
+          "recall": 0.4166666666666667,
+          "f1": 0.43478260869565216
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 7,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 11,
+          "expected": 12,
+          "missing_or_conflicting": 1,
+          "accuracy": 0.9166666666666666
+        },
+        "items": {
+          "hits": 7,
+          "expected": 12,
+          "predicted": 15,
+          "precision": 0.4666666666666667,
+          "recall": 0.5833333333333334,
+          "f1": 0.5185185185185185
+        },
+        "categorized_items": {
+          "hits": 6,
+          "expected": 12,
+          "predicted": 15,
+          "precision": 0.4,
+          "recall": 0.5,
+          "f1": 0.4444444444444444
+        }
+      }
+    },
+    "overtime_detail": {
+      "basic": {
+        "amount": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.3333333333333333
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 16,
+          "predicted": 8,
+          "precision": 0.5,
+          "recall": 0.25,
+          "f1": 0.3333333333333333
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "items": {
+          "hits": 16,
+          "expected": 16,
+          "predicted": 20,
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.8888888888888888
+        },
+        "categorized_items": {
+          "expected": 16,
+          "predicted": 20,
+          "hits": 8,
+          "precision": 0.4,
+          "recall": 0.5,
+          "f1": 0.4444444444444444
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 3,
+          "expected": 8,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.375
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 16,
+          "expected": 16,
+          "predicted": 26,
+          "precision": 0.6153846153846154,
+          "recall": 1.0,
+          "f1": 0.7619047619047619
+        },
+        "categorized_items": {
+          "hits": 10,
+          "expected": 16,
+          "predicted": 26,
+          "precision": 0.38461538461538464,
+          "recall": 0.625,
+          "f1": 0.47619047619047616
+        }
+      }
+    },
+    "payroll": {
+      "basic": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "date": {
+          "correct": 6,
+          "expected": 8,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 20,
+          "expected": 48,
+          "predicted": 43,
+          "precision": 0.46511627906976744,
+          "recall": 0.4166666666666667,
+          "f1": 0.43956043956043955
+        },
+        "categorized_items": {
+          "hits": 20,
+          "expected": 48,
+          "predicted": 43,
+          "precision": 0.46511627906976744,
+          "recall": 0.4166666666666667,
+          "f1": 0.43956043956043955
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 12,
+          "expected": 12,
+          "accuracy": 1.0
+        },
+        "date": {
+          "correct": 4,
+          "expected": 8,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.5
+        },
+        "items": {
+          "hits": 42,
+          "expected": 48,
+          "predicted": 50,
+          "precision": 0.84,
+          "recall": 0.875,
+          "f1": 0.8571428571428571
+        },
+        "categorized_items": {
+          "hits": 42,
+          "expected": 48,
+          "predicted": 50,
+          "precision": 0.84,
+          "recall": 0.875,
+          "f1": 0.8571428571428571
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 12,
+          "expected": 12,
+          "accuracy": 1.0
+        },
+        "date": {
+          "correct": 6,
+          "expected": 8,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.75
+        },
+        "items": {
+          "hits": 44,
+          "expected": 48,
+          "predicted": 75,
+          "precision": 0.5866666666666667,
+          "recall": 0.9166666666666666,
+          "f1": 0.7154471544715447
+        },
+        "categorized_items": {
+          "hits": 44,
+          "expected": 48,
+          "predicted": 75,
+          "precision": 0.5866666666666667,
+          "recall": 0.9166666666666666,
+          "f1": 0.7154471544715447
+        }
+      }
+    },
+    "severance": {
+      "basic": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "correct": 3,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 7,
+          "expected": 24,
+          "predicted": 15,
+          "precision": 0.4666666666666667,
+          "recall": 0.2916666666666667,
+          "f1": 0.358974358974359
+        },
+        "categorized_items": {
+          "hits": 7,
+          "expected": 24,
+          "predicted": 15,
+          "precision": 0.4666666666666667,
+          "recall": 0.2916666666666667,
+          "f1": 0.358974358974359
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "date": {
+          "correct": 1,
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "accuracy": 0.08333333333333333
+        },
+        "items": {
+          "hits": 18,
+          "expected": 24,
+          "predicted": 26,
+          "precision": 0.6923076923076923,
+          "recall": 0.75,
+          "f1": 0.72
+        },
+        "categorized_items": {
+          "expected": 24,
+          "predicted": 26,
+          "hits": 8,
+          "precision": 0.3076923076923077,
+          "recall": 0.3333333333333333,
+          "f1": 0.32
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 18,
+          "expected": 24,
+          "predicted": 39,
+          "precision": 0.46153846153846156,
+          "recall": 0.75,
+          "f1": 0.5714285714285714
+        },
+        "categorized_items": {
+          "hits": 13,
+          "expected": 24,
+          "predicted": 39,
+          "precision": 0.3333333333333333,
+          "recall": 0.5416666666666666,
+          "f1": 0.4126984126984127
+        }
+      }
+    },
+    "shutdown_allowance": {
+      "basic": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "date": {
+          "correct": 8,
+          "expected": 12,
+          "missing_or_conflicting": 4,
+          "accuracy": 0.6666666666666666
+        },
+        "items": {
+          "hits": 2,
+          "expected": 16,
+          "predicted": 6,
+          "precision": 0.3333333333333333,
+          "recall": 0.125,
+          "f1": 0.18181818181818182
+        },
+        "categorized_items": {
+          "hits": 2,
+          "expected": 16,
+          "predicted": 6,
+          "precision": 0.3333333333333333,
+          "recall": 0.125,
+          "f1": 0.18181818181818182
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 6,
+          "wrong": 1,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "wrong": 1,
+          "accuracy": 0.16666666666666666
+        },
+        "items": {
+          "hits": 3,
+          "expected": 16,
+          "predicted": 18,
+          "precision": 0.16666666666666666,
+          "recall": 0.1875,
+          "f1": 0.17647058823529413
+        },
+        "categorized_items": {
+          "hits": 3,
+          "expected": 16,
+          "predicted": 18,
+          "precision": 0.16666666666666666,
+          "recall": 0.1875,
+          "f1": 0.17647058823529413
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 5,
+          "expected": 12,
+          "missing_or_conflicting": 6,
+          "wrong": 1,
+          "accuracy": 0.4166666666666667
+        },
+        "date": {
+          "correct": 7,
+          "expected": 12,
+          "missing_or_conflicting": 5,
+          "accuracy": 0.5833333333333334
+        },
+        "items": {
+          "hits": 5,
+          "expected": 16,
+          "predicted": 23,
+          "precision": 0.21739130434782608,
+          "recall": 0.3125,
+          "f1": 0.2564102564102564
+        },
+        "categorized_items": {
+          "hits": 5,
+          "expected": 16,
+          "predicted": 23,
+          "precision": 0.21739130434782608,
+          "recall": 0.3125,
+          "f1": 0.2564102564102564
+        }
+      }
+    },
+    "travel": {
+      "basic": {
+        "amount": {
+          "correct": 2,
+          "expected": 12,
+          "missing_or_conflicting": 10,
+          "accuracy": 0.16666666666666666
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 4,
+          "expected": 18,
+          "predicted": 9,
+          "precision": 0.4444444444444444,
+          "recall": 0.2222222222222222,
+          "f1": 0.2962962962962963
+        },
+        "categorized_items": {
+          "hits": 4,
+          "expected": 18,
+          "predicted": 9,
+          "precision": 0.4444444444444444,
+          "recall": 0.2222222222222222,
+          "f1": 0.2962962962962963
+        }
+      },
+      "api": {
+        "amount": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "date": {
+          "expected": 12,
+          "missing_or_conflicting": 11,
+          "correct": 1,
+          "accuracy": 0.08333333333333333
+        },
+        "items": {
+          "hits": 11,
+          "expected": 18,
+          "predicted": 20,
+          "precision": 0.55,
+          "recall": 0.6111111111111112,
+          "f1": 0.5789473684210527
+        },
+        "categorized_items": {
+          "hits": 11,
+          "expected": 18,
+          "predicted": 20,
+          "precision": 0.55,
+          "recall": 0.6111111111111112,
+          "f1": 0.5789473684210527
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 3,
+          "expected": 12,
+          "missing_or_conflicting": 9,
+          "accuracy": 0.25
+        },
+        "date": {
+          "correct": 10,
+          "expected": 12,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.8333333333333334
+        },
+        "items": {
+          "hits": 11,
+          "expected": 18,
+          "predicted": 25,
+          "precision": 0.44,
+          "recall": 0.6111111111111112,
+          "f1": 0.5116279069767442
+        },
+        "categorized_items": {
+          "hits": 11,
+          "expected": 18,
+          "predicted": 25,
+          "precision": 0.44,
+          "recall": 0.6111111111111112,
+          "f1": 0.5116279069767442
+        }
+      }
+    }
+  },
+  "previous": {
+    "4": {
+      "basic": {
+        "amount": {
+          "correct": 33,
+          "expected": 68,
+          "missing_or_conflicting": 35,
+          "accuracy": 0.4852941176470588
+        },
+        "date": {
+          "correct": 62,
+          "expected": 64,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.96875
+        },
+        "items": {
+          "hits": 60,
+          "expected": 109,
+          "predicted": 88,
+          "precision": 0.6818181818181818,
+          "recall": 0.5504587155963303,
+          "f1": 0.6091370558375635
+        },
+        "categorized_items": {
+          "hits": 60,
+          "expected": 109,
+          "predicted": 88,
+          "precision": 0.6818181818181818,
+          "recall": 0.5504587155963303,
+          "f1": 0.6091370558375635
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 40,
+          "expected": 68,
+          "missing_or_conflicting": 28,
+          "accuracy": 0.5882352941176471
+        },
+        "date": {
+          "correct": 21,
+          "expected": 64,
+          "missing_or_conflicting": 43,
+          "accuracy": 0.328125
+        },
+        "items": {
+          "hits": 96,
+          "expected": 109,
+          "predicted": 127,
+          "precision": 0.7559055118110236,
+          "recall": 0.8807339449541285,
+          "f1": 0.8135593220338984
+        },
+        "categorized_items": {
+          "hits": 75,
+          "expected": 109,
+          "predicted": 127,
+          "precision": 0.5905511811023622,
+          "recall": 0.6880733944954128,
+          "f1": 0.635593220338983
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 48,
+          "expected": 68,
+          "missing_or_conflicting": 20,
+          "accuracy": 0.7058823529411765
+        },
+        "date": {
+          "correct": 62,
+          "expected": 64,
+          "missing_or_conflicting": 2,
+          "accuracy": 0.96875
+        },
+        "items": {
+          "hits": 100,
+          "expected": 109,
+          "predicted": 164,
+          "precision": 0.6097560975609756,
+          "recall": 0.9174311926605505,
+          "f1": 0.7326007326007326
+        },
+        "categorized_items": {
+          "hits": 90,
+          "expected": 109,
+          "predicted": 164,
+          "precision": 0.5487804878048781,
+          "recall": 0.8256880733944955,
+          "f1": 0.6593406593406593
+        }
+      }
+    },
+    "5": {
+      "basic": {
+        "amount": {
+          "expected": 68,
+          "missing_or_conflicting": 66,
+          "wrong": 1,
+          "correct": 1,
+          "accuracy": 0.014705882352941176
+        },
+        "date": {
+          "correct": 36,
+          "expected": 64,
+          "missing_or_conflicting": 28,
+          "accuracy": 0.5625
+        },
+        "items": {
+          "hits": 12,
+          "expected": 109,
+          "predicted": 48,
+          "precision": 0.25,
+          "recall": 0.11009174311926606,
+          "f1": 0.15286624203821655
+        },
+        "categorized_items": {
+          "hits": 12,
+          "expected": 109,
+          "predicted": 48,
+          "precision": 0.25,
+          "recall": 0.11009174311926606,
+          "f1": 0.15286624203821655
+        }
+      },
+      "api": {
+        "amount": {
+          "correct": 34,
+          "expected": 68,
+          "missing_or_conflicting": 32,
+          "wrong": 2,
+          "accuracy": 0.5
+        },
+        "date": {
+          "correct": 7,
+          "expected": 64,
+          "missing_or_conflicting": 51,
+          "wrong": 6,
+          "accuracy": 0.109375
+        },
+        "items": {
+          "hits": 64,
+          "expected": 109,
+          "predicted": 120,
+          "precision": 0.5333333333333333,
+          "recall": 0.5871559633027523,
+          "f1": 0.5589519650655022
+        },
+        "categorized_items": {
+          "hits": 44,
+          "expected": 109,
+          "predicted": 120,
+          "precision": 0.36666666666666664,
+          "recall": 0.4036697247706422,
+          "f1": 0.38427947598253276
+        }
+      },
+      "merged": {
+        "amount": {
+          "correct": 32,
+          "expected": 68,
+          "missing_or_conflicting": 34,
+          "wrong": 2,
+          "accuracy": 0.47058823529411764
+        },
+        "date": {
+          "correct": 34,
+          "expected": 64,
+          "missing_or_conflicting": 26,
+          "wrong": 4,
+          "accuracy": 0.53125
+        },
+        "items": {
+          "hits": 67,
+          "expected": 109,
+          "predicted": 161,
+          "precision": 0.4161490683229814,
+          "recall": 0.6146788990825688,
+          "f1": 0.4962962962962963
+        },
+        "categorized_items": {
+          "hits": 50,
+          "expected": 109,
+          "predicted": 161,
+          "precision": 0.3105590062111801,
+          "recall": 0.45871559633027525,
+          "f1": 0.37037037037037035
+        }
+      }
+    }
+  },
+  "previous_overall": {
+    "basic": {
+      "amount": {
+        "correct": 34,
+        "expected": 136,
+        "missing_or_conflicting": 101,
+        "wrong": 1,
+        "accuracy": 0.25
+      },
+      "date": {
+        "correct": 98,
+        "expected": 128,
+        "missing_or_conflicting": 30,
+        "accuracy": 0.765625
+      },
+      "items": {
+        "hits": 72,
+        "expected": 218,
+        "predicted": 136,
+        "precision": 0.5294117647058824,
+        "recall": 0.3302752293577982,
+        "f1": 0.4067796610169492
+      },
+      "categorized_items": {
+        "hits": 72,
+        "expected": 218,
+        "predicted": 136,
+        "precision": 0.5294117647058824,
+        "recall": 0.3302752293577982,
+        "f1": 0.4067796610169492
+      }
+    },
+    "api": {
+      "amount": {
+        "correct": 74,
+        "expected": 136,
+        "missing_or_conflicting": 60,
+        "wrong": 2,
+        "accuracy": 0.5441176470588235
+      },
+      "date": {
+        "correct": 28,
+        "expected": 128,
+        "missing_or_conflicting": 94,
+        "wrong": 6,
+        "accuracy": 0.21875
+      },
+      "items": {
+        "hits": 160,
+        "expected": 218,
+        "predicted": 247,
+        "precision": 0.6477732793522267,
+        "recall": 0.7339449541284404,
+        "f1": 0.6881720430107527
+      },
+      "categorized_items": {
+        "hits": 119,
+        "expected": 218,
+        "predicted": 247,
+        "precision": 0.4817813765182186,
+        "recall": 0.5458715596330275,
+        "f1": 0.5118279569892473
+      }
+    },
+    "merged": {
+      "amount": {
+        "correct": 80,
+        "expected": 136,
+        "missing_or_conflicting": 54,
+        "wrong": 2,
+        "accuracy": 0.5882352941176471
+      },
+      "date": {
+        "correct": 96,
+        "expected": 128,
+        "missing_or_conflicting": 28,
+        "wrong": 4,
+        "accuracy": 0.75
+      },
+      "items": {
+        "hits": 167,
+        "expected": 218,
+        "predicted": 325,
+        "precision": 0.5138461538461538,
+        "recall": 0.7660550458715596,
+        "f1": 0.6151012891344383
+      },
+      "categorized_items": {
+        "hits": 140,
+        "expected": 218,
+        "predicted": 325,
+        "precision": 0.4307692307692308,
+        "recall": 0.6422018348623854,
+        "f1": 0.5156537753222836
+      }
+    }
+  },
+  "privacy": {
+    "cases": 48,
+    "new_seeds": [
+      20291017,
+      20291129
+    ],
+    "different_style_per_type": true,
+    "source_and_png_hashes_valid": true,
+    "redaction_pixels_black": true,
+    "original_pdf_uploaded": false,
+    "unmasked_ocr_uploaded": false
+  },
+  "code_and_env_unchanged": true,
+  "source_pdfs_unchanged": true,
+  "critical_gain_cluster_bootstrap95": [
+    0.27611940298507465,
+    0.4857142857142857
+  ],
+  "scope": "24 new synthetic originals x levels 4/5. Same generator; different seeds/styles per type. Comparison with preceding run is unpaired and does not isolate environment changes or API variability. No code tuning during this run.",
+  "interpretation": "핵심 금액 보완 효과는 새 표본에서도 유지됨. 4단계 항목명·금액 F1과 지급·공제 등 분류 포함 F1은 이전보다 하락했고, 이번 기본 OCR보다 분류 포함 F1이 낮아진 점이 확인됨. 중복 후보·분류 오류를 줄이는 후속 검증이 필요하며 전체 성능이 일관되게 개선됐다고 결론 내릴 수 없음."
+}

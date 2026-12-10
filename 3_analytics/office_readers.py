@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from importlib import import_module
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -10,6 +11,8 @@ import struct
 import zipfile
 import zlib
 from xml.etree import ElementTree as ET
+
+header_role = import_module('3_analytics.roster_headers').header_role
 
 MAX_BYTES = 80 * 1024 * 1024
 MAX_XML = 8 * 1024 * 1024
@@ -152,7 +155,7 @@ def worker_names(sheets):
         name_col = None
         for row in sheet['rows']:
             for col, cell in row['cells'].items():
-                if str(cell['value']).strip() in ('이름', '성명', '직원명', '근로자명'):
+                if header_role(cell['value']) == 'name':
                     name_col = col
                     break
             else:

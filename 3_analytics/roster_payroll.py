@@ -16,6 +16,7 @@ import secrets
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 office = import_module('3_analytics.office_readers')
+header_role = import_module('3_analytics.roster_headers').header_role
 D = Decimal
 DAY = re.compile(r'(?<![\d:])(?:(\d{4})\s*[년./-]\s*)?(\d{1,2})\s*[월./-]\s*(\d{1,2})(?:\s*일)?(?![\d:])')
 CLOCK = r'(?:익일\s*|다음날\s*)?(?:[01]?\d|2[0-3]|24):[0-5]\d'
@@ -37,6 +38,9 @@ class Options(BaseModel):
     weekly_paid_hours: dict[str, str] = Field(default_factory=dict, max_length=366)
     other_paid_hours: str = Field(default='0', max_length=30)
     paid_hours_confirmed: bool = False
+    start_date: str | None = Field(default=None, max_length=10)
+    end_date: str | None = Field(default=None, max_length=10)
+    paid_period_confirmed: bool = False
 
 
 def _number(value, maximum):
@@ -126,7 +130,31 @@ def _shift(text, day, source, overnight_confirmed):
                 work_minutes=sum(b-a for a, b in intervals), night_minutes=night, source=source)
 
 
-def _records(sheets, name, options):
+def _unnamed_work_row(row, vertical, date_cols):
+    """Detect unbound work data without guessing who owns it.
+
+    An explicit horizontal break continuation is not a new person's shift.
+    Blank separators and prose notes are not work records either.
+    """
+    def value(col):
+        return str(row['cells'].get(col, {}).get('value', '')).strip()
+
+    if vertical.get('date') and vertical.get('in') and vertical.get('out'):
+        return bool(DAY.search(value(vertical['date'])) or
+                    any((value(vertical[key]) and header_role(value(vertical[key])) not in ('in', 'out')) or
+                        row['cells'].get(vertical[key], {}).get('formula')
+                        for key in ('in', 'out')))
+    for col in date_cols:
+        cell = row['cells'].get(col, {})
+        text = value(col)
+        if re.match(r'^\(?\s*휴게', text):
+            continue
+        if cell.get('formula') or RANGE.search(text) or (text and OFF.fullmatch(text)):
+            return True
+    return False
+
+
+def _records(sheets, name, options, observations=None):
     records, issues = [], []
     for sheet in sheets:
         if sheet.get('notes_only'): continue
@@ -138,12 +166,13 @@ def _records(sheets, name, options):
         for index, row in enumerate(rows):
             headers = {col: str(c['value']).strip() for col, c in row['cells'].items()}
             for col, label in headers.items():
-                if label in ('이름', '성명', '직원명', '근로자명'):
+                if header_role(label) == 'name':
                     name_col = col
-                    vertical = {role: next((k for k, v in headers.items() if v in labels), None)
-                                for role, labels in {'date': ('날짜', '일자', '근무일'),
-                                                     'in': ('출근', '출근시간'), 'out': ('퇴근', '퇴근시간'),
-                                                     'break': ('휴게', '휴게시간')}.items()}
+                    vertical = {role: next((k for k, v in headers.items() if header_role(v) == role), None)
+                                for role in ('date', 'in', 'out', 'break')}
+                    for role in ('name', 'date', 'in', 'out', 'break'):
+                        if sum(header_role(v) == role for v in headers.values()) > 1:
+                            issues.append('같은 의미의 열 제목이 중복됩니다. 사용할 열을 하나로 정리해 주세요.')
             candidate = {}
             for col in headers:
                 try:
@@ -156,8 +185,22 @@ def _records(sheets, name, options):
                     continue
             if len(candidate) >= 2:
                 date_cols = candidate
-            if name_col is None or _cell(row, name_col) != name:
+            if name_col is None:
                 continue
+            person = _cell(row, name_col)
+            if not person and _unnamed_work_row(row, vertical, date_cols):
+                # May belong to the selected worker (including merged names).
+                # Preserve parsed rows but never publish an incomplete total.
+                issues.append(f"{row['row']}행: 이름이 비어 있는 근무기록이 있습니다. 대상자를 행마다 명시하고 병합된 이름 칸을 확인해 주세요. 총액은 계산하지 않았습니다.")
+                if observations is not None:
+                    try:
+                        unbound_date = _day(_cell(row,vertical['date']),year) if vertical.get('date') else None
+                    except (ValueError,KeyError,TypeError):
+                        unbound_date = None
+                    observations.append(dict(record=None, source=dict(part=sheet['part'], row=row['row']), date=unbound_date, code='missing_worker'))
+            if person != name:
+                continue
+            day = None
             try:
                 if vertical.get('date') and vertical.get('in') and vertical.get('out'):
                     day = _day(_cell(row, vertical['date']), year)
@@ -166,7 +209,9 @@ def _records(sheets, name, options):
                     text = _cell(row, vertical['in'])+'-'+_cell(row, vertical['out'])
                     rest = _cell(row, vertical['break']) if vertical.get('break') else ''
                     text += ' (휴게 '+rest+')'
-                    records.append(_shift(text, day, dict(part=sheet['part'], row=row['row']), options.overnight_confirmed))
+                    record = _shift(text, day, dict(part=sheet['part'], row=row['row']), options.overnight_confirmed)
+                    records.append(record)
+                    if observations is not None: observations.append(dict(record=record, source=record['source'], code=None))
                 elif date_cols:
                     for col, day in date_cols.items():
                         text = _cell(row, col)
@@ -175,12 +220,21 @@ def _records(sheets, name, options):
                             continuation = _cell(rows[index+1], col)
                             if continuation:
                                 text += ' '+continuation
-                        records.append(_shift(text, day, dict(part=sheet['part'], cell=row['cells'].get(col, {}).get('ref')), options.overnight_confirmed))
+                        source = dict(part=sheet['part'], cell=row['cells'].get(col, {}).get('ref'), row=row['row'])
+                        try:
+                            record = _shift(text, day, source, options.overnight_confirmed)
+                            records.append(record)
+                            if observations is not None: observations.append(dict(record=record, source=source, code=None))
+                        except (ValueError, KeyError, TypeError):
+                            issues.append('대상자의 근무 셀·휴게·날짜·수식 또는 익일 퇴근을 확인하세요. 읽지 못한 행이 있어 총액을 계산하지 않았습니다.')
+                            if observations is not None: observations.append(dict(record=None, source=source, date=day, code='unparsed_shift'))
                 else:
                     raise ValueError('날짜 열 또는 날짜·출근·퇴근 머리글을 찾지 못했습니다.')
             except (ValueError, KeyError, TypeError):
                 # No cell text or person name in diagnostics.
                 issues.append('대상자의 근무 셀·휴게·날짜·수식 또는 익일 퇴근을 확인하세요. 읽지 못한 행이 있어 총액을 계산하지 않았습니다.')
+                if observations is not None:
+                    observations.append(dict(record=None, source=dict(part=sheet['part'], row=row['row']), date=day, code='unparsed_shift'))
     records.sort(key=lambda r: r['date'])
     if len({r['date'] for r in records}) != len(records):
         issues.append('같은 사람·날짜의 기록이 여러 개입니다. 동명이인·중복 시트·분할근무를 구분하세요.')
@@ -203,6 +257,10 @@ def _amounts(records, rate, options):
             weekly_extra = max(0, nonholiday_regular[week]+regular-2400) - max(0, nonholiday_regular[week]-2400)
             overtime = max(0, work-480)+weekly_extra
             nonholiday_regular[week] += regular
+        # Earlier uploaded days still contribute to weekly overtime context.
+        # Only the requested shifts contribute money/minutes to this result.
+        if options.start_date and not options.start_date <= record['date'] <= options.end_date:
+            continue
         total['base'] += rate*work/60
         if options.premium_applies:
             total['overtime'] += rate*overtime/60*D('.5')
@@ -212,9 +270,12 @@ def _amounts(records, rate, options):
         record.update(overtime_minutes=overtime, holiday=holiday)
         minutes['work'] += work; minutes['night'] += night
         minutes['overtime'] += overtime; minutes['holiday'] += work if holiday else 0
-    represented_weeks = {(date.fromisoformat(r['date'])-timedelta(days=date.fromisoformat(r['date']).weekday())).isoformat() for r in records}
+    represented_weeks = {(date.fromisoformat(r['date'])-timedelta(days=date.fromisoformat(r['date']).weekday())).isoformat()
+                         for r in records if not options.start_date or options.start_date <= r['date'] <= options.end_date}
     for week, hours in options.weekly_paid_hours.items():
         start = date.fromisoformat(week)
+        if options.start_date and week not in represented_weeks:
+            continue
         if start.weekday() != 0 or week not in represented_weeks:
             raise ValueError('주휴 입력은 근무기록이 있는 주의 월요일 날짜로 지정하세요.')
         total['weekly_paid'] += rate*_number(hours, D(8))
@@ -227,12 +288,30 @@ def _amounts(records, rate, options):
 def calculate_roster(path, question, settings=None, *, sheets=None):
     """Return common Tool envelope, with no names, raw question, or source cell text."""
     data = dict(worker_id=None, records=[], external_llm_used=False, estimate=True)
+    observations, parsed_sheets, record_diagnostics = [], [], []
     def response(status, missing=(), error=None):
+        if parsed_sheets:
+            fmt = Path(path).suffix.lower().lstrip('.')
+            if fmt in ('png','jpg','jpeg'): fmt='image'
+            data['work_records'] = import_module('3_analytics.work_records').normalize(
+                observations, parsed_sheets, source_format=fmt, worker_id=data['worker_id'],
+                hourly_wage=(settings or {}).get('hourly_wage') or None, diagnostics=record_diagnostics)
         return dict(status=status, data=data, sources=[], missing_inputs=list(missing), error=error)
     try:
         options = Options.model_validate(settings or {})
+        if (options.start_date is None) != (options.end_date is None):
+            return response('missing_input', ['시작일과 종료일을 함께 YYYY-MM-DD 형식으로 지정하세요.'])
+        if options.start_date is not None:
+            try:
+                for day in (options.start_date, options.end_date):
+                    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day): raise ValueError
+                    date.fromisoformat(day)
+                if options.start_date > options.end_date: raise ValueError
+            except ValueError:
+                return response('missing_input', ['계산 기간의 날짜 형식·실제 날짜·시작일과 종료일 순서를 확인하세요.'])
         if sheets is None:
             sheets = import_module('3_analytics.roster_readers').read_roster(Path(path))
+        parsed_sheets = sheets
         names = office.worker_names(sheets)
         mentioned = [n for n in names if re.search(r'(?<![가-힣A-Za-z])'+re.escape(n)+r'(?=$|[의은는이가을를님와과\s,.:!?])', question)]
         if options.worker_name:
@@ -244,14 +323,30 @@ def calculate_roster(path, question, settings=None, *, sheets=None):
         if len(matches) != 1:
             return response('missing_input', ['대상 이름을 정확히 한 명 지정하세요. 이름·성명 열이 필요하며 동명이인은 별도 시트로 구분하세요.'])
         data['worker_id'] = 'worker_'+secrets.token_hex(4)
-        records, issues = _records(sheets, matches[0], options)
+        records, issues = _records(sheets, matches[0], options, observations=observations)
+        all_records = records
+        if options.start_date:
+            records = [r for r in all_records if options.start_date <= r['date'] <= options.end_date]
+            observations = [event for event in observations
+                            if not ((event.get('record') or {}).get('date') or event.get('date'))
+                            or options.start_date <= ((event.get('record') or {}).get('date') or event.get('date')) <= options.end_date]
+            data['period'] = dict(start_date=options.start_date,end_date=options.end_date,inclusive=True,
+                basis='shift_start_date',selected_records=len(records),excluded_records=len(all_records)-len(records),
+                weekly_context='uploaded_records')
         issues.extend(issue for sheet in sheets for issue in sheet.get('read_issues', []))
+        record_diagnostics = issues
         data['records'] = records
+        if options.start_date and not records:
+            return response('missing_input', ['지정 기간에 읽을 수 있는 근무기록이 없습니다. 날짜 범위와 원본을 확인하세요.'])
         if issues or not records:
             data['record_issues'] = issues or ['대상자의 날짜별 근무기록을 읽지 못했습니다. 이름 열·날짜 열·출퇴근·휴게를 확인하세요.']
             return response('missing_input', issues or ['대상자의 날짜별 근무기록을 읽지 못했습니다. 이름 열·날짜 열·출퇴근·휴게를 확인하세요.'])
         data['record_type'] = options.record_type
         missing = []
+        if options.start_date and not options.paid_period_confirmed and (
+                any(_number(v,D(8)) > 0 for v in options.weekly_paid_hours.values()) or
+                _number(options.other_paid_hours,D(744)) > 0):
+            missing.append('주휴·기타 유급시간이 지정 기간에 해당하는 값인지 확인하고 paid_period_confirmed를 설정하세요.')
         if not options.hourly_wage:
             missing.append('확인한 통상시급을 입력하세요.')
         if not options.inputs_confirmed:
@@ -269,7 +364,7 @@ def calculate_roster(path, question, settings=None, *, sheets=None):
             raise ValueError('시급은 0보다 커야 합니다.')
         with localcontext() as ctx:
             ctx.prec = 80
-            data.update(_amounts(records, rate, options))
+            data.update(_amounts(all_records, rate, options))
         data['assumptions'] = [
             '사용자가 확인한 조건에 따른 세전 예상액. 법령 적용·위법 여부를 확정하지 않습니다.',
             '일반 근로시간제, 월~일 한 주, 1일 8시간·1주 40시간. 특례·탄력·선택근로제는 지원하지 않습니다.',

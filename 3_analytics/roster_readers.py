@@ -11,7 +11,7 @@ import struct
 
 office = import_module('3_analytics.office_readers')
 SUPPORTED = {'.xlsx', '.pdf', '.hwpx', '.hwp', '.png', '.jpg', '.jpeg'}
-HEADER_LABELS = {'이름','성명','직원명','근로자명','날짜','일자','출근','퇴근','휴게','시급'}
+header_role = import_module('3_analytics.roster_headers').header_role
 
 
 def _sheet(part, rows, *, pages=None, basis='office_block', method='text', issues=()):
@@ -57,7 +57,7 @@ def _hwpx(path):
                                 continue
                             occupied.add((r, col))
                             if (span is not None and int(span.get('rowSpan', '1')) != 1
-                                    and office._text(tc).strip() not in HEADER_LABELS):
+                                    and header_role(office._text(tc)) is None):
                                 issues.append('행을 넘는 병합 셀이 있습니다. 이름·날짜·근무기록을 행별로 분리해 주세요.')
                             if any(n is not tc and n.tag.rsplit('}',1)[-1] == 'tbl' for n in tc.iter()):
                                 issues.append('중첩 표의 근무기록은 원본 대조가 필요합니다.')
@@ -119,7 +119,7 @@ def _hwp(path):
                         if cell:
                             r,c = cell; rows[r][c] += (' ' if rows[r][c] else '')+text
                             pages.setdefault(r+1, block)
-            if any(rows[r][c].strip() not in HEADER_LABELS for r,c in spans):
+            if any(header_role(rows[r][c]) is None for r,c in spans):
                 issues.append('행을 넘는 병합 셀은 근무기록을 행별로 분리해 주세요.')
             sheets.append(_sheet(f'{part}/table{len(sheets)+1}',rows,pages=pages,issues=issues))
             index = end; continue

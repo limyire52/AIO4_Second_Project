@@ -9,7 +9,7 @@ import re
 office = import_module('3_analytics.office_readers')
 engine = import_module('3_analytics.roster_payroll')
 MONEY = r'(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,4}))?'
-NAME_LABELS = {'이름', '성명', '직원명', '근로자명'}
+header_role = import_module('3_analytics.roster_headers').header_role
 
 
 def mentions(text, names):
@@ -45,14 +45,14 @@ def document_info(sheets, name):
             for col, cell in cells.items():
                 if cell.get('formula'): continue
                 val = str(cell['value']).strip()
-                if val in NAME_LABELS: name_col = col
-                if re.fullmatch(r'(?:통상\s*)?시급(?:\s*\(원\))?', val): rate_col = col
+                if header_role(val) == 'name': name_col = col
+                if header_role(val) == 'rate': rate_col = col
                 # Explicit hourly rates only; totals including allowances are ambiguous.
                 match = re.search(r'통상\s*시급\s*[:：]?\s*'+MONEY+r'\s*원', val)
                 if not match:
                     match = re.fullmatch(r'시급\s*[:：]?\s*'+MONEY+r'\s*원', val)
                 found = _rate(match[1]+('.'+match[2] if match[2] else '')) if match else None
-                if re.fullmatch(r'(?:통상\s*)?시급(?:\s*\(원\))?', val) and col+1 in cells and not cells[col+1].get('formula'):
+                if header_role(val) == 'rate' and col+1 in cells and not cells[col+1].get('formula'):
                     found = _rate(cells[col+1]['value'])
                 if found:
                     rates.add(found)
@@ -215,6 +215,8 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     result = engine.calculate_roster(path, '', {**options, 'worker_name': name}, sheets=sheets)
     if result.get('data'):
         result['data']['worker_id'] = state['worker_ref']
+        import_module('3_analytics.work_records').bind_worker(
+            result['data'].get('work_records') or {}, state['worker_ref'])
         result['data']['hourly_wage'] = options.get('hourly_wage')
         result['data']['input_basis'] = '문서 기재값과 추가 답변에 따른 조건부 예상액. 원본 대조 필요.'
         result['data']['rate_from_document'] = bool(info['options'].get('hourly_wage') and not state.get('rate_from_answer'))

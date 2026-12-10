@@ -1423,6 +1423,48 @@ XLSX/HWPX에는 추가 패키지가 필요하지 않습니다. HWP는 `requireme
 
 ## 개인별 조건부 임금 계산
 
+기간 지정: `settings`에 `start_date`와 `end_date`를 함께 전달하면 양 끝 날짜를 포함한
+출근일 기준으로 계산합니다. 같은 주의 앞선 기록은 주간 연장 계산 문맥으로 유지합니다.
+연동 방법·유급시간 확인·응답·제한은 [기간 계산 연동 안내](PERIOD_CALCULATION.md)를 참고하세요.
+
+### 공통 근무기록 반환 (schema_version 1.0)
+
+`work_records.py::parse_work_records(file_path, file_id=None, identity_key=None)`는
+PDF·XLSX·HWP·HWPX·PNG/JPG/JPEG를 공통 Tool 응답
+`status/data/sources/missing_inputs/error`로 반환합니다. 금액 계산과 법률 판단은 하지 않습니다.
+기존 계산기의 `data.records`는 유지하고 `data.work_records`에 같은 공통 구조를 추가했습니다.
+1번 폴더의 Tool 등록·API 연결은 이번 변경에 포함하지 않았습니다.
+
+- `data`: `schema_version`, `source_format`, `records`, `issues`, `complete`, `needs_review`.
+- 기록: `record_id`, `worker_id`, `date`, `check_in/check_out`, `check_out_day_offset`,
+  `breaks`, `off`, `work_minutes/night_minutes`, `hourly_wage`, `source`,
+  `extraction_method`, `status`, `needs_review`, `review_reasons`, `missing_fields`.
+- 시각은 HH:MM, 날짜는 YYYY-MM-DD, 시급은 소수 문자열(원/시간)입니다.
+  휴게는 출근일 00시 기준 `start_minutes/end_minutes`이며 익일은 1440 이상입니다.
+- `source`: 불투명 파일 ID, 형식, 위치 기준, 실제 쪽 또는 추출 블록, 엑셀 시트·셀,
+  문서 내부 part, 표 행·열, 좌표 기준·box를 담습니다. 확보하지 못한 값은 null입니다.
+  표 행은 재구성한 표의 행이며, 한글 블록은 인쇄 쪽 번호가 아닙니다.
+  시트명에 감지한 이름이 포함되면 가립니다. 원문 본문·실명·로컬 파일 경로는 반환하지 않습니다.
+- 실패한 행도 `status=incomplete`로 남기고 시간·분 수를 임의로 0으로 채우지 않습니다.
+  `missing_fields`는 원문 누락 확정이 아니라 **파싱 결과에서 미확정인 필드**입니다.
+  이름 없는 행의 직원 ID·시급은 추정하지 않습니다. `issues`는 코드·기록 ID·위치·안내문을 담습니다.
+- `complete`는 발견한 기록의 구조화 완결성이지 원본에 모든 근무일이 있다는 보증이 아닙니다.
+  `parsed`도 원본 대조·법적 확인 완료가 아니며 모든 기록의 `needs_review`는 true입니다.
+  OCR은 별도 확인이 필요하므로 공개 파싱 함수가 자동 승인하지 않습니다.
+- `identity_key`에는 서버 내부 세션 키를 전달해야 재호출 시 같은 익명 ID가 유지됩니다.
+  생략하면 호출마다 새 키를 사용합니다. 키는 응답에 넣지 않습니다.
+
+재현 테스트: `tests/test_work_records.py` (실제 형식별 파일, 실패 행 보존, 익명 ID,
+위치·동일 스키마, 기존 계산 호환). 로컬 PDF·OCR 모델이 없는 환경에서는 해당 실자료 테스트만 skip합니다.
+
+근무표 열 제목은 `roster_headers.py::header_role()`로 공통 인식합니다.
+예: `이름/성 명/근무자/직원명/근로자 성명`, `날짜/일자/근무일자`,
+`출근/출근시각/출근시간`, `퇴근/퇴근시각/퇴근시간`, `휴게/휴게시간/휴식시간`,
+`시급/통상시급(원)`을 지원합니다. 제목의 공백·줄바꿈·전각 문자는 정규화하지만
+실제 이름·시각·금액과 원문 셀은 변경하지 않습니다.
+`근무자 수` 같은 설명 문장은 이름 열로 취급하지 않으며, 같은 의미의 근무 열이 중복되면
+계산을 보류하고 확인을 요청합니다. 새 표현은 이 공통 별칭 목록과 재현 테스트에 함께 추가합니다.
+
 `roster_payroll.py::calculate_roster(path, question, settings)`는 외부 서비스 없이
 질문 또는 `worker_name`과 정확히 일치하는 사람의 기록을 선택합니다.
 이름 매핑은 호출 메모리 안에서만 사용하고, 반환값에는 임시 직원 ID와 선택한 기록만 넣습니다.
@@ -1452,3 +1494,19 @@ XLSX/HWPX에는 추가 패키지가 필요하지 않습니다. HWP는 `requireme
 월~일, 일반 1일 8시간·주 40시간 기준이며 일·주 연장시간을 중복 가산하지 않습니다.
 자정을 넘는 근무는 출근일 귀속입니다. 탄력·선택근로제·특례·공제·기지급액과 휴일 경계의 별도 법적 판정은 지원하지 않습니다.
 기존 M1 검토 승인에 따른 법령 기반 계산과 분리된 사용자 확인형 예상 계산입니다.
+
+### PDF 실행 환경 복구 (2026-12-10)
+
+PDF용 `PyMuPDF==1.26.7`은 이 폴더의 `requirements.txt`에 이미 지정되어 있습니다. 구형 HWP는 `requirements-office.txt`의 `olefile==0.47`도 설치해야 합니다. 공통 루트 설치 명세와 API 키는 변경하지 않았습니다.
+
+기존 가상환경이 삭제된 Codex 앱 버전의 Python을 참조하여 실행되지 않던 문제를 복구했습니다. 현재 `.venv/pyvenv.cfg`는 프로젝트 내부 `.venv/python-runtime/cpython-3.12.15-windows-x86_64-none`의 독립 Python 3.12.15를 참조합니다. 앱 업데이트에 의존하지 않으며 전역 PATH와 레지스트리는 변경하지 않았습니다. `.venv` 전체는 로컬 실행 환경으로 Git에서 제외합니다. 프로젝트를 다른 경로로 이동할 때는 가상환경을 다시 구성해야 합니다.
+
+검증 명령 (프로젝트 루트에서 실행):
+
+```powershell
+.\3_analytics\.venv\Scripts\python.exe -B -c "import pymupdf, olefile; print(pymupdf.VersionBind, olefile.__version__)"
+$env:RUN_OCR_INTEGRATION = '1'
+.\3_analytics\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --basetemp="$env:TEMP\m3-pdf-regression" .\3_analytics\tests
+```
+
+구조 검사는 기존 7개 핵심 모듈과 이후 추가된 명부·근무기록 모듈 6개를 명시적으로 검사합니다. 기존 공개 함수 인자 검사와 개인정보·실제 PDF/OCR 검사는 유지합니다.
