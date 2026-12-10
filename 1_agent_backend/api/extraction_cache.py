@@ -8,8 +8,10 @@ from pathlib import Path
 
 from .file_store import FILE_ID, upload_dir
 
+CACHE_VERSION = 2  # masked_pages 및 PyMuPDF 판독 결과가 없는 기존 캐시를 재사용하지 않는다.
+
 # Design reference (no copied code): https://github.com/langchain-ai/langgraph (MIT).
-# Cache only M3 output, never raw document text; access is still checked by M1.
+# Cache M3의 마스킹 결과만 저장한다. 원문은 저장하지 않으며 접근을 다시 검사한다.
 def _digest(path: Path) -> str:
     value = hashlib.sha256()
     with path.open("rb") as stream:
@@ -25,13 +27,15 @@ def _cache_path(file_id: str) -> Path:
 
 
 def save_extraction(file_id: str, path: Path, result: dict) -> None:
-    if result.get("status") not in {"success", "empty"} or not result.get("data", {}).get("masked"):
+    if result.get("status") not in {"success", "empty", "error"} or not result.get("data", {}).get("masked"):
+        return
+    if result.get("status") == "error" and not (result["data"].get("facts") or any(result["data"].get("masked_pages") or [])):
         return
     target = _cache_path(file_id)
     temporary = target.with_suffix(".tmp")
     try:
         with temporary.open("w", encoding="utf-8") as stream:
-            json.dump({"sha256": _digest(path), "result": result}, stream, ensure_ascii=False)
+            json.dump({"version": CACHE_VERSION, "sha256": _digest(path), "result": result}, stream, ensure_ascii=False)
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
@@ -41,7 +45,8 @@ def load_extraction(file_id: str, path: Path) -> dict | None:
     try:
         entry = json.loads(_cache_path(file_id).read_text(encoding="utf-8"))
         result = entry["result"]
-        if entry["sha256"] == _digest(path) and result.get("data", {}).get("masked"):
+        if (entry.get("version") == CACHE_VERSION and entry["sha256"] == _digest(path)
+                and result.get("data", {}).get("masked")):
             return result
     except (OSError, ValueError, KeyError, TypeError):
         pass

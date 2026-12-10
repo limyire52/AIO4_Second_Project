@@ -141,8 +141,10 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             logger.error("문서 Tool 처리 실패: type=%s", type(exc).__name__)
             response["missing_inputs"].append("문서 분석 확인")
             continue
-        if document.status == "error" or not document.data.get("masked"):
-            response["missing_inputs"].append("문서 분석 확인")
+        # 일부 페이지만 실패한 경우 읽힌 사실과 Context를 버리지 않는다.
+        usable = bool(document.data.get("facts") or any(document.data.get("masked_pages") or []))
+        if not document.data.get("masked") or (document.status == "error" and not usable):
+            response["missing_inputs"].append("문서 판독 실패: 파일 형식·OCR 환경을 확인하고 다시 업로드해 주세요.")
             continue
         documents[file_id] = document
 
@@ -173,7 +175,8 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
         document_response = {
             "file_id": file_id,
             "status": document.status,
-            **document.data,
+            # 로컬 검색용 본문은 분석 API와 브라우저에 노출하지 않는다.
+            **{key: value for key, value in document.data.items() if key != "masked_pages"},
             "missing_inputs": document.missing_inputs,
         }
 

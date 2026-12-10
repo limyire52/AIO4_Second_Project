@@ -15,6 +15,7 @@ from .openai_explainer import generate_explanations
 from .tools import get_registered_tools
 from .action_planner import choose_action
 from .reference_guidance import verified_guidance
+from .document_context import select_context, legal_search_terms, whole_document_terms, clarification_answered
 
 # 설계 참고 (코드 복사 없음):
 # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
@@ -44,6 +45,7 @@ class WorkflowState(TypedDict, total=False):
     observations: list[dict[str, Any]]
     decisions: list[dict[str, str]]
     question_purpose: str
+    document_context: list[dict[str, Any]]
 
 
 def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
@@ -112,7 +114,9 @@ def _documents(state: WorkflowState) -> dict[str, Any]:
         return {"documents": {}, "response": response, "valid_issues": False,
                 "last_action": "documents", "observations": [{"tool": "extract_document_facts", "status": "error"}]}
     _emit(state, "documents", "completed", "문서에서 확인할 사실을 정리했습니다.")
-    return {"documents": documents, "response": response, "valid_issues": True,
+    context = select_context(state.get("question_purpose", ""), documents)
+    return {"documents": documents, "document_context": context,
+            "response": response, "valid_issues": True,
             "last_action": "documents", "observations": [{"tool": "extract_document_facts",
                                                        "status": "success" if documents else "empty"}]}
 
@@ -129,7 +133,9 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
     if not state.get("tools") or state.get("valid_issues") is False:
         options, fallback = ["finish"], "finish"
     elif last == "documents" and state["payload"].get("file_ids") and not state.get("documents"):
-        state["response"]["status"] = "needs_input"
+        state["response"]["status"] = ("failed" if any(
+            "문서 판독 실패" in item for item in state["response"]["missing_inputs"])
+            else "needs_input")
         options, fallback = ["finish"], "finish"
     elif last == "documents":
         options, fallback = ["laws"], "laws"
@@ -195,6 +201,13 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
             topics.append("연장수당")
     topics = list(dict.fromkeys(topics))[:3]
     search_issue = source_text + ("\n문서 확인 쟁점: " + " ".join(topics) if topics else "")
+    # 법제처 API로 검색어가 전달될 수 있어 문서 원문 대신 허용된 법령 용어만 사용한다.
+    context = state.get("document_context") or []
+    full_review = any(word in question for word in ("전체", "모든", "전반", "조항별"))
+    document_terms = (whole_document_terms(state["documents"]) if full_review
+                      else legal_search_terms(context))
+    if document_terms:
+        search_issue += "\n계약서 확인 용어: " + " ".join(document_terms)
     attempts = state.get("law_attempts", 0) + 1
     if attempts > 1:
         search_issue += "\n관련 법령 재확인: " + " ".join(topics or payload.get("categories") or ["근로기준법"])
@@ -242,8 +255,10 @@ def _assemble(state: WorkflowState) -> dict[str, Any]:
         response["issue_links"].append(safe_issue)
         response["summary_items"].append(existing._summary(safe_issue))
         # M1: M2가 반환한 필수 사실 질문을 기존 세션 이어가기 API에 전달한다.
+        user_text = state.get("source_text") or state.get("payload", {}).get("question", "")
         for question in safe_issue.get("clarifications", []):
-            if isinstance(question, str) and question.strip():
+            if (isinstance(question, str) and question.strip()
+                    and not clarification_answered(question, state.get("documents") or {}, user_text)):
                 response["missing_inputs"].append(question.strip())
         for case in issue.get("precedents", []):
             if isinstance(case, dict) and all(isinstance(case.get(k), str) and case[k]
@@ -271,6 +286,11 @@ def _assemble(state: WorkflowState) -> dict[str, Any]:
             mapped = state["tools"]["map_document_facts"](facts)
         except (KeyError, TypeError, ValueError):
             mapped = facts
+        if document.get("kind") != "contract":
+            # 제17조 기재 후보는 계약서에서만 교집합에 사용한다.
+            mapped = [{**fact, "concept_ids": [concept for concept in fact.get("concept_ids", [])
+                        if concept != "contract_terms"]} if isinstance(fact, dict) else fact
+                      for fact in mapped]
         document["facts"] = mapped
         document_concepts.update(
             concept for fact in mapped if isinstance(fact, dict)
