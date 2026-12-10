@@ -10,3 +10,6 @@ dev/uploads/
 dev/reviews/
 dev/sessions/
 /AIO4_Second_Project/
+
+# Bug Hunter audit artifacts
+.bug-hunter/
