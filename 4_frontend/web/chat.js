@@ -108,28 +108,37 @@ async function sendChat(event){
   event.preventDefault();event.stopImmediatePropagation();
   if(state.busy || conversation.composing)return;
   const question=$("question").value.trim();if(!question)return;
+  const composer=$("analysis-form");
+  const composerTop=composer.getBoundingClientRect?.().top;
   const previous=conversation.context;
   const fullQuestion=previous && question.length<25 ? question+" (직전 질문: "+previous.slice(0,160)+")" : question;
   const node=element("section","chat-turn");node.append(element("div","chat-question",question));$("chat-turns").append(node);
   conversation.pending={question,fullQuestion,node};
   if (!conversation.turns.length) conversation.reading=false;
-  document.body.classList.add("chat-started");scrollArea.hidden=false;closeSide();
+  document.body.classList.add("chat-started", "analysis-running");scrollArea.hidden=false;closeSide();
   setBusy(true);$("analyze-button").textContent="보내기";$("progress").hidden=false;
+  scrollArea.scrollTop=scrollArea.scrollHeight;
+  if(composerTop!=null && composer.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const offset=composerTop-composer.getBoundingClientRect().top;
+    composer.animate([{transform:`translateY(${offset}px)`},{transform:"translateY(0)"}],{duration:1100,easing:"cubic-bezier(0.45, 0, 0.2, 1)"});
+  }
   clear($("progress-steps"));
   text("progress-message","분석 응답을 기다리고 있습니다.");$("progress-message").hidden=false;
   try{
     const added=state.selectedFiles.length>0;
     if(added){conversation.activeFiles=[];for(const file of state.selectedFiles){const uploaded=await uploadFile(file);state.uploaded.push(uploaded);conversation.activeFiles.push(uploaded);}}
     if(conversation.awaiting && !added){
+      $("question").value="";
       renderResult(await api("/v1/analyze/"+encodeURIComponent(state.sessionId)+"/continue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answer:question})}));
     }else{
       const all=state.uploaded;let request;
       try{state.uploaded=conversation.activeFiles;request=makeRequest();}finally{state.uploaded=all;}
+      $("question").value="";
       state.request=request;renderResult(await streamAnalysis(request,null));
     }
     $("question").value="";state.selectedFiles=[];renderSelectedFiles();
-  }catch(error){node.append(element("p","chat-answer","분석을 완료하지 못했습니다."),element("p","",safeFailure(error)),element("p","chat-note","입력과 첨부를 확인하고 다시 보내주세요. 이전 답변은 유지됩니다."));}
-  finally{setBusy(false);$("progress").hidden=true;$("question").focus({preventScroll:true});}
+  }catch(error){$("question").value=question;node.append(element("p","chat-answer","분석을 완료하지 못했습니다."),element("p","",safeFailure(error)),element("p","chat-note","입력과 첨부를 확인하고 다시 보내주세요. 이전 답변은 유지됩니다."));}
+  finally{setBusy(false);$("progress").hidden=true;document.body.classList.remove("analysis-running");if(!conversation.reading)node.scrollIntoView({block:"start",behavior:"smooth"});$("question").focus({preventScroll:true});}
 }
 $("analysis-form").addEventListener("submit",sendChat,true);
 $("question").addEventListener("compositionstart",()=>conversation.composing=true);
