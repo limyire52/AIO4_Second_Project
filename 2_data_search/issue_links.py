@@ -20,6 +20,8 @@ def _highlights(question, expressions):
         if normalized in {"공상", "일비", "꺾기", "태움", "반차"}:
             pattern = rf"(?<!\w){pattern}(?=(?:이|가|을|를|은|는|도|만|인데|이에요|이란)?(?!\w))"
         for match in re.finditer(pattern, normalized_question):
+            if normalized == "가지급" and terms.compact(normalized_question[:match.start()]).endswith("추"):
+                continue
             span = match.span() if question == normalized_question else original_span(question, *match.span(), casefold=True)
             if span[0] < span[1]:
                 spans.add(span)

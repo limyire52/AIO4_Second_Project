@@ -16,8 +16,12 @@ INJURY = "산업재해보상보험법"
 INJURY_DECREE = "산업재해보상보험법 시행령"
 FIXED_TERM = "기간제 및 단시간근로자 보호 등에 관한 법률"
 FIXED_TERM_DECREE = "기간제 및 단시간근로자 보호 등에 관한 법률 시행령"
+EMPLOYMENT_INSURANCE = "고용보험법"
+EMPLOYMENT_INSURANCE_DECREE = "고용보험법 시행령"
+EMPLOYMENT_INSURANCE_RULE = "고용보험법 시행규칙"
 LABOR_LAWS = (LABOR, LABOR_DECREE, MINIMUM_WAGE, MINIMUM_WAGE_DECREE, RETIREMENT,
-              INJURY, INJURY_DECREE, FIXED_TERM, FIXED_TERM_DECREE)
+              INJURY, INJURY_DECREE, FIXED_TERM, FIXED_TERM_DECREE,
+              EMPLOYMENT_INSURANCE, EMPLOYMENT_INSURANCE_DECREE, EMPLOYMENT_INSURANCE_RULE)
 
 
 class Topic(NamedTuple):
@@ -178,14 +182,26 @@ STRUCTURAL_SIGNALS = (
 )
 
 # '저녁 10시'처럼 12시간제로 적은 시각은 22시로 바꿔 야간근로인지 본다.
-_NIGHT_TIME = re.compile(r"(저녁|밤|야간|심야|새벽)\s*(\d{1,2})\s*시")
+_HOUR_WORDS = {hour: value for value, hour in enumerate(
+    ("한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두"), 1)}
+_NIGHT_TIME = re.compile(r"(저녁|밤|야간|심야|새벽)\s*(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열(?:\s*[한두])?)\s*시")
 
 
 def _night_work(text: str) -> bool:
     for qualifier, hour in _NIGHT_TIME.findall(text):
-        value = int(hour)
-        if qualifier != "새벽" and value <= 11:
+        if hour.isdecimal():
+            value = int(hour)
+        else:
+            if not (re.search(r"근무|근로|일했|일한|일하고|일을", text)
+                    and re.search(r"지급|수당|가산", text)):
+                continue
+            value = _HOUR_WORDS[compact(hour)]
+        if not 0 <= value <= 23:
+            continue
+        if qualifier != "새벽" and 1 <= value <= 11:
             value += 12
+        elif value == 12 and qualifier in {"밤", "야간", "심야"}:
+            value = 0
         if value >= 22 or value <= 6:
             return True
     return False
@@ -225,7 +241,9 @@ def matched_topics(question: str, categories: list[str] | None = None) -> list[T
     normalized = compact(question)
     matches = []
     for topic in TOPICS:
-        strengths = [len(compact(alias)) for alias in topic.aliases if compact(alias) in normalized]
+        strengths = [len(compact(alias)) for alias in topic.aliases
+                     if (re.search(r"(?<!추)가지급", normalized) if alias == "가지급"
+                         else compact(alias) in normalized)]
         if strengths:
             matches.append((topic, max(strengths) + int(topic.category in (categories or []))))
     return [topic for topic, _ in sorted(matches, key=lambda match: -match[1])]

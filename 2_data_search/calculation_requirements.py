@@ -200,16 +200,22 @@ _PRIMARY_ARTICLES = {
 }
 
 
-def plan_calculations(issue, reference_date, explicit_articles=(), workplace_matches=()):
+def plan_calculations(issue, reference_date, explicit_articles=(), workplace_matches=(), *, document_clauses=()):
     """계산 대상, 확인할 입력과 근거 조회 대상을 JSON 응답용으로 반환한다."""
     normalized = compact(issue)
     # 보관·보존을 묻는 질문은 계약 내용 검토가 아니므로 표준계약서 항목을 붙이지 않는다.
     retention = any(term in normalized for term in ("보관", "보존"))
     # 계약기간 자체를 정하는 문구는 계약 내용 검토가 아니라 기간제 사용기간 문제다.
     fixed_term_period = "계약기간" in normalized
-    contract_review = (not retention and not fixed_term_period
-                       and any(term in normalized for term in ("표준계약서", "계약서", "근로계약", "고용계약")))
     explicit = set(explicit_articles)
+    employment_issue = any(match["source_id"].startswith("employment-")
+                           and (match["expressions"] or match["matched_terms"]) for match in workplace_matches)
+    contract_requested = (document_clauses or (LABOR, "제17조") in explicit
+                          or any(term in normalized for term in (
+                              "표준계약서", "표준근로계약서", "계약서검토", "계약서조항", "계약서사본", "계약서교부")))
+    contract_review = (not retention and not fixed_term_period
+                       and (not employment_issue or contract_requested)
+                       and any(term in normalized for term in ("표준계약서", "계약서", "근로계약", "고용계약")))
     grounded = {_SOURCE_CALC_TYPES.get(match["source_id"])
                 for match in workplace_matches if match["expressions"]}
     selected = [

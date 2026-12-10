@@ -127,7 +127,7 @@ def _find_articles(api, issue, as_of, limit, explicit, calculation_plan, topics,
                 # Without a cited clause or other concrete signal, the template is provisional.
                 if not document_clauses and max(scores.values(), default=0) <= SCORE_OFFICIAL_TOP:
                     default_contract = key
-                scores[key] = SCORE_CONTRACT
+                scores[key] = max(scores.get(key, 0), SCORE_CONTRACT)
             # 계산 계획의 조문은 계산 준비용 기본값이므로 쟁점·표현 근거보다 낮게 둔다.
             for calculation in calculation_plan["calculations"]:
                 for order, target in enumerate(calculation["law_targets"]):
@@ -201,7 +201,7 @@ def search_law_articles(
         if unsupported:
             out_data["unsupported_references"] = unsupported
         return drf.response("empty", data=out_data)
-    plan = analytics.plan_calculations(issue, reference_date, explicit, matches)
+    plan = analytics.plan_calculations(issue, reference_date, explicit, matches, document_clauses=document_clauses)
     plan_data = {**document_data, "reference_date": reference_date}
     if plan:
         plan_data["analytics_plan"] = plan

@@ -10,13 +10,12 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 from urllib.error import URLError
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 drf = importlib.import_module("2_data_search.law_api")
 terms = importlib.import_module("2_data_search.labor_terms")
 search = importlib.import_module("2_data_search.search")
 fetch = importlib.import_module("2_data_search.fetch")
-p4 = importlib.import_module("2_data_search.p4_server")
 analytics = importlib.import_module("2_data_search.calculation_requirements")
 
 LAW_LIST = """
@@ -453,21 +452,16 @@ class DataSearchTests(unittest.TestCase):
         self.assertEqual(article["title"], "연장·야간 및 휴일 근로")
         self.assertEqual([call["target"] for call in self.requests], ["eflaw", "eflaw"])
 
-    def test_p4_routes_forward_the_korean_query_and_keep_tool_contract(self):
-        from urllib.parse import urlencode
-
+    def test_law_and_case_tools_handle_the_same_korean_query(self):
         query = "근로기준법 제56조"
         self.documents["moelCgmExpc", True] = "<CgmExpc><관련법령>근로기준법 제56조</관련법령></CgmExpc>"
-        params = urlencode({"q": query, "reference_date": "2025-12-01"})
-        status, law = p4.dispatch("/v1/laws/search", params)
-        self.assertEqual((status, law["status"]), (200, "success"))
+        law = search.search_law_articles(query, "2025-12-01")
+        self.assertEqual(law["status"], "success")
         self.assertEqual(law["data"]["articles"][0]["article"], "제56조")
-        status, cases = p4.dispatch("/v1/precedents", urlencode({"q": query, "limit": 1}))
-        self.assertEqual((status, cases["status"]), (200, "success"))
+        cases = fetch.search_precedents(query, limit=1)
+        self.assertEqual(cases["status"], "success")
         self.assertEqual(len(cases["data"]["precedents"]), 1)
         self.assertEqual(len(cases["data"]["administrative_cases"]), 1)
-        self.assertEqual(p4.dispatch("/.env", "")[0], 404)
-        self.assertEqual(p4.dispatch("/v1/precedents", "limit=abc")[0], 400)
 
     def test_no_result_and_no_request_for_missing_input(self):
         self.assertEqual(search.search_law_articles("", "2025-12-01")["missing_inputs"], ["issue"])
@@ -806,9 +800,7 @@ class DataSearchTests(unittest.TestCase):
             return result
 
         self.open.side_effect = response_for_query
-        _, result = p4.dispatch("/v1/precedents", urlencode({
-            "q": "근로기준법 제56조도 궁금하고 회사에서 태움을 당했어요",
-        }))
+        result = fetch.search_precedents("근로기준법 제56조도 궁금하고 회사에서 태움을 당했어요")
         cases = {item["case_no"]: item for item in result["data"]["precedents"]}
         self.assertEqual(set(cases), {"2025다123", "2020다2"})
         self.assertEqual(cases["2020다2"]["related_articles"], [
@@ -957,6 +949,111 @@ class DataSearchTests(unittest.TestCase):
                 context = retrieval.retrieve_workplace_context(query, day)
                 self.assertFalse(any(item["source_type"] == "statutory_annex" for item in context["evidence"]))
 
+    def test_employment_benefit_search_links_eligibility_articles_and_annex(self):
+        self._rank_fixtures()
+        fixtures = {
+            "201": (terms.EMPLOYMENT_INSURANCE, ("40", "41", "43", "58")),
+            "202": (terms.EMPLOYMENT_INSURANCE_RULE, ("101",)),
+        }
+        for mst, (law, numbers) in fixtures.items():
+            listing = self.documents[("eflaw", False)]
+            self.documents[("eflaw", False)] = listing.replace(
+                "</LawSearch>", f"<law><법령일련번호>{mst}</법령일련번호><법령명한글>{law}</법령명한글>"
+                "<시행일자>20251101</시행일자><공포일자>20250501</공포일자>"
+                "<공포번호>20100</공포번호></law></LawSearch>",
+            )
+            rows = "".join(f"<조문단위><조문번호>{number}</조문번호><조문내용>시험용 제{number}조</조문내용>"
+                           "</조문단위>" for number in numbers)
+            self.documents[("eflaw", True)][mst] = (
+                f"<법령><기본정보><시행일자>20251101</시행일자></기본정보><조문>{rows}</조문></법령>"
+            )
+        cases = (
+            ("경영상 권고사직을 받았어요", terms.EMPLOYMENT_INSURANCE, "제58조"),
+            ("계약이 만료됐어요", terms.EMPLOYMENT_INSURANCE_RULE, "제101조"),
+            ("계약만료로 퇴사하면 실업급여를 받을 수 있나요", terms.EMPLOYMENT_INSURANCE_RULE, "제101조"),
+            ("계약서에 적힌 마지막 날까지 일했고 회사에서 연장 제안을 받은 적 없이 끝났어요. "
+             "계약만료로 실업급여를 신청할 때 무슨 기준을 보나요?", terms.EMPLOYMENT_INSURANCE_RULE, "제101조"),
+            ("자진퇴사할 때 임금체불이 정당한 이직 사유인가요", terms.EMPLOYMENT_INSURANCE_RULE, "제101조"),
+            ("고용보험법 시행규칙 제101조", terms.EMPLOYMENT_INSURANCE_RULE, "제101조"),
+        )
+        for question, law, article in cases:
+            with self.subTest(question=question):
+                result = search.search_law_articles(question, "2025-12-01")
+                self.assertEqual(result["status"], "success")
+                source = result["sources"][0]
+                self.assertEqual((source["law"], source["article"], source["verified"]), (law, article, "verified"))
+                evidence = result["data"]["retrieval_context"]["evidence"]
+                annex = next(item["attachment"] for item in evidence
+                             if item["id"] == "employment-justified-separation-annex")
+                items = annex["rules"]["items"]
+                self.assertEqual(len(items), 14)
+                self.assertEqual({row["number"] for row in items}, {"3의2", *map(str, range(1, 14))})
+                self.assertEqual(items[0]["subitems"]["나"], "임금체불")
+                if "계약서" in question:
+                    self.assertFalse((result["data"].get("analytics_plan") or {}).get("standard_contract"))
+
+        combined = search.search_law_articles("표준근로계약서 제4조와 계약만료 실업급여를 확인해 주세요", "2025-12-01")
+        self.assertEqual(combined["data"]["analytics_plan"]["standard_contract"]["article"], "제17조")
+        self.assertTrue(any(ref["article"] == "제101조" for ref in combined["sources"]))
+
+    def test_employment_annex_matches_edition_and_reason_context(self):
+        retrieval = importlib.import_module("2_data_search.workplace_retrieval")
+        annex_id = "employment-justified-separation-annex"
+        for query, day, expected in (
+            ("고용보험법 시행규칙 별표 2", "2024-07-01", True),
+            ("고용보험법 시행규칙 별표 2", "2024-06-30", False),
+            ("고용보험법 시행규칙 별표 2의2", "2026-12-10", False),
+            ("임금체불이 계속돼서 제가 그만두면 실업급여가 될까요", "2026-12-10", True),
+            ("임금체불 신고 어디에 해요", "2026-12-10", False),
+        ):
+            with self.subTest(query=query, day=day):
+                evidence = retrieval.retrieve_workplace_context(query, day)["evidence"]
+                self.assertEqual(any(item["id"] == annex_id for item in evidence), expected)
+
+    def test_employment_forms_share_codes_and_retrieve_the_correct_correction_route(self):
+        retrieval = importlib.import_module("2_data_search.workplace_retrieval")
+        loss_form = "employment-insurance-loss-form"
+        confirmation = "employment-separation-confirmation-form"
+        loss_correction = "employment-insurance-loss-correction"
+        confirmation_correction = "employment-separation-confirmation-correction"
+        for query, included, excluded in (
+            ("이직확인서에 적힌 코드 23이 잘못됐어요", confirmation_correction, loss_correction),
+            ("상실신고서에 적힌 코드 32는 어떻게 정정하나요?", loss_correction, confirmation_correction),
+            ("두 서류에 퇴사사유가 달라요. 이직확인서와 상실신고서를 정정할 수 있나요?", None, None),
+        ):
+            with self.subTest(query=query):
+                evidence = {item["id"]: item for item in
+                            retrieval.retrieve_workplace_context(query, "2026-12-10")["evidence"]}
+                codes = evidence[loss_form]["attachment"]["rules"]["codes"]
+                self.assertEqual(set(codes), {"11", "12", "22", "23", "26", "31", "32", "41", "42"})
+                self.assertIn("징계해고", codes["26"])
+                self.assertIn("계약기간 만료", codes["32"])
+                if included:
+                    self.assertIn(included, evidence)
+                    self.assertNotIn(excluded, evidence)
+                else:
+                    self.assertIn(loss_correction, evidence)
+                    self.assertIn("근로복지공단", evidence[loss_correction]["summary"])
+                    self.assertIn("고용센터", evidence[confirmation_correction]["summary"])
+                    self.assertEqual(evidence[confirmation]["attachment"]["rules"]["reason_code_reference"],
+                                     loss_form)
+
+    def test_employment_correction_limits_evidence_to_the_explicitly_selected_form(self):
+        retrieval = importlib.import_module("2_data_search.workplace_retrieval")
+        confirmation = "employment-separation-confirmation-correction"
+        loss = "employment-insurance-loss-correction"
+        for question, expected in (
+            ("이직확인서만 정정하려고 합니다. 상실신고서는 이미 맞습니다.", {confirmation}),
+            ("상실신고서만 정정할게요. 이직확인서는 맞게 기재됐어요.", {loss}),
+            ("상실신고서는 잘못된 내용이 없고 이직확인서만 고쳐 주세요.", {confirmation}),
+            ("이직확인서에 적힌 내용만 수정해 주세요. 상실신고서는 정확합니다.", {confirmation}),
+            ("이직확인서와 상실신고서를 모두 정정해 주세요.", {confirmation, loss}),
+        ):
+            with self.subTest(question=question):
+                result = retrieval.retrieve_workplace_context(question, "2026-12-10")
+                self.assertEqual({row["id"] for row in result["evidence"]} & {confirmation, loss}, expected)
+                self.assertEqual({row["source_id"] for row in result["matches"]} & {confirmation, loss}, expected)
+
     def test_injury_claim_returns_official_form_and_evidence_windows(self):
         result = search.search_law_articles("산재 휴업급여 청구서와 구비서류", "2025-12-01")
         context = result["data"]["retrieval_context"]
@@ -1064,11 +1161,9 @@ class DataSearchTests(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertFalse(self.requests)
 
-    def test_p4_precedent_route_forwards_the_reference_date(self):
-        status, body = p4.dispatch("/v1/precedents", urlencode({
-            "q": "근로기준법 제56조", "limit": "1", "reference_date": "2025-12-01",
-        }))
-        self.assertEqual((status, body["status"]), (200, "success"))
+    def test_precedent_tool_reports_the_requested_reference_date(self):
+        body = fetch.search_precedents("근로기준법 제56조", limit=1, reference_date="2025-12-01")
+        self.assertEqual(body["status"], "success")
         self.assertEqual(body["data"]["reference_date"], "2025-12-01")
 
     def test_golden_set_is_well_formed(self):
@@ -1448,6 +1543,20 @@ class DataSearchTests(unittest.TestCase):
         self._rank_fixtures()
         result = search.search_law_articles("월급을 미리 당겨 썼더니 다음 달 월급에서 다 깎았어요", "2025-12-01")
         self.assertEqual(result["sources"][0]["article"], "제21조")
+
+    def test_additional_pay_is_not_wage_advance_and_spelled_night_time_maps_to_article_56(self):
+        self._rank_fixtures()
+        for elapsed in ("밤 열한 시", "밤 열 한 시", "밤 열두 시"):
+            with self.subTest(elapsed=elapsed):
+                issue = f"상시근로자 일곱 명인 회사에서 {elapsed}까지 근무했는데 추가 지급이 없었어요."
+                self.assertNotIn("전차금 상계의 금지", {topic.legal for topic in terms.matched_topics(issue)})
+                result = search.search_law_articles(issue, "2025-12-01")
+                self.assertEqual(result["sources"][0]["article"], "제56조")
+                self.assertNotIn("제21조", {item["article"] for item in result["sources"]})
+        advance = search.search_law_articles("가지급을 받고 다음 달 급여에서 공제됐어요", "2025-12-01")
+        self.assertEqual(advance["sources"][0]["article"], "제21조")
+        self.assertEqual(search.issue_links._highlights("가지급과 추가 지급", ["가지급"]),
+                         [{"start": 0, "end": 3, "text": "가지급"}])
 
     def test_job_placement_fee_ranks_article_9_first(self):
         self._rank_fixtures()

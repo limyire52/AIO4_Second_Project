@@ -18,10 +18,14 @@ LAW_API_OC=발급받은_OC값
 - 로컬 E5 임베딩을 설정하면 지원 법령 조문을 구간별로 비교합니다. 기존 쟁점 사전의 일상어·법률용어와 기존 공식 안내 자료도 별도로 검색해, 기준일에 유효한 조문 후보를 보강합니다. 같은 법령의 공식 후보 제목 세 건 이상이 공통 표현을 포함하고 후보가 질문과 어휘도 겹치면, 다른 법령에서 의미 유사도만으로 올라온 조문보다 그 후보를 우선합니다. 명시 조문과 기존 현장어 근거의 우선순위는 유지합니다.
 - 계약서 언급만으로 표준계약서 검토 계획이 생성된 경우, 두 참고 자료 검색 결과가 기본 조문보다 같은 법령의 다른 조문을 뚜렷하게 지지하면 그 조문을 먼저 표시합니다. 표준계약서 검토 계획은 응답에 계속 포함합니다.
 
-- `search_law_articles(issue, reference_date, categories=None, limit=8)`는 현장 표현에서 일상어와 법률용어를 찾아 공식 지식베이스의 용어·조문 연계와 지능형 검색에 사용합니다. 예를 들어 ‘야근비’는 연장근로, ‘월급이 밀림’은 임금체불, ‘쉬는 시간’은 휴게시간과 연결됩니다. 조문 원문은 해당 기준일에 시행 중이던 판본에서 가져옵니다. 후보 범위는 근로기준법과 시행령, 최저임금법, 기간제 및 단시간근로자 보호 등에 관한 법률, 근로자퇴직급여 보장법, 산업재해보상보험법입니다.
+- `search_law_articles(issue, reference_date, categories=None, limit=8)`는 현장 표현을 법률용어와 조문 후보에 연결하고 기준일의 시행 판본에서 원문을 조회합니다. 예를 들어 ‘야근비’는 연장근로, ‘월급이 밀림’은 임금체불, ‘쉬는 시간’은 휴게시간과 연결됩니다.
 - `fetch_law_article(law_name, article_no)`는 한국 날짜 기준 시행 판본에서 조문 전문 또는 입력한 항의 전문을 조회합니다. `제56조`, `제76조의2`, `제56조 제1항` 형식을 지원합니다.
 - `search_precedents(query, limit=5, reference_date=None)`는 `data.precedents`에 대법원 판례를, `data.administrative_cases`에 고용노동부 해석례를 각각 최대 `limit`건 반환합니다. `reference_date`를 주면 선고일·회신일이 그 날짜 이후인 결정은 제외하고 `data.reference_date`를 함께 반환합니다. `related_articles`의 `citation`은 공식 자료의 참조조문, `topic`은 검색 쟁점에서 유추한 조문 후보입니다. 본문 요지를 가져오지 못하면 공식 제목과 `summary_source`가 반환됩니다.
 - 조회 실패가 포함된 일부 결과는 `data.warnings`와 `data.degraded`로 확인할 수 있습니다. 모든 Tool은 팀의 다섯 키 응답 규격을 유지합니다.
+
+### 구직급여 이직사유 검색
+
+권고사직·계약만료·정당한 사유가 있는 자진퇴사는 고용보험법 제40조·제58조 및 시행규칙 제101조를 조회합니다. `data.retrieval_context.evidence`에서 별표 2의 호·목, 두 서식에 공통인 상실·이직사유 구분코드, 이직확인서 보완을 담당하는 고용센터와 피보험자격 확인 청구를 담당하는 근로복지공단의 절차를 확인할 수 있습니다. 서식과 별표는 수록 판본의 시행일 이후 질문에 표시합니다. 신고 코드는 실제 이직 경위와 다른 수급 요건을 검토할 때 참고합니다.
 
 ### 로컬 의미 검색 설정
 
@@ -70,7 +74,7 @@ $env:M2_RERANKER_MODEL_DIR = $m2RerankerDir
 
 ### 지원 범위 밖 질문
 
-이 모듈은 근로기준법과 그 시행령, 최저임금법, 기간제 및 단시간근로자 보호 등에 관한 법률, 근로자퇴직급여 보장법, 산업재해보상보험법을 다룹니다. 범위 밖 질문은 조회하지 않고 `status: "empty"`와 함께 `data.out_of_scope`를 반환합니다.
+이 모듈은 근로기준법, 최저임금법, 기간제 및 단시간근로자 보호 등에 관한 법률, 근로자퇴직급여 보장법, 산업재해보상보험법, 고용보험법과 지원 하위법령을 다룹니다. 범위 밖 질문은 조회하지 않고 `status: "empty"`와 함께 `data.out_of_scope`를 반환합니다.
 
 ```json
 "out_of_scope": {
@@ -281,7 +285,7 @@ M3가 `특근대`를 `holiday_pay` 후보로 추출한 경우에는 근태 기�
 
 근로기준법 시행령 별표 1·2는 2025-10-23 시행 판본이고, 산재보험법 별표 2·3은 2026-07-01 시행 판본입니다. 사건 기준일이 수록 판본보다 앞서면 해당 자료를 반환하지 않습니다. 검색 결과의 `evidence[].attachment`에서 서식 번호, 판본, 장해등급별 지급일수, 유족급여 산정 기준을 가져올 수 있습니다. 장해·유족급여의 M3 계산 계획은 `pending` 상태입니다. 정부24 휴업급여 청구서는 현재 신청 절차와 증빙 안내로 사용합니다. 서류 준비 기간과 평균임금 산정 기간은 각각 확인해야 합니다.
 
-## 화면 초안 P4 연동
+## 팀 P4 연동 계약
 
 P4의 `#p4-search`는 법령명, 조문 또는 쟁점을 받습니다. 검색 버튼과 Enter에서 같은 값을 서버에 전달합니다.
 
@@ -294,22 +298,13 @@ P4의 `#p4-search`는 법령명, 조문 또는 쟁점을 받습니다. 검색 �
 
 예를 들어 `근로기준법 제56조`를 입력하면 해당 판본의 조문과 함께, 별도 판례 호출에서는 해당 조문에 관련된 판례·사례를 조회할 수 있습니다. P3에서 P4로 열 때는 선택한 법령명과 조문을 검색칸에 채우고, 분석 요청의 기준일도 법조항 API에 전달할 수 있습니다.
 
-### P4 로컬 검증 화면
-
-`p4.html`은 화면 초안의 P4 패널을 참고한 M2 검증용 화면입니다. `p4.js`가 같은 출처의 팀 API 경로 두 개를 호출하고 검색·로딩·빈 결과·오류 상태를 표시합니다. `p4_server.py`는 팀 API와 동일한 경로로 M2 Tool을 호출하는 로컬 서버이며, 루프백 주소에서만 실행됩니다. 팀 화면 통합 시에도 위 표의 경로와 응답 필드를 사용합니다.
-
-```powershell
-python -B -m 2_data_search.p4_server
-```
-
-브라우저에서 [P4 검증 화면](http://127.0.0.1:8765/)을 열고 `근로기준법 제56조` 또는 `연장근로`를 검색합니다. 서버에서 기존 `LAW_API_OC`를 읽습니다. 인증·통신에 실패하면 해당 패널에 오류가 표시됩니다.
-
 ## 실행 및 대조
 
 저장소 루트에서 실행합니다. 공통 의존성의 Pydantic v2를 사용합니다.
 
 ```powershell
-python -B -m unittest -v 2_data_search.test_data_search
+python -B -m unittest discover -s 2_data_search
+python -B -m 2_data_search.evaluation.evaluate --validate
 python -B -c "from importlib import import_module; m=import_module('2_data_search.search'); print(m.search_law_articles('야근비를 못 받았어요', '2025-12-01', limit=2))"
 python -B -c "from importlib import import_module; m=import_module('2_data_search.fetch'); print(m.search_precedents('근로기준법 제56조', limit=2))"
 ```
@@ -318,22 +313,9 @@ python -B -c "from importlib import import_module; m=import_module('2_data_searc
 
 [법제처 OPEN API 활용가이드](https://open.law.go.kr/LSO/openApi/guideList.do)
 
-## 규칙 사용 및 순서
+## M2 작업 시작 순서
 
-저장소에 들어오면 아래 순서대로 문서를 확인하세요.
-
-| 순서 | 문서 파일 | 무엇을 알 수 있나 | 필수 대상 |
-|---|---|---|---|
-| **1** | 00_프로젝트_기획안.md` | 기획 의도, 핵심 가치, MVP 포함/제외 범위 | 전원 |
-| **2** | 01_전체_아키텍처_및_기술스택.md` | 1-Agent + Tool 구조, 4인 폴더 경계, 기술 스택 | 전원 |
-| **3** | 02_화면설계도_및_API계약.md` + `_job.html` | P1~P4·계산 모달 화면 흐름과 화면↔서버 JSON 계약 | 전원 (M1·M4 핵심) |
-| **4** | 03_모듈_인터페이스_및_바이브코딩_가이드라인.md` | Tool 공통 응답 규격, 함수 시그니처, 충돌 방지 7대 원칙, 미결 결정 5건 | 전원 (M2·M3 핵심) |
-| **5** | 04_단계별_개발일정_및_통합계획.md` | 12/07(월) 1차 회의 ~ 12/11(금) 전체 완료 · 12/14(월) 발표 일정 및 `main/` 통합 절차 | 전원 |
-| **6** | 05_모듈별_기본골조_및_AI작업지침.md` | `labor_job_scaffold.zip` 파일 구조 및 **팀원별 AI 시작 프롬프트** | 전원 (코딩 시작 시) |
-| **7** | AGENTS.md` *(루트)* + `GIT_RULES.md` *(루트)* | AI 코딩 도구가 매 작업 시 자동으로 지켜야 할 경계·Git 규칙 | AI 에이전트 + 전원 |
-
-### 역할별 빠른 진입 가이드
-- **M1 김바로 (`1_agent_backend/`)**: `02` → `03` → `05` → `1_agent_backend/schemas/contracts.py` & `agent/tools.py`
-- **M2 김지훈 (`2_data_search/`)**: `03` → `02`(P4) → `05` → `2_data_search/search.py` & `fetch.py`
-- **M3 임이레 (`3_analytics/`)**: `03` → `02`(P2·P3) → `05` → `3_analytics/extract.py` & `calc.py`
-- **M4 서민석 (`4_frontend/`)**: `_job.html` → `02` → `05` → `4_frontend/mock_response.json` & `api_client.py`
+1. [팀 공통 규칙](../RULES.md)에서 `feature/jihun`의 작업 범위와 공통 계약을 확인합니다.
+2. [M2 인수인계서](인수인계.md)에서 검색 범위, 실행 절차, 팀 API 계약을 읽습니다.
+3. 법령 검색은 [search.py](search.py), 조문·사례 조회는 [fetch.py](fetch.py), 문서 준비는 [document_pipeline.py](document_pipeline.py)에서 시작합니다.
+4. 작업 성격에 맞는 [Codex 스킬](인수인계.md#스킬별-적용-시점과-사용법)을 선택합니다.
