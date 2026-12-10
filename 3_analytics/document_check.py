@@ -358,10 +358,11 @@ def suggest_precision(texts, methods, failures, facts, source_format, locations)
     if failures:
         add('incomplete_reader','기본 분석에서 읽지 못한 콘텐츠가 있습니다.',[])
     targets=sorted({p for reason in reasons for p in reason['locations']})
-    conversion=bool(reasons) and source_format=='docx'
+    native = source_format in {'docx', 'xlsx', 'hwpx', 'hwp'}
+    conversion=bool(reasons) and native
     return dict(recommended=bool(reasons),reasons=reasons,
-                target_pages=[] if source_format=='docx' else targets,
-                target_blocks=targets if source_format=='docx' else [],
+                target_pages=[] if native else targets,
+                target_blocks=targets if native else [],
                 requires_conversion=conversion,
                 next_action='convert_to_pdf_or_image' if conversion else 'request_precision' if reasons else 'use_basic_result',
                 automatic_execution=False,

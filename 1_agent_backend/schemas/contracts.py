@@ -36,6 +36,7 @@ class FileUploadResponse(BaseModel):
     pages: int = 1
     masked: bool = True
     access_token: str | None = None
+    error: str | None = None
 
 
 class AnalyzeRequest(BaseModel):
@@ -47,6 +48,7 @@ class AnalyzeRequest(BaseModel):
     confirmed_inputs: dict[str, Any] = Field(default_factory=dict)
     reference_date: str = Field(..., description="YYYY-MM-DD 기준일")
     review_id: str | None = None
+    payroll: dict[str, Any] | None = Field(default=None, description='서버 내부 전용 근무표 계산 설정. 외부 LLM에 전달하지 않음')
 
 
 class ReviewRequest(BaseModel):
@@ -110,6 +112,7 @@ class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     answer: str = ""
+    payroll: dict[str, Any] | None = None
     reference_guidance: list[dict[str, Any]] = Field(default_factory=list)
     session_id: str | None = None
     summary_items: list[SummaryItem] = Field(default_factory=list)

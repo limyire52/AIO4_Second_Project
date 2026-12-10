@@ -35,19 +35,23 @@ def _docx_lines(value: str, font, limit: int = 980) -> list[str]:
 
 
 def _docx_page(path: Path, page: int) -> tuple[Image.Image, tuple[int, int, int, int]]:
-    texts, _, _, _ = _readers().read_docx(path)
+    texts, _, _, _ = _readers().read_text_document(path)
     if page < 1 or page > len(texts):
         raise ValueError("존재하지 않는 DOCX 블록입니다.")
     # M3's page number is a logical paragraph/table-row index, not a printed page.
     # Bound image height for long documents while keeping the selected block in view.
     first = max(0, min(page - 1 - 50, max(0, len(texts) - 100)))
     last = min(len(texts), first + 100)
+    office = path.suffix.lower() in {'.xlsx', '.hwpx', '.hwp'}
+    if office:
+        first, last = max(0, page-2), min(len(texts), page+1)
     font = _docx_font()
-    rows = [(index, _docx_lines(texts[index], font)) for index in range(first, last)]
+    rows = [(index, _docx_lines(texts[index][:1000] + (' … 원본 확인' if len(texts[index]) > 1000 else ''), font)
+             if office else _docx_lines(texts[index], font)) for index in range(first, last)]
     height = 130 + sum(18 + 36 * max(1, len(lines)) for _, lines in rows)
     image = Image.new("RGB", (1160, height), "white")
     draw = ImageDraw.Draw(image)
-    draw.text((60, 28), "DOCX 추출 내용 · 원본 서식과 다를 수 있습니다", font=font, fill="#25395b")
+    draw.text((60, 28), "문서 추출 내용 · 원본 서식과 다를 수 있습니다", font=font, fill="#25395b")
     draw.line((60, 83, 1100, 83), fill="#cbd7e7", width=2)
     y = 104
     selected = (0, 0, 0, 0)
@@ -75,7 +79,7 @@ def page_image(path: Path, page: int) -> Image.Image:
                 scale = min(150 / 72, 2400 / max(source.get_size()))
                 with closing(source.render(scale=scale)) as bitmap:
                     return bitmap.to_pil().convert("RGB")
-    if path.suffix.lower() == ".docx":
+    if path.suffix.lower() in {'.docx', '.xlsx', '.hwpx', '.hwp'}:
         image, _ = _docx_page(path, page)
         return image
     if path.suffix.lower() in {".png", ".jpg", ".jpeg"} and page == 1:
@@ -158,12 +162,13 @@ def evidence_boxes(path: Path, page: int, raw_text: str) -> list[dict[str, float
     """Return boxes only for a unique exact OCR sequence; uncertain matches stay unmarked."""
     if not raw_text or len(raw_text) > 300:
         return []
-    if path.suffix.lower() == ".docx":
-        texts, _, _, _ = _readers().read_docx(path)
+    if path.suffix.lower() in {'.docx', '.xlsx', '.hwpx', '.hwp'}:
+        texts, _, _, _ = _readers().read_text_document(path)
         if page < 1 or page > len(texts):
             raise ValueError("존재하지 않는 DOCX 블록입니다.")
         wanted = _normalized(raw_text)
-        if not wanted or wanted not in _normalized(texts[page - 1]):
+        visible = texts[page-1][:1000] if path.suffix.lower() != '.docx' else texts[page-1]
+        if not wanted or wanted not in _normalized(visible):
             return []
         image, (left, top, right, bottom) = _docx_page(path, page)
         with image:

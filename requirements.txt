@@ -48,3 +48,6 @@ httpx
 
 # 공통 테스트: M1/M3 pytest 및 FastAPI TestClient (위 httpx 사용)
 pytest==9.2.0
+
+# HWP 5 본문 판독. XLSX/HWPX는 표준 라이브러리 사용.
+-r 3_analytics/requirements-office.txt

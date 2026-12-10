@@ -182,7 +182,7 @@ def _job(request,basic,fingerprint):
     document=basic.get('data',{})
     if not document:
         return _response('error',data,error='기본 문서를 읽지 못해 정밀 분석을 시작하지 않았습니다.')
-    if document.get('source_format')=='docx':
+    if document.get('source_format') in {'docx', 'xlsx', 'hwpx', 'hwp'}:
         data['precision_state']='conversion_required'
         return _response('missing_input',data,['PDF 또는 이미지로 변환한 파일과 새 file_id'],error=None)
     if not config['enabled']:
