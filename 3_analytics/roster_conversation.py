@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from importlib import import_module
+from copy import deepcopy
 import hashlib
 import hmac
 import re
@@ -110,6 +111,10 @@ def document_info(sheets, name):
 
 def _apply_answer(text, options, state, info):
     """Latest explicit answer wins. Unknown/ambiguous text stays a question."""
+    rules=import_module('3_analytics.roster_answer_rules')
+    errors=state.setdefault('answer_errors',{})
+    rules.explicit_period(text,options,errors)
+    text=rules.numeric_corrections(text,errors)
     compact = re.sub(r'\s+', '', text)
     rate = re.search(r'(?:통상\s*)?시급(?:은|이|을|으로)?\s*[:：]?\s*'+MONEY+r'\s*원', text)
     if rate:
@@ -161,7 +166,7 @@ def _apply_answer(text, options, state, info):
 
 def calculate(path, question, token, previous=None, answer='', manual=None, *, sheets=None):
     """Return public Tool result + name-free server session state."""
-    state = dict(previous or {})
+    state = deepcopy(previous or {})
     fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()
     if state.get('file_hash') and state['file_hash'] != fingerprint:
         return dict(status='error', data={}, sources=[], missing_inputs=[], error='근무표 파일이 변경되었습니다. 다시 업로드해 주세요.'), state
@@ -197,6 +202,8 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     options.setdefault('inputs_confirmed', True)
     _apply_answer(answer or question, options, state, info)
     pending, questions = [], []
+    for field,message in state.get('answer_errors',{}).items():
+        pending.append(field);questions.append(message)
     is_ocr = any(s.get('extraction_method') == 'ocr' for s in sheets)
     if is_ocr and re.search(r'판독\s*확인|OCR\s*확인', answer or question, re.I):
         state['ocr_confirmed'] = not bool(re.search(r'아니|아님|않|못|취소|하지\s*마|안\s*했', answer or question))
