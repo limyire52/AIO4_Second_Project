@@ -1,5 +1,5 @@
 "use strict";
-// I-layout adapter. API contracts and the single Agent are unchanged.
+// Chat presentation, conversation state and side-panel interactions.
 const conversation = {turns: [], activeFiles: [], pending: null, context: "", composing: false, latest: null, reading: false};
 document.querySelector(".brand").append(document.createTextNode("근로기준법.zip"));
 const scrollArea = $("chat-scroll");
@@ -61,12 +61,11 @@ function openTurnPanel(turn, kind, button) {
   });
   if(!facts.length)appendMessage(target,"이 답변에 연결된 문서 추출값이 없습니다.");
   turn.files.forEach(file=>{const b=element("button","",file.filename+" · 원본 보기");b.type="button";b.onclick=()=>openPreview(file.file_id,1,"");target.append(b);});
-  // Preserve the existing full extraction/check view without adding new features.
+  // Render extraction details directly into this answer’s evidence panel.
   if((turn.result.documents || []).length){
     const details=element("details","");details.append(element("summary","","문서 추출값·기재 점검 전체 보기"));
     const container=element("div","");details.append(container);target.append(details);
-    renderDocuments(turn.result.documents);
-    container.append(...Array.from($("document-list").children));
+    renderDocuments(turn.result.documents, container, turn.files);
   }
 }
 function safeFailure(error) {
@@ -102,8 +101,7 @@ function renderTurn(result, pending) {
   conversation.context=pending.fullQuestion;conversation.latest=node;
   if(!conversation.reading)node.scrollIntoView({block:"start",behavior:"smooth"});else $("new-answer").hidden=false;
 }
-// Replace only presentation; original upload, stream, preview and search helpers stay intact.
-renderResult=function(result){renderTurn(result,conversation.pending);$("progress").hidden=true;$("results").hidden=false;};
+function renderResult(result){renderTurn(result,conversation.pending);$("progress").hidden=true;}
 async function sendChat(event){
   event.preventDefault();event.stopImmediatePropagation();
   if(state.busy || conversation.composing)return;
@@ -149,5 +147,4 @@ $("new-answer").onclick=()=>{conversation.latest?.scrollIntoView({block:"start",
 $("side-close").onclick=closeSide;
 document.addEventListener("keydown",e=>{if(e.key==="Escape" && !side.hidden)closeSide();});
 $("header-new").onclick=async()=>{if(state.busy)return;closeSide();await newQuestion();conversation.turns=[];conversation.activeFiles=[];conversation.context="";conversation.awaiting=false;clear($("chat-turns"));scrollArea.hidden=true;document.body.classList.remove("chat-started");$("new-answer").hidden=true;$("analyze-button").textContent="분석 시작";};
-$("results-link").addEventListener("click",e=>{e.preventDefault();e.stopImmediatePropagation();if(conversation.latest)conversation.latest.scrollIntoView({block:"start"});else text("results-link-message","아직 분석 결과가 없습니다.");},true);
 document.querySelector('a[href="#lookup"]').addEventListener("click",e=>{e.preventDefault();panelHeading("법령·판례 검색","직접 검색");document.body.classList.add("lookup-open");$("side-content").append($("lookup"));});
