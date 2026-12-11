@@ -24,14 +24,16 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(response["calculations"], [])
         self.assertIn("법률 자문이 아닙니다", response["disclaimer"])
 
-    def test_verified_source_is_used_when_tool_returns_it(self):
+    def test_unlinked_source_is_not_used_for_focused_question(self):
         source = {"law": "테스트법", "article": "제1조", "summary": "테스트 결과",
                   "url": "https://example.invalid/1", "verified": "verified"}
         tools = tools_module.get_registered_tools()
         tools["search_law_articles"] = lambda **kwargs: result("success", sources=[source])
         response = graph.run_agent({"question": "근로시간", "reference_date": "2026-12-04"}, tools)
-        self.assertEqual(response["status"], "completed")
-        self.assertEqual(response["summary_items"][0]["law_refs"][0]["law"], "테스트법")
+        # 질문한 쟁점에 연결되지 않은 조문 출처만으로 답변을 완성하지 않는다.
+        self.assertEqual(response["status"], "partial")
+        self.assertEqual(response["summary_items"], [])
+        self.assertNotIn("테스트법", response["answer"])
 
     def test_unverified_source_is_not_cited(self):
         tools = tools_module.get_registered_tools()

@@ -179,6 +179,11 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             **{key: value for key, value in document.data.items() if key != "masked_pages"},
             "missing_inputs": document.missing_inputs,
         }
+        # M1은 M3 내부 필드를 보존하면서 사용자용 표시 이름을 함께 제공한다.
+        from .display_language import field_label
+        for fact in document_response.get("facts", []):
+            if isinstance(fact, dict) and isinstance(fact.get("field"), str):
+                fact["display_label"] = field_label(fact["field"])
         document_response["read_summary"] = {
             "text_locations": sum(bool(str(text).strip()) for text in document.data.get("masked_pages", [])),
             "total_locations": document.data.get("pages", 0),
@@ -232,11 +237,12 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
 
 def run_agent(payload: dict[str, Any], registered_tools: dict[str, Any] | None = None,
               explanation_generator: Any = None, progress_callback: Any = None,
-              action_selector: Any = None) -> dict[str, Any]:
+              action_selector: Any = None, trace_sink: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """기존 API 계약을 유지하며 M1 LangGraph를 실행한다."""
     # 설계 참고 (코드 복사 없음):
     # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
     from .workflow import run_workflow
 
     return run_workflow(payload, registered_tools, explanation_generator,
-                        progress_callback=progress_callback, action_selector=action_selector)
+                        progress_callback=progress_callback, action_selector=action_selector,
+                        trace_sink=trace_sink)

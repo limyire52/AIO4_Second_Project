@@ -35,7 +35,8 @@ def _passages(documents: dict[str, Any]) -> list[dict[str, Any]]:
     return passages
 
 
-def select_context(question: str, documents: dict[str, Any]) -> list[dict[str, Any]]:
+def select_context(question: str, documents: dict[str, Any],
+                   focus: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """질문과 맞는 마스킹 구절을 반환한다. 모델 미설정 시 로컬 어휘 검색."""
     passages = _passages(documents)
     if not passages:
@@ -57,6 +58,17 @@ def select_context(question: str, documents: dict[str, Any]) -> list[dict[str, A
             # 모델이 불완전해도 문서 검색은 어휘 방식으로 계속 진행한다.
             pass
     ranked = sorted(range(len(passages)), key=lambda index: (-scores[index], index))
+    # M1 질문 스킬: 코사인 점수는 후보 순위만 정한다. 쟁점이 명시되면
+    # 그 표현이 실제 있는 구절을 우선하고 근거 적합성은 뒤에서 따로 확인한다.
+    focus = focus or {}
+    if focus.get("skill") and not focus.get("full_review"):
+        from .question_skills import BY_NAME
+        skill = BY_NAME.get(focus["skill"])
+        if skill:
+            matching = [index for index in ranked if any(
+                term in passages[index]["text"] for term in (*skill.issue_terms, *skill.aliases))]
+            if matching:
+                ranked = matching
     chosen, total = [], 0
     for index in ranked:
         passage = passages[index]
@@ -89,8 +101,16 @@ def whole_document_terms(documents: dict[str, Any]) -> list[str]:
     return legal_search_terms(_passages(documents))
 
 
-def clarification_answered(question: str, documents: dict[str, Any], user_text: str) -> bool:
+def clarification_skipped(user_text: str) -> bool:
+    """M1: 모름·기본 기준 요청은 확인된 사실이 아닌 잠정 조건으로 처리한다."""
+    return bool(re.search(r"모르겠|모름|기억\s*안|그냥\s*알려|기본\s*기준|기본값|넘어가", user_text or ""))
+
+
+def clarification_answered(question: str, documents: dict[str, Any], user_text: str,
+                           *, recognize_skip: bool = True) -> bool:
     """문서 또는 사용자 답변에 명시된 동일 항목만 중복 질문에서 제외한다."""
+    if recognize_skip and clarification_skipped(user_text):
+        return True
     patterns = (
         (("연장", "야근"), ("시간", "몇"), {"overtime_hours"}),
         (("근로시간", "근무시간", "소정근로"), (), {"work_hours", "weekly_scheduled_hours"}),

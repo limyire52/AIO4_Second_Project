@@ -46,9 +46,11 @@ class AnalyzeRequest(BaseModel):
     file_ids: list[str] = Field(default_factory=list)
     file_access_tokens: dict[str, str] = Field(default_factory=dict)
     confirmed_inputs: dict[str, Any] = Field(default_factory=dict)
-    reference_date: str = Field(..., description="YYYY-MM-DD 기준일")
+    reference_date: str | None = Field(default=None, description="YYYY-MM-DD 기준일")
     review_id: str | None = None
     payroll: dict[str, Any] | None = Field(default=None, description='서버 내부 전용 근무표 계산 설정. 외부 LLM에 전달하지 않음')
+    case_id: str | None = None
+    thread_id: str | None = None
 
 
 class ReviewRequest(BaseModel):
@@ -112,9 +114,14 @@ class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     answer: str = ""
+    question_focus: dict[str, Any] = Field(default_factory=dict)
+    followup_questions: list[str] = Field(default_factory=list)
+    assumed_conditions: list[str] = Field(default_factory=list)
     payroll: dict[str, Any] | None = None
     reference_guidance: list[dict[str, Any]] = Field(default_factory=list)
     session_id: str | None = None
+    case_id: str | None = None
+    thread_id: str | None = None
     summary_items: list[SummaryItem] = Field(default_factory=list)
     issue_links: list[dict[str, Any]] = Field(default_factory=list)
     matched_issues: list[dict[str, Any]] = Field(default_factory=list)
@@ -132,6 +139,8 @@ class AnalyzeResponse(BaseModel):
 
 class ContinueAnalyzeRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=2000)
+    mode: Literal["answer", "question"] = "answer"
+    selected_issue_id: int | None = None
 
 class PrecisionRequest(BaseModel):
     file_access_token: str

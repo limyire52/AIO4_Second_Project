@@ -33,7 +33,8 @@ def generate_explanations(summary_items: list[dict[str, Any]], client: Any = Non
             for ref in item.get("law_refs", []) if ref.get("verified") == "verified"
         ]
         if refs:
-            issues.append({"issue_id": item["topic_id"], "label": item["title"], "sources": refs})
+            issues.append({"issue_id": item["topic_id"], "label": item["title"], "sources": refs,
+                           "unverified_conditions": item.get("assumed_conditions", [])})
     if not issues:
         return {}
 
@@ -50,6 +51,8 @@ def generate_explanations(summary_items: list[dict[str, Any]], client: Any = Non
             "제공된 법령 근거만 이용해 각 쟁점을 한국어 1~2문장으로 설명하세요. "
             "법 적용 여부나 위법 여부를 단정하지 말고, 자료에 없는 조문·금액·판례를 만들지 마세요. "
             "첨부 문서의 유무·판독 성공 여부는 이 입력으로 판단할 수 없으므로 문서가 없다거나 읽지 못했다고 말하지 마세요. "
+            "unverified_conditions는 확인되지 않은 조건입니다. 이를 사실로 단정하지 말고, "
+            "확인된 법령 기준에 따른 1차 결론과 그 조건이 달라질 때의 분기를 함께 설명하세요. "
             "모든 issue_id에 답하고 법령 근거 목록이나 URL을 출력하지 마세요."
         ),
         input=json.dumps({"issues": issues}, ensure_ascii=False),

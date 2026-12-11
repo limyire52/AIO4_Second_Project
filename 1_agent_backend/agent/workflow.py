@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
+import unicodedata
 from time import perf_counter
 from functools import lru_cache
 from typing import Any, TypedDict
@@ -15,8 +18,18 @@ from .openai_explainer import generate_explanations
 from .tools import get_registered_tools
 from .action_planner import choose_action
 from .reference_guidance import verified_guidance
-from .document_context import select_context, legal_search_terms, whole_document_terms, clarification_answered
+from .document_context import select_context, legal_search_terms, whole_document_terms, clarification_answered, clarification_skipped
 from .weekly_wage_intent import detect as detect_weekly_wage, assess as assess_weekly_wage
+from .question_skills import choose_skill, focused_query, select_issues, scope_verified, ambiguity_questions
+from .display_language import followup_questions
+from . import trace as trace_log
+from .case_store import SQLiteCaseRepository, new_case
+from .state import PendingQuestion
+from .consultation import Understanding, masked_text, understand_case, merge_facts, merge_document_facts, clarification_slots
+from ..api.file_store import authorized_file
+from .law_query import build_law_query, allowed_categories
+from .source_highlights import issue_highlights
+from .policy import gate_options, escalation_reason, build_irac
 
 # 설계 참고 (코드 복사 없음):
 # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
@@ -24,6 +37,16 @@ from .weekly_wage_intent import detect as detect_weekly_wage, assess as assess_w
 # 현재 M1의 파일 접근·승인·계산 정책은 그대로 적용한다.
 logger = logging.getLogger(__name__)
 timing_logger = logging.getLogger("uvicorn.error")
+MAX_TOOL_STEPS = 8
+BUDGET_MESSAGE = "분석 단계 한도에 도달했습니다. 질문 범위를 좁혀 다시 요청해 주세요."
+
+
+def _max_steps() -> int:
+    """Tool 관찰 횟수 상한. 배포 없이 환경 변수로 줄일 수 있다."""
+    try:
+        return max(0, int(os.getenv("M1_MAX_TOOL_STEPS", MAX_TOOL_STEPS)))
+    except (TypeError, ValueError):
+        return MAX_TOOL_STEPS
 
 
 class WorkflowState(TypedDict, total=False):
@@ -50,6 +73,101 @@ class WorkflowState(TypedDict, total=False):
     skill_context: dict[str, Any]
     mcp_lookup: dict[str, Any]
     request_intent: dict[str, Any] | None
+    question_focus: dict[str, Any]
+    run_id: str
+    trace_sink: Any
+    case: Any
+    case_understanding: Any
+    irac: list[dict[str, Any]]
+
+
+def _load_case(state: WorkflowState) -> dict[str, Any]:
+    payload = state["payload"]
+    thread_id = payload.get("thread_id")
+    case = SQLiteCaseRepository().load(thread_id) if thread_id else None
+    if case is None:
+        if thread_id or payload.get("case_id"):
+            raise ValueError("Case is missing or expired")
+        case = new_case()
+    elif payload.get("case_id") and payload["case_id"] != case.case_id:
+        raise ValueError("Case and thread do not match")
+    if case.document_ids:
+        tokens = payload.get("file_access_tokens") or {}
+        valid_ids = [file_id for file_id in case.document_ids
+                     if authorized_file(file_id, tokens.get(file_id)) is not None]
+        stale = set(case.document_ids) - set(valid_ids)
+        if stale:
+            case = case.model_copy(deep=True)
+            case.document_ids = valid_ids
+            case.facts = {slot: fact for slot, fact in case.facts.items()
+                          if not (fact.source == "document" and fact.evidence_ref and
+                                  fact.evidence_ref.split(":", 1)[0] in stale)}
+            case.document_slot_status = {
+                slot: "failed" if status == "found" else status
+                for slot, status in case.document_slot_status.items()}
+            state["response"]["missing_inputs"].append("이전 상담 문서 접근 권한 또는 보관 기간 확인")
+    return {"case": case, "last_action": "load_case"}
+
+
+def _save_case(state: WorkflowState) -> dict[str, Any]:
+    case = state["case"].model_copy(deep=True)
+    payload = state["payload"]
+    case.turn += 1
+    case.reference_date = payload.get("reference_date") or case.reference_date
+    case.reference_date_source = "user" if payload.get("reference_date") else case.reference_date_source
+    case.document_ids = list(dict.fromkeys([*case.document_ids, *(payload.get("file_ids") or [])]))
+    SQLiteCaseRepository().save(case)
+    state["response"]["case_id"] = case.case_id
+    state["response"]["thread_id"] = case.thread_id
+    return {"case": case, "response": state["response"], "last_action": "save_case"}
+
+
+def _case_understand(state: WorkflowState) -> dict[str, Any]:
+    payload = state["payload"]
+    current = payload.get("_latest_answer") or payload.get("question") or ""
+    understood = understand_case(unicodedata.normalize("NFKC", masked_text(str(current))),
+                                 state["case"], state.get("question_focus") or {})
+    return {"case_understanding": understood}
+
+
+def _merge_case(state: WorkflowState) -> dict[str, Any]:
+    case = merge_facts(state["case"], state["case_understanding"])
+    update: dict[str, Any] = {"case": case}
+    if state["case_understanding"].new_topic and (state.get("question_focus") or {}).get("inherited_topic"):
+        update["question_focus"] = {}
+    return update
+
+
+def _merge_documents(state: WorkflowState) -> dict[str, Any]:
+    case = merge_document_facts(state["case"], state.get("documents") or {}, state["payload"].get("file_ids") or [])
+    return {"case": case}
+
+
+def _clarify_case(state: WorkflowState) -> dict[str, Any]:
+    case = state["case"].model_copy(deep=True)
+    response = state["response"]
+    understanding = state.get("case_understanding") or Understanding()
+    if case.conflicts:
+        slot = case.conflicts[0]
+        text = "앞서 알려주신 내용과 달라서 확인이 필요합니다. 어느 값이 맞나요?"
+        questions = [(slot, text)] if case.pending_question and case.pending_question.asked_turn == case.turn + 1 else []
+    else:
+        questions = clarification_slots(case, understanding)
+    existing = response.get("followup_questions") or []
+    response["followup_questions"] = list(dict.fromkeys([*(text for _, text in questions), *existing]))[:2]
+    if questions:
+        case.stage = "FACT_FINDING"
+        for slot, _ in questions:
+            case.asked_slots[slot] = case.turn + 1
+        case.pending_question = PendingQuestion(
+            slot=questions[0][0], text=questions[0][1], asked_turn=case.turn + 1)
+        if response.get("status") == "completed":
+            response["status"] = "partial"
+        if not response.get("answer") or "결론을 확인하지 못했습니다" in response["answer"]:
+            response["answer"] = "현재 확인된 사실만으로는 법적 판단을 확정할 수 없습니다. 필요한 사실을 확인한 뒤 근거를 다시 조회하겠습니다."
+    elif case.turn:
+        case.stage = "FOLLOW_UP"
+    return {"case": case, "response": response, "last_action": "clarify"}
 
 
 def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
@@ -71,6 +189,7 @@ def _prepare(state: WorkflowState) -> dict[str, Any]:
         "precedents": [], "missing_inputs": [], "matched_issues": [], "highlight_text": "",
         "narrative_facts": [], "fact_conflicts": [], "overall_assessment": "needs_review",
         "matched_concepts": [], "answer": "", "reference_guidance": [],
+        "question_focus": {}, "followup_questions": [], "assumed_conditions": [],
         "disclaimer": existing.DISCLAIMER,
     }
     reviewed = existing.valid_review(payload.get("review_id"), payload) if payload.get("review_id") else False
@@ -94,18 +213,19 @@ def _prepare(state: WorkflowState) -> dict[str, Any]:
 
 def _understand(state: WorkflowState) -> dict[str, Any]:
     """M1: 질문 목적을 보존하고 빈 질문은 법령 조회 전에 추가 입력을 요청한다."""
-    question = str(state["payload"].get("question") or "").strip()
+    question = unicodedata.normalize("NFKC", masked_text(str(state["payload"].get("question") or ""))).strip()
     if not question:
         state["response"]["missing_inputs"].append("어떤 내용을 확인하고 싶은지 질문을 입력해 주세요.")
         state["response"]["status"] = "needs_input"
         return {"question_purpose": "", "valid_issues": False, "last_action": "understand",
                 "response": state["response"]}
-    # 현장어 스킬은 M2와 같은 로컬 사전을 사용하며, 일치한 표현이 있을 때만 선택한다.
+    # M1 질문 스킬은 실행 절차만 고른다. 현장어 근거는 기존 M2 Tool에서 조회한다.
+    focus = choose_skill(question, state["payload"].get("_prior_focus"))
     skill_context = {}
     skill_tool = state.get("tools", {}).get("retrieve_workplace_skill")
     if skill_tool is not None:
         try:
-            found = skill_tool(question, state["payload"].get("reference_date", ""))
+            found = skill_tool(question, state["payload"].get("reference_date") or state["case"].reference_date or "")
             if found.get("status") == "success" and isinstance(found.get("data"), dict):
                 skill_context = found["data"]
         except (TypeError, ValueError, OSError) as exc:
@@ -113,8 +233,11 @@ def _understand(state: WorkflowState) -> dict[str, Any]:
     observations = [*state.get("observations", [])]
     if skill_context.get("matches"):
         observations.append({"tool": "retrieve_workplace_skill", "status": "success"})
-    request_intent = detect_weekly_wage(question, state["payload"].get("additional_note"))
+    request_intent = detect_weekly_wage(question, masked_text(str(state["payload"].get("additional_note") or "")))
+    if focus.get("skill"):
+        observations.append({"tool": "question_skill", "status": focus["skill"]})
     return {"question_purpose": question, "request_intent": request_intent,
+            "question_focus": focus,
             "skill_context": skill_context,
             "observations": observations, "last_action": "understand"}
 
@@ -139,7 +262,8 @@ def _documents(state: WorkflowState) -> dict[str, Any]:
         assess_weekly_wage(state["request_intent"], documents, response, bool(payload.get("file_ids")))
         context = []
     else:
-        context = select_context(state.get("question_purpose", ""), documents)
+        focus = state.get("question_focus") or {}
+        context = select_context(focused_query(state.get("question_purpose", ""), focus), documents, focus)
     return {"documents": documents, "document_context": context,
             "response": response, "valid_issues": True,
             "last_action": "documents", "observations": [{"tool": "extract_document_facts",
@@ -152,6 +276,17 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
     law = state.get("law")
     status = law.status if law is not None else "none"
     attempts = state.get("law_attempts", 0)
+    if len(state.get("observations") or []) >= _max_steps():
+        # 단계 한도를 넘기면 새 조회를 열지 않는다. 확인된 근거만 남기고 멈춘다.
+        response = state["response"]
+        if BUDGET_MESSAGE not in response["missing_inputs"]:
+            response["missing_inputs"].append(BUDGET_MESSAGE)
+        if response.get("status") in {"failed", ""}:
+            response["status"] = "needs_input"
+        action = "assemble" if law is not None else "finish"
+        _emit(state, "decision", "completed", "확인된 범위에서 분석을 멈췄습니다.")
+        decisions = [*state.get("decisions", []), {"action": action, "reason_code": "budget"}]
+        return {"next_action": action, "response": response, "decisions": decisions}
     plan = law.data.get("analytics_plan") if law is not None and isinstance(law.data, dict) else None
     has_plan = isinstance(plan, dict) and bool(plan.get("calculations"))
     reviewed = bool(state.get("reviewed"))
@@ -185,18 +320,25 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
         options, fallback = ["explain"], "explain"
     else:
         options, fallback = ["finish"], "finish"
+    verified_refs = any(ref.get("verified") == "verified"
+                        for item in state["response"].get("summary_items", [])
+                        for ref in item.get("law_refs", []) if isinstance(ref, dict))
+    options, fallback, gate_reason = gate_options(
+        options=options, fallback=fallback, law_status=status, has_plan=has_plan,
+        reviewed=reviewed, wants_amount=bool((state.get("question_focus") or {}).get("wants_amount")),
+        has_verified_refs=verified_refs)
     selector = state.get("action_selector")
     if selector is not None:
         proposed = selector(options, status, has_plan, reviewed, attempts)
         action = proposed if proposed in options else fallback
-        reason = "retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough"
+        reason = gate_reason or ("retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough")
     elif state.get("registered_tools") is None:
         decision = choose_action(options, law_status=status, has_plan=has_plan,
                                  reviewed=reviewed, retry_count=attempts, fallback=fallback)
         action, reason = decision.action, decision.reason_code
     else:
         action = fallback
-        reason = "retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough"
+        reason = gate_reason or ("retry" if action == "laws" and attempts else "calculate" if action == "calculate" else "lookup" if action == "laws" else "enough")
     labels = {"laws": "관련 법령 Tool을 선택했습니다.", "assemble": "조회 결과를 확인했습니다.",
               "calculate": "계산 가능 조건 확인 Tool을 선택했습니다.",
               "explain": "확인된 근거로 설명을 정리합니다.", "finish": "추가 확인 필요 여부를 판단했습니다."}
@@ -218,41 +360,25 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
     source_text = f"{question}\n추가 참고사항: {note}" if note else question
     response["highlight_text"] = source_text
     response["narrative_facts"] = extract_narrative_facts(source_text)
-    topics = []
-    for document in state["documents"].values():
-        kind = document.data.get("kind")
-        if kind == "contract":
-            topics.append("근로계약")
-        elif kind == "payslip":
-            topics.append("급여명세서")
-        fields = {fact.get("field") for fact in document.data.get("facts", []) if isinstance(fact, dict)}
-        if "work_hours" in fields:
-            topics.append("근로시간")
-        if fields.intersection({"overtime_pay", "night_pay", "holiday_pay"}):
-            topics.append("연장수당")
-    topics = list(dict.fromkeys(topics))[:3]
-    search_issue = source_text + ("\n문서 확인 쟁점: " + " ".join(topics) if topics else "")
-    # 법제처 API로 검색어가 전달될 수 있어 문서 원문 대신 허용된 법령 용어만 사용한다.
-    context = state.get("document_context") or []
-    full_review = any(word in question for word in ("전체", "모든", "전반", "조항별"))
-    document_terms = (whole_document_terms(state["documents"]) if full_review
-                      else legal_search_terms(context))
-    if document_terms:
-        search_issue += "\n계약서 확인 용어: " + " ".join(document_terms)
-    # 스킬에서 실제로 일치한 현장 표현의 법률 검색어만 추가한다.
-    skill_terms = [term for match in state.get("skill_context", {}).get("matches", [])
-                   for term in match.get("search_terms", []) if isinstance(term, str)]
-    if skill_terms:
-        search_issue += "\n현장 용어 대응 검색어: " + " ".join(dict.fromkeys(skill_terms))[:200]
+    focus = state.get("question_focus") or {}
     attempts = state.get("law_attempts", 0) + 1
-    if attempts > 1:
-        search_issue += "\n관련 법령 재확인: " + " ".join(topics or payload.get("categories") or ["근로기준법"])
+    case = state["case"]
+    understood = state.get("case_understanding") or Understanding()
+    masked_question = state.get("question_purpose") or masked_text(str(question))
+    search_issue = build_law_query(case=case, current_issues=understood.issue_candidates,
+                                   focus=focus, masked_question=masked_question,
+                                   masked_note=masked_text(str(note or "")),
+                                   document_context=state.get("document_context") or [],
+                                   documents=state.get("documents") or {},
+                                   skill_context=state.get("skill_context") or {},
+                                   retry_count=attempts - 1)
+    reference_date = payload.get("reference_date") or case.reference_date or ""
     _emit(state, "laws", "running", "관련 법령·판례를 조회하고 있습니다." if attempts == 1 else "조회 결과가 부족해 법령을 다시 확인하고 있습니다.")
     started = perf_counter()
     try:
         law = existing._valid_result(state["tools"]["search_law_articles"](
-            issue=search_issue, reference_date=payload.get("reference_date", ""),
-            categories=payload.get("categories", []), include_cases=True))
+            issue=search_issue, reference_date=reference_date,
+            categories=allowed_categories(payload.get("categories")), include_cases=True))
     except Exception as exc:
         logger.error("법령 Tool 처리 실패: type=%s", type(exc).__name__)
         response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
@@ -283,28 +409,48 @@ def _assemble(state: WorkflowState) -> dict[str, Any]:
     issues = law.data.get("issue_links", [])
     if not isinstance(issues, list):
         return {"response": response, "valid_issues": False, "last_action": "assemble"}
+    focus = state.get("question_focus") or {}
+    selected = select_issues(focus, issues)
+    if issues and not selected:
+        response.setdefault("missing_inputs", []).append("질문한 항목에 맞는 법령 쟁점을 확인하지 못했습니다.")
+    issues = selected
     for issue in issues:
         if not isinstance(issue, dict) or not isinstance(issue.get("issue_id"), int) or not issue.get("label"):
             return {"response": response, "valid_issues": False, "last_action": "assemble"}
-        safe_issue = {**issue, "law_refs": [ref for ref in issue.get("law_refs", []) if existing._verified(ref)]}
+        safe_issue = {**issue, "law_refs": [ref for ref in issue.get("law_refs", []) if existing._verified(ref)],
+                      "highlights": issue_highlights(issue, state.get("source_text") or "", focus)}
         try:
             safe_issue["concept_ids"] = state["tools"]["map_law_issue"](safe_issue)
         except (KeyError, TypeError, ValueError):
             safe_issue["concept_ids"] = []
         response["issue_links"].append(safe_issue)
-        response["summary_items"].append(existing._summary(safe_issue))
+        summary = existing._summary(safe_issue)
+        response["summary_items"].append(summary)
         # M1: M2가 반환한 필수 사실 질문을 기존 세션 이어가기 API에 전달한다.
         user_text = state.get("source_text") or state.get("payload", {}).get("question", "")
+        payload = state.get("payload") or {}
+        latest = payload.get("_latest_answer") or ""
+        asked = set(payload.get("_asked_clarifications") or [])
+        turn_count = int(payload.get("_clarify_turn_count") or 0)
         for question in safe_issue.get("clarifications", []):
-            if (isinstance(question, str) and question.strip()
-                    and not clarification_answered(question, state.get("documents") or {}, user_text)):
-                response["missing_inputs"].append(question.strip())
+            if not isinstance(question, str) or not question.strip():
+                continue
+            question = question.strip()
+            # M1: '모름'은 사실 확인으로 취급하지 않고 잠정 조건에 남긴다.
+            if clarification_skipped(latest) or question in asked or turn_count >= 2:
+                if not clarification_answered(question, state.get("documents") or {}, user_text,
+                                              recognize_skip=False):
+                    response["assumed_conditions"].append(question)
+                    summary.setdefault("assumed_conditions", []).append(question)
+            elif not clarification_answered(question, state.get("documents") or {}, user_text):
+                response["missing_inputs"].append(question)
         for case in issue.get("precedents", []):
             if isinstance(case, dict) and all(isinstance(case.get(k), str) and case[k]
                                               for k in ("case_no", "summary", "url")):
                 if case not in response["precedents"]:
                     response["precedents"].append(case)
-    if not response["summary_items"] and law.sources:
+    # 질문과 연결되지 않은 조문만으로 요약을 만들지 않는다.
+    if not response["summary_items"] and law.sources and (not focus.get("skill") or focus.get("full_review")):
         refs = [ref for ref in law.sources if existing._verified(ref)]
         if refs:
             response["summary_items"].append({
@@ -344,6 +490,7 @@ def _assemble(state: WorkflowState) -> dict[str, Any]:
                 for concept in item["concept_ids"]
             )
     response["matched_concepts"] = sorted(law_concepts & document_concepts)
+    response.setdefault("missing_inputs", []).extend(ambiguity_questions(focus, response["documents"]))
     _emit(state, "observation", "completed", "조회 결과와 문서 사실을 대조했습니다.")
     return {"response": response, "valid_issues": True, "last_action": "assemble"}
 
@@ -411,6 +558,19 @@ def _match(state: WorkflowState) -> dict[str, Any]:
         for issue in response["matched_issues"]:
             issue["assessment"] = {"status": "needs_review", "label": "법령 조회 확인 필요",
                                    "reason": "문서 판독 결과는 보존했지만 공식 법령 조회를 완료하지 못했습니다. 설정·연결 상태를 확인한 뒤 다시 분석하세요."}
+    focus = state.get("question_focus") or {}
+    # 유사도는 문서 후보 순위용이다. 금액 질문에는 원문 위치와 동일 대상·기간을 따로 검증한다.
+    if focus.get("wants_amount") and (focus.get("person") or focus.get("period")):
+        for issue in response["matched_issues"]:
+            verified, missing = scope_verified(focus, issue.get("document_evidence", []))
+            if not verified:
+                response["missing_inputs"].extend(missing)
+                issue["calculations"] = []
+                issue["assessment"] = {"status": "needs_review", "label": "대상·기간 근거 확인 필요",
+                                       "reason": "요청한 대상자·기간과 문서 원문 근거를 함께 확인해야 합니다."}
+        if any(issue.get("assessment", {}).get("label") == "대상·기간 근거 확인 필요"
+               for issue in response["matched_issues"]):
+            response["calculations"] = []
     assessments = [item["assessment"]["status"] for item in response["matched_issues"]]
     response["overall_assessment"] = (
         "issue_suspected" if "issue_suspected" in assessments else
@@ -422,7 +582,7 @@ def _match(state: WorkflowState) -> dict[str, Any]:
     if law.status == "empty" and not response["summary_items"]:
         response["status"] = "needs_input" if response["missing_inputs"] else "out_of_scope"
     elif any(item["law_refs"] for item in response["summary_items"]):
-        response["status"] = "partial" if response["missing_inputs"] else "completed"
+        response["status"] = "partial" if response["missing_inputs"] or response["assumed_conditions"] else "completed"
     else:
         response["status"] = "partial" if law.status == "success" or response["summary_items"] else "out_of_scope"
     _emit(state, "matching", "completed", "문서 사실과 법령 근거를 연결했습니다.")
@@ -475,7 +635,7 @@ def _mcp(state: WorkflowState) -> dict[str, Any]:
     ref = refs[0]
     try:
         result = lookup(ref["law"], ref["article"],
-                        state["payload"].get("reference_date", ""))
+                        state["payload"].get("reference_date") or state["case"].reference_date or "")
         status = result.get("status", "error")
     except (KeyError, TypeError, ValueError, OSError) as exc:
         logger.warning("MCP 보충 조회 실패: type=%s", type(exc).__name__)
@@ -486,36 +646,73 @@ def _mcp(state: WorkflowState) -> dict[str, Any]:
 
 
 def _answer(state: WorkflowState) -> dict[str, Any]:
-    """M1: 확인된 법령과 문서 사실만으로 질문에 직접 답하고 참고 자료를 구분한다."""
+    """질문한 쟁점의 짧은 결론을 내고 법령·문서·회시 근거는 별도 필드에 둔다."""
     response = state["response"]
-    parts = []
-    for item in response.get("summary_items", []):
-        refs = [f"{ref['law']} {ref['article']}" for ref in item.get("law_refs", [])
-                if ref.get("verified") == "verified" and ref.get("law") and ref.get("article")]
-        if not refs:
-            continue
-        matching = next((issue for issue in response.get("matched_issues", [])
-                         if issue.get("issue_id") == item.get("topic_id")), {})
-        evidence = matching.get("document_evidence", [])
-        locations = [f"업로드 문서 {fact['file_id']} {fact['page']}쪽"
-                     for fact in evidence if fact.get("file_id") and isinstance(fact.get("page"), int)]
-        location_note = f"; 확인한 문서 위치: {', '.join(dict.fromkeys(locations[:3]))}" if locations else ""
-        parts.append(f"{item['title']}: {item['description']} (법령 근거: {', '.join(dict.fromkeys(refs))}{location_note})")
-    if not parts:
-        response["answer"] = _document_read_note(response) + "질문에 답할 법령 근거를 확인하지 못했습니다. 추가 사실이나 조회 조건을 확인해 주세요."
-    else:
-        response["answer"] = "질문하신 내용에 대해 확인된 근거는 다음과 같습니다. " + " ".join(parts)
-        if state.get("mcp_lookup", {}).get("provider") == "korean-law-mcp":
-            response["answer"] += " Korean Law MCP에서 해당 조문 원문도 보충 조회했습니다."
-        if response.get("missing_inputs"):
-            response["answer"] += " 추가 확인이 필요한 사항: " + " ".join(response["missing_inputs"])
-        if response.get("reference_guidance"):
-            locations = ", ".join(f"{item['title']} PDF {item['page']}쪽" for item in response["reference_guidance"])
-            excerpt = response["reference_guidance"][0]["excerpt"][:180].strip()
-            response["answer"] += (f" 보충 설명을 위해 {locations}의 질의회시를 참고했습니다. "
-                                   f"자료의 관련 대목: {excerpt}… "
-                                   "해당 회시의 사실관계와 질문 상황이 같은지는 원문에서 확인해 주세요.")
-    return {"response": response, "last_action": "answer"}
+    focus = state.get("question_focus") or {}
+    role = getattr(state.get("case"), "user_role", "unknown")
+    issues_for_irac = response.get("matched_issues") or response.get("issue_links") or []
+    irac = build_irac(issues=issues_for_irac, role=role,
+                      has_calculation=bool(response.get("calculations")))
+    question = state.get("question_purpose", "")
+    law_status = state.get("law").status if state.get("law") is not None else "none"
+    escalation = escalation_reason(response=response, question=question, law_status=law_status)
+    if escalation:
+        response["escalation_code"] = escalation
+    if (focus.get("skill") == "work_hours" and not focus.get("full_review") and
+            not focus.get("wants_amount") and
+            re.search(r"알려|몇\s*(?:시|시간)|적혀|기재", state.get("question_purpose", "")) and
+            not re.search(r"위법|적법|법령|준수|초과|문제|판단", state.get("question_purpose", ""))):
+        found = [(document, fact) for document in response.get("documents") or []
+                 if document.get("kind") == "contract"
+                 for fact in document.get("facts") or []
+                 if fact.get("field") == "work_hours" and
+                 re.fullmatch(r"\d{2}:\d{2}~\d{2}:\d{2}", str(fact.get("value", "")))]
+        if len(found) == 1:
+            document, work = found[0]
+            answer = f"계약서의 소정근로시간은 {work['value']}로 적혀 있습니다."
+            breaks = [fact for fact in document.get("facts") or []
+                      if fact.get("field") == "break_time" and
+                      re.fullmatch(r"\d{2}:\d{2}~\d{2}:\d{2}", str(fact.get("value", "")))]
+            if len(breaks) == 1:
+                answer += f" 휴게시간은 {breaks[0]['value']}입니다."
+            if work.get("needs_review") or any(item.get("needs_review") for item in breaks):
+                answer += " 자동 추출값이므로 원본과 대조해 주세요."
+            if role == "employer":
+                answer = "사업주 관점에서 보면 " + answer
+            response["answer"] = answer
+            return {"response": response, "irac": irac, "last_action": "answer"}
+    issues = response.get("matched_issues") or []
+    if not issues:
+        response["answer"] = ("첨부 문서의 판독 결과는 보존했지만 질문한 항목의 결론은 확인하지 못했습니다."
+                              if response.get("documents") else "질문한 항목의 결론을 확인하지 못했습니다.")
+        return {"response": response, "irac": irac, "last_action": "answer"}
+    chosen = issues if focus.get("full_review") else issues[:1]
+    conclusions = []
+    for issue in chosen:
+        assessment = issue.get("assessment") or {}
+        calculations = issue.get("calculations") or []
+        amount = next((calc.get("expected_amount") for calc in calculations
+                       if isinstance(calc.get("expected_amount"), (int, float))), None)
+        if amount is not None and assessment.get("status") != "needs_review":
+            conclusion = f"{issue.get('title', '요청한 항목')}의 확인된 계산액은 {amount:,.0f}원입니다."
+        elif focus.get("wants_amount"):
+            conclusion = f"{issue.get('title', '요청한 항목')}의 금액은 현재 자료로 확정할 수 없습니다."
+        else:
+            conclusion = f"{issue.get('title', '요청한 항목')}: {assessment.get('reason') or '적용 조건을 확인해야 합니다.'}"
+        # 설명 모델이 미확인 조건별 분기를 작성했다면 최종 답변에도 전달한다.
+        # matched_issues.description은 검증된 조문과 가정 조건으로 만든 요약이다.
+        description = issue.get("description") or ""
+        if response.get("assumed_conditions") and description and description not in conclusion:
+            conclusion += " " + description
+        conclusions.append(conclusion)
+    response["answer"] = " ".join(conclusions)
+    if role == "worker" and response["answer"]:
+        response["answer"] += " 증빙 자료를 보관하고 사실관계를 확인해 두세요."
+    elif role == "employer" and response["answer"]:
+        response["answer"] = "사업주 관점에서 안내하면, " + response["answer"] + " 관련 절차와 기록을 점검하세요."
+    if response.get("assumed_conditions"):
+        response["answer"] += " 미확인 조건을 기본 가정으로 둔 1차 판단입니다. 해당 조건의 실제 값에 따라 결론이 달라질 수 있습니다."
+    return {"response": response, "irac": irac, "last_action": "answer"}
 
 
 def _document_read_note(response: dict[str, Any]) -> str:
@@ -546,6 +743,11 @@ def _validate(state: WorkflowState) -> dict[str, Any]:
 
 def _finish(state: WorkflowState) -> dict[str, Any]:
     response = state["response"]
+    response["question_focus"] = state.get("question_focus") or {}
+    response["followup_questions"] = list(dict.fromkeys([
+        *(response.get("followup_questions") or []),
+        *followup_questions(response.get("missing_inputs", [])),
+    ]))[:2]
     if response.get("documents") and not response.get("answer"):
         response["answer"] = (_document_read_note(response) +
                               "법령 조회·분석을 완료하지 못했습니다. 문서 판독 결과와 추가 확인 항목을 확인하세요.")
@@ -558,21 +760,55 @@ def _finish(state: WorkflowState) -> dict[str, Any]:
     return {"response": state["response"]}
 
 
+def _node_status(update: dict[str, Any]) -> str:
+    """노드 반환값에서 상태 코드만 고른다. 문장은 보지 않는다."""
+    observations = update.get("observations") or []
+    if observations and isinstance(observations[-1], dict):
+        return str(observations[-1].get("status") or "ok")
+    response = update.get("response") or {}
+    return str(response.get("status") or "ok")
+
+
+def _traced(name: str, node: Any) -> Any:
+    """노드 실행 시간과 상태만 기록한다. 반환값은 바꾸지 않는다."""
+    def wrapped(state: WorkflowState) -> dict[str, Any]:
+        started = perf_counter()
+        try:
+            update = node(state)
+        except Exception:
+            trace_log.record(state, node=name, status="error",
+                             duration_ms=(perf_counter() - started) * 1000)
+            raise
+        observations = update.get("observations") or []
+        observation = observations[-1] if observations and isinstance(observations[-1], dict) else None
+        trace_log.record(state, node=name, status=_node_status(update),
+                         duration_ms=(perf_counter() - started) * 1000,
+                         observation=observation)
+        return update
+    return wrapped
+
+
 @lru_cache(maxsize=1)
 def build_workflow():
     builder = StateGraph(WorkflowState)
-    for name, node in (("prepare", _prepare), ("understand", _understand), ("documents", _documents), ("decide", _decide), ("laws", _laws),
+    for name, node in (("prepare", _prepare), ("load_case", _load_case), ("understand", _understand), ("documents", _documents),
+                       ("case_understand", _case_understand), ("merge_facts", _merge_case),
+                       ("merge_documents", _merge_documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
                        ("explain", _explain), ("match", _match),
                        ("reference", _reference), ("mcp", _mcp), ("answer", _answer),
-                       ("validate", _validate), ("finish", _finish)):
-        builder.add_node(name, node)
+                       ("validate", _validate), ("finish", _finish), ("clarify", _clarify_case), ("save_case", _save_case)):
+        builder.add_node(name, _traced(name, node))
     builder.add_edge(START, "prepare")
-    builder.add_edge("prepare", "understand")
+    builder.add_edge("prepare", "load_case")
+    builder.add_edge("load_case", "understand")
     builder.add_conditional_edges("understand",
                                   lambda state: "documents" if state.get("question_purpose") else "finish",
                                   {"documents": "documents", "finish": "finish"})
-    builder.add_edge("documents", "decide")
+    builder.add_edge("documents", "case_understand")
+    builder.add_edge("case_understand", "merge_facts")
+    builder.add_edge("merge_facts", "merge_documents")
+    builder.add_edge("merge_documents", "decide")
     builder.add_conditional_edges("decide", _route_decision,
                                   {name: name for name in ("laws", "assemble", "calculate", "explain", "finish")})
     builder.add_edge("laws", "decide")
@@ -582,17 +818,26 @@ def build_workflow():
     builder.add_edge("match", "reference")
     builder.add_edge("reference", "mcp")
     builder.add_edge("mcp", "answer")
-    builder.add_edge("answer", "validate")
+    builder.add_edge("answer", "clarify")
+    builder.add_edge("clarify", "validate")
     builder.add_edge("validate", "finish")
-    builder.add_edge("finish", END)
+    builder.add_edge("finish", "save_case")
+    builder.add_edge("save_case", END)
     return builder.compile()
 
 
 def run_workflow(payload: dict[str, Any], registered_tools: dict[str, Any] | None = None,
                  explanation_generator: Any = None, progress_callback: Any = None,
-                 action_selector: Any = None) -> dict[str, Any]:
+                 action_selector: Any = None, trace_sink: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    started = perf_counter()
     state = build_workflow().invoke({"payload": payload, "registered_tools": registered_tools,
                                      "explanation_generator": explanation_generator,
                                      "progress_callback": progress_callback,
-                                     "action_selector": action_selector})
-    return state["response"]
+                                     "action_selector": action_selector,
+                                     "run_id": trace_log.new_run_id(), "trace_sink": trace_sink})
+    response = state["response"]
+    # 추적 ID는 계약 필드가 아니다. API 모델은 이 키를 무시한다.
+    response["run_id"] = state.get("run_id")
+    trace_log.record(state, node="run", status=str(response.get("status")),
+                     duration_ms=(perf_counter() - started) * 1000)
+    return response

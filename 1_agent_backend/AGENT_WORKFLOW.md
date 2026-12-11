@@ -13,6 +13,34 @@ python -m unittest -q 1_agent_backend.tests.test_agent 1_agent_backend.tests.tes
 python -m pytest -q 1_agent_backend/tests/test_citation_workflow.py
 ```
 
+## 품질 게이트와 실행 추적
+
+M1 변경은 고정 평가 데이터셋을 통과해야 합니다. 데이터셋은
+`1_agent_backend/evals/cases.py`, 실행기는 `1_agent_backend/evals/run_evals.py`입니다.
+
+```powershell
+.venv/Scripts/python -m 1_agent_backend.evals.run_evals
+.venv/Scripts/python -m pytest -q 1_agent_backend/tests/test_eval_gate.py
+```
+
+게이트 기준은 `pass_rate`, `citation_precision`, `missing_input_recall` 모두 1.0입니다.
+같은 리포트에 `status_accuracy`, 지연 p50·p95, 평균 단계 수, 평균 Tool 호출 수가 들어갑니다.
+스크립트 모드는 고정 Tool로 상태 전이와 검증 경계만 잽니다. 실제 품질·지연 기준선은
+`--live`로 같은 질문을 실제 M2·OpenAI에 보내 측정합니다. 실제 문서 경로는 데이터셋에 아직 없고,
+기존 문서 통합 테스트가 그 경계를 맡습니다.
+
+각 실행은 `dev/traces/YYYY-MM-DD.jsonl`에 노드 이벤트를 남깁니다. 기록 항목은
+`run_id`, 노드 이름, 상태 코드, 소요 시간, Tool 상태 횟수, 응답 개수입니다.
+질문 원문·문서 본문·금액·모델 추론은 기록하지 않습니다. `M1_TRACE=off`로 끄고,
+`M1_TRACE_DIR`로 위치를 바꿉니다. 실행 ID는 서버 로그에도 남습니다.
+
+단계 예산은 `M1_MAX_TOOL_STEPS`(기본 8)입니다. 한도를 넘으면 새 조회를 열지 않고
+확인된 근거만 남긴 뒤 `needs_input`과 범위 축소 안내를 반환합니다.
+
+설명 검증은 이제 문장 단위입니다. 확인되지 않은 조문·판례·수치가 있는 문장만 지우고
+나머지 문장은 유지합니다. 남는 문장이 없으면 안전한 안내로 바꿉니다. 바뀐 설명은
+`matched_issues`와 최종 답변에도 함께 전파합니다.
+
 ## 업로드 재사용과 원문 근거 표시
 
 `POST /v1/files`에서 M3가 만든 마스킹된 추출 결과를 파일 해시와 함께

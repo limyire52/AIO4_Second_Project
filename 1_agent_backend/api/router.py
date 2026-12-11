@@ -19,9 +19,22 @@ from pydantic import BaseModel, Field
 
 from .file_store import ROOT, authorized_file, cleanup_expired, delete_file, save_upload
 from .extraction_cache import save_extraction, delete_extraction
-from .document_preview import page_png, evidence_boxes
+from .document_preview import page_png, evidence_boxes, roster_pdf_cell_boxes
 from .review_store import create_review, remove_file_reviews
-from .session_store import create_session, load_session, update_session
+from .session_store import create_session, load_session, update_session, save_focus, save_clarifications, delete_case_sessions
+from ..agent.case_store import SQLiteCaseRepository, record_local_case
+
+
+def _remember_clarifications(session_id: str, result: dict, asked: list[str] | None = None,
+                             turn_count: int = 0) -> None:
+    """M1: 화면에 보낸 확인 질문만 기록해 다음 턴의 중복 질문을 막는다."""
+    missing = set(result.get("missing_inputs") or [])
+    shown = [question for issue in result.get("issue_links", []) if isinstance(issue, dict)
+             for question in issue.get("clarifications", [])
+             if isinstance(question, str) and question.strip() in missing]
+    if not shown:
+        shown = result.get("followup_questions") or []
+    save_clarifications(session_id, [*(asked or []), *shown], turn_count)
 from .roster_analysis import local_roster_response
 
 contracts = import_module("1_agent_backend.schemas.contracts")
@@ -39,6 +52,15 @@ def _require_reviewer_key(provided: str | None) -> None:
         raise HTTPException(status_code=503, detail="검토자 인증 키가 설정되지 않았습니다.")
     if not provided or not compare_digest(provided, configured):
         raise HTTPException(status_code=403, detail="검토자 인증에 실패했습니다.")
+
+
+def _check_case_request(req: contracts.AnalyzeRequest) -> None:
+    if req.case_id and not req.thread_id:
+        raise HTTPException(status_code=422, detail="case_id에는 thread_id가 필요합니다.")
+    if req.thread_id:
+        case = SQLiteCaseRepository().load(req.thread_id)
+        if case is None or (req.case_id and case.case_id != req.case_id):
+            raise HTTPException(status_code=404, detail="상담이 없거나 만료되었습니다.")
 
 
 @router.get("/health")
@@ -102,22 +124,27 @@ def analyze(req: contracts.AnalyzeRequest):
     """P1~P3 핵심 분석 엔드포인트."""
     # M1: file_id 추측만으로 다른 업로드 문서를 분석할 수 없게 토큰을 확인한다.
     cleanup_expired()
+    _check_case_request(req)
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
-        if local.get('missing_inputs'):
-            local['session_id'] = create_session(payload, local['missing_inputs'])
+        # 계산을 마친 뒤에도 같은 근무표·대상자를 놓고 후속 질문할 수 있게 한다.
+        record_local_case(payload, local)
+        session_payload = {**payload, "case_id": local["case_id"], "thread_id": local["thread_id"]}
+        local['session_id'] = create_session(session_payload, local.get('missing_inputs', []))
         return contracts.AnalyzeResponse.model_validate(local)
     started = perf_counter()
     result = graph.run_agent(req.model_dump())
-    if result.get("missing_inputs"):
-        result["session_id"] = create_session(
-            req.model_dump(), result["missing_inputs"]
-        )
-    timing_logger.info("M1 analysis total duration=%.3fs", perf_counter() - started)
+    # 완료된 일반 분석도 같은 문서를 놓고 후속 질문을 이어갈 수 있게 한다.
+    session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+    result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
+    _remember_clarifications(result["session_id"], result)
+    save_focus(result["session_id"], result.get("question_focus", {}), result.get("matched_issues", []))
+    timing_logger.info("M1 analysis run_id=%s total duration=%.3fs",
+                       result.get("run_id"), perf_counter() - started)
     return contracts.AnalyzeResponse(**result)
 
 
@@ -137,22 +164,49 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
             raise HTTPException(status_code=403, detail="분석 파일 접근 권한이 없거나 만료되었습니다.")
 
     if payload.get('_roster_state') is not None:
-        local = local_roster_response(payload, answer=req.answer)
+        local = local_roster_response(payload, answer=req.answer, mode=req.mode)
         if local is None:
             raise HTTPException(status_code=422, detail='근무표 파일을 확인하고 다시 업로드해 주세요.')
+        record_local_case(payload, local)
         local['session_id'] = session_id
+        payload.update(case_id=local["case_id"], thread_id=local["thread_id"])
         update_session(session_id, payload, local.get('missing_inputs', []))
         return contracts.AnalyzeResponse.model_validate(local)
     previous = payload.get("additional_note") or ""
-    payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
-    local = local_roster_response(payload, answer=req.answer)
+    if req.mode == "question":
+        # 새 질문에서는 이전 결론 대신 주제·기간만 이어받아 다시 조회한다.
+        prior = dict(session.get("focus") or {})
+        selected = (session.get("issue_titles") or {}).get(str(req.selected_issue_id))
+        if selected:
+            from ..agent.question_skills import choose_skill
+            prior = choose_skill(selected, prior)
+        payload["_prior_focus"] = prior
+        payload["question"] = req.answer
+        asked, turn_count = [], 0
+    else:
+        payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
+        asked = list(session.get("asked_clarifications") or [])
+        turn_count = int(session.get("clarify_turn_count") or 0) + 1
+        payload["_asked_clarifications"] = asked
+        payload["_clarify_turn_count"] = turn_count
+        payload["_latest_answer"] = req.answer
+    local = local_roster_response(payload, answer=req.answer, mode=req.mode)
     if local is not None:
+        record_local_case(payload, local)
         local['session_id'] = session_id
+        payload.update(case_id=local["case_id"], thread_id=local["thread_id"])
         update_session(session_id, payload, local.get('missing_inputs', []))
         return contracts.AnalyzeResponse.model_validate(local)
     result = graph.run_agent(payload)
     result["session_id"] = session_id
+    payload.update(case_id=result.get("case_id"), thread_id=result.get("thread_id"))
+    payload.pop("_prior_focus", None)
+    payload.pop("_asked_clarifications", None)
+    payload.pop("_clarify_turn_count", None)
+    payload.pop("_latest_answer", None)
     update_session(session_id, payload, result.get("missing_inputs", []))
+    _remember_clarifications(session_id, result, asked, turn_count)
+    save_focus(session_id, result.get("question_focus", {}), result.get("matched_issues", []))
     return contracts.AnalyzeResponse(**result)
 
 
@@ -162,6 +216,7 @@ def analyze_stream(req: contracts.AnalyzeRequest):
     # Streaming pattern reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
     # Events contain fixed labels only; uploaded text and internal reasoning stay off the stream.
     cleanup_expired()
+    _check_case_request(req)
     for file_id in req.file_ids:
         if authorized_file(file_id, req.file_access_tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="업로드 파일 접근 권한이 없거나 보관 기간이 지났습니다.")
@@ -169,8 +224,9 @@ def analyze_stream(req: contracts.AnalyzeRequest):
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
-        if local.get('missing_inputs'):
-            local['session_id'] = create_session(payload, local['missing_inputs'])
+        record_local_case(payload, local)
+        session_payload = {**payload, "case_id": local["case_id"], "thread_id": local["thread_id"]}
+        local['session_id'] = create_session(session_payload, local.get('missing_inputs', []))
         def local_events():
             yield json.dumps({'type': 'progress', 'stage': 'roster', 'status': 'completed',
                               'message': '이름과 근무표는 서버 내부에서만 처리했습니다.'}, ensure_ascii=False)+'\n'
@@ -187,16 +243,19 @@ def analyze_stream(req: contracts.AnalyzeRequest):
             started = perf_counter()
             try:
                 result = graph.run_agent(req.model_dump(), progress_callback=publish)
-                # 스트리밍 경로도 REST와 동일하게 이어가기 세션을 생성한다.
-                if result.get("missing_inputs"):
-                    result["session_id"] = create_session(req.model_dump(), result["missing_inputs"])
+                # 스트리밍 경로도 REST와 동일하게 완료 후 이어가기 세션을 생성한다.
+                session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+                result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
+                _remember_clarifications(result["session_id"], result)
+                save_focus(result["session_id"], result.get("question_focus", {}), result.get("matched_issues", []))
                 validated = contracts.AnalyzeResponse.model_validate(result)
                 output.put({"type": "result", "data": validated.model_dump(mode="json")})
             except Exception as exc:
                 timing_logger.error("M1 stream failed: type=%s", type(exc).__name__)
                 output.put({"type": "error", "message": "분석을 완료하지 못했습니다. 서버 로그를 확인해 주세요."})
             finally:
-                timing_logger.info("M1 streamed analysis total duration=%.3fs", perf_counter() - started)
+                timing_logger.info("M1 streamed analysis run_id=%s total duration=%.3fs",
+                                   result.get("run_id"), perf_counter() - started)
                 output.put(None)
 
         Thread(target=worker, daemon=True).start()
@@ -205,6 +264,15 @@ def analyze_stream(req: contracts.AnalyzeRequest):
 
     return StreamingResponse(events(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.delete("/v1/cases/{case_id}")
+def remove_case(case_id: str):
+    """Remove a consultation checkpoint and its case index."""
+    if not SQLiteCaseRepository().delete(case_id):
+        raise HTTPException(status_code=404, detail="상담이 없거나 만료되었습니다.")
+    delete_case_sessions(case_id)
+    return {"status": "deleted", "case_id": case_id}
 
 
 @router.delete("/v1/files/{file_id}")
@@ -233,6 +301,9 @@ async def preview_page(file_id: str, page: int, x_m1_file_token: str | None = He
 
 class PreviewLocationRequest(BaseModel):
     text: str = Field(max_length=300)
+    terms: list[str] = Field(default_factory=list, max_length=5)
+    source_part: str | None = Field(default=None, max_length=80)
+    source_cell: str | None = Field(default=None, max_length=12)
 
 
 @router.post("/v1/files/{file_id}/locations/{page}")
@@ -242,7 +313,12 @@ async def preview_location(file_id: str, page: int, request: PreviewLocationRequ
     if path is None:
         raise HTTPException(status_code=403, detail="문서 접근 권한이 없습니다.")
     try:
-        boxes = await run_in_threadpool(evidence_boxes, path, page, request.text)
+        boxes = (await run_in_threadpool(roster_pdf_cell_boxes, path, page, request.text,
+                                       request.source_part, request.source_cell)
+                 if request.source_part and request.source_cell else [])
+        if not boxes:
+            boxes = (await run_in_threadpool(evidence_boxes, path, page, request.text, request.terms)
+                     if request.terms else await run_in_threadpool(evidence_boxes, path, page, request.text))
     except (ValueError, OSError):
         raise HTTPException(status_code=422, detail="해당 쪽의 근거 위치를 읽을 수 없습니다.") from None
     return Response(content=PreviewLocationResponse(boxes=boxes, matched=bool(boxes)).model_dump_json(),
