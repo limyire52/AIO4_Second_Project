@@ -127,6 +127,19 @@ button:hover,.attach-button:hover{background:#f2f4f6}
 .chat-turn{gap:16px;padding:24px 0}
 .chat-question{background:#eceef0;border-radius:20px;font-size:14px;padding:8px 16px}
 .chat-answer{font-size:22px;line-height:32px;letter-spacing:-.3px}
+.chat-summary-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.chat-summary-table th,.chat-summary-table td{padding:10px 14px;border-bottom:1px solid var(--line)}
+.chat-summary-table thead th{background:#f2f4f6;font-weight:600;text-align:left}
+.chat-summary-table tbody th{text-align:left;font-weight:500}
+.chat-summary-table td:nth-child(2),.chat-summary-table td:nth-child(3),.chat-summary-table thead th:nth-child(2),.chat-summary-table thead th:nth-child(3){text-align:right;white-space:nowrap}
+.chat-summary-table tr:last-child th,.chat-summary-table tr:last-child td{border-bottom:0}
+.chat-conclusion-table{table-layout:fixed}
+.chat-conclusion-table th,.chat-conclusion-table td{vertical-align:top;overflow-wrap:anywhere}
+.chat-conclusion-table thead th:first-child,.chat-conclusion-table tbody td:first-child{width:88px}
+.chat-conclusion-table thead th:nth-child(2),.chat-conclusion-table tbody th{width:130px;text-align:left;white-space:normal}
+.chat-conclusion-table thead th:nth-child(3),.chat-conclusion-table tbody td:nth-child(3){text-align:left;white-space:normal}
+@media(max-width:480px){.chat-summary-table th,.chat-summary-table td{padding:9px 7px;font-size:12px}}
+@media(max-width:480px){.chat-conclusion-table thead th:first-child,.chat-conclusion-table tbody td:first-child{width:64px}.chat-conclusion-table thead th:nth-child(2),.chat-conclusion-table tbody th{width:76px}}
 .chat-calc-row{background:#fff;padding:12px 16px;border:1px solid var(--line);border-radius:12px;font-size:14px;align-items:baseline}
 .chat-calc-row strong{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
 .chat-actions button{font-size:13px;font-weight:500}
@@ -138,6 +151,16 @@ button:hover,.attach-button:hover{background:#f2f4f6}
 #side-question{background:#f2f4f6;padding:16px;font-size:14px}
 #side-content mark{background:#fef3c7;color:#78350f;border-radius:6px;padding:2px 6px}
 #side-content section{font-size:14px}
+.roster-conditions,.roster-week,.roster-warnings{padding:14px;margin:12px 0;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.roster-conditions p{margin:5px 0}.roster-table-wrap{overflow-x:auto;max-width:100%}
+.roster-table{width:100%;border-collapse:collapse;min-width:620px;font-size:13px}
+.roster-table th,.roster-table td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+.roster-table th{white-space:nowrap;background:#f8fafc}.roster-contributor{background:#fff7ed}
+.roster-day-type,.roster-badge{display:inline-block;margin:2px 3px;padding:2px 6px;border-radius:6px;background:#e5e7eb;font-size:12px;white-space:nowrap}
+.roster-overtime{background:#ffedd5}.roster-holiday_within8,.roster-holiday_over8{background:#dbeafe}.roster-night{background:#ede9fe}.roster-paid{background:#dcfce7}
+.roster-subtotal,.roster-formula{font-weight:600;line-height:1.6}
+.roster-mobile-summary{display:none}
+@media(max-width:480px){.roster-table{min-width:0}.roster-table thead{display:none}.roster-table tr{display:block;padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer}.roster-table td{display:none;border:0;padding:3px}.roster-table td:first-child,.roster-table tr[aria-expanded="true"] td{display:block}.roster-table td:first-child{font-weight:700}.roster-mobile-summary{display:inline}}
 #side-content h3{font-weight:600}
 .chat-started .hero{padding-bottom:16px}
 .chat-started .composer{padding:16px 24px}

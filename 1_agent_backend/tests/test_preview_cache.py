@@ -58,6 +58,58 @@ def test_digital_pdf_uses_embedded_character_positions():
     assert boxes and all(0 <= box["x"] <= 1 and 0 <= box["y"] <= 1 for box in boxes)
 
 
+def test_pdf_preview_marks_unique_source_values_on_the_selected_page(tmp_path):
+    import pymupdf
+
+    source = tmp_path / "roster.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((72, 72), "2026-12-14 09:00 18:00 12:00-13:00")
+        pdf.save(source)
+    terms = ["2026-12-14", "09:00", "18:00", "12:00-13:00"]
+    boxes = preview.evidence_boxes(source, 1, "09:00 18:00", terms)
+    assert len(boxes) == len(terms)
+    assert all(0 <= box["x"] < 1 and 0 <= box["y"] < 1 for box in boxes)
+    assert preview.evidence_boxes(source, 1, "not in document", ["not in document"]) == []
+
+
+def test_repeated_roster_time_marks_only_the_verified_pdf_cell(tmp_path, monkeypatch):
+    import pymupdf
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    source = tmp_path / 'roster.pdf'
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=600, height=300)
+        xs, ys = (50, 150, 320, 490), (50, 90, 150)
+        for x in xs:
+            page.draw_line((x, ys[0]), (x, ys[-1]))
+        for y in ys:
+            page.draw_line((xs[0], y), (xs[-1], y))
+        for x, y, text in ((60, 75, 'Name'), (160, 75, '12/14'), (330, 75, '12/15'),
+                           (60, 115, 'Worker'), (160, 115, '09:00-18:00'),
+                           (330, 115, '09:00-18:00')):
+            page.insert_text((x, y), text)
+        pdf.save(source)
+    assert preview._pdf_text_boxes(source, 1, '09:00-18:00') == []
+    first = preview.roster_pdf_cell_boxes(source, 1, '09:00-18:00', 'pdf/1/table1', 'B2')
+    second = preview.roster_pdf_cell_boxes(source, 1, '09:00-18:00', 'pdf/1/table1', 'C2')
+    assert len(first) == len(second) == 1 and first[0]['x'] < second[0]['x']
+    assert preview.roster_pdf_cell_boxes(source, 1, 'wrong text', 'pdf/1/table1', 'B2') == []
+    assert preview.roster_pdf_cell_boxes(source, 1, '09:00-18:00', 'pdf/2/table1', 'B2') == []
+
+    router_module = import_module('1_agent_backend.api.router')
+    monkeypatch.setattr(router_module, 'authorized_file',
+                        lambda file_id, token: source if token == 'allowed' else None)
+    app = FastAPI()
+    app.include_router(router_module.router)
+    location = TestClient(app).post('/v1/files/' + 'c' * 32 + '/locations/1',
+        headers={'X-M1-File-Token': 'allowed'},
+        json={'text': '09:00-18:00', 'terms': ['09:00-18:00'],
+              'source_part': 'pdf/1/table1', 'source_cell': 'B2'})
+    assert location.status_code == 200 and location.json() == {'boxes': first, 'matched': True}
+
+
 def test_m1_reuses_upload_extraction(tmp_path, monkeypatch):
     graph = import_module("1_agent_backend.agent.graph")
     monkeypatch.setattr(cache, "upload_dir", lambda: tmp_path)

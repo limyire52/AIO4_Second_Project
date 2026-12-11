@@ -1,0 +1,20 @@
+# 질문 순서 전용. 법적 요건/기준값이 아니며 M2 근거 확인을 대체하지 않는다.
+# TODO: 법률 검토 — 각 쟁점의 적용 요건·예외와 관련 조문은 노무사 검토 후 별도 관리.
+unfair_dismissal:
+  - {slot: regular_employee_count, impact: 100, ask_template: "사업장에 상시 근무하는 근로자가 몇 명인지 알려주세요. 적용 범위를 확인하는 데 필요합니다.", document_extractable: false}
+  - {slot: dismissal_reason, impact: 90, ask_template: "해고 사유로 어떤 설명을 들으셨나요? 사유에 따라 확인할 쟁점이 달라집니다.", document_extractable: true}
+  - {slot: written_notice, impact: 80, ask_template: "해고 사유와 시기를 적은 서면을 받으셨나요? 통지 절차를 확인하는 데 필요합니다.", document_extractable: true}
+dismissal_notice:
+  - {slot: dismissal_date, impact: 90, ask_template: "해고 통보를 받은 날짜와 종료 예정일을 알려주세요. 적용 시점을 확인하는 데 필요합니다.", document_extractable: true}
+  - {slot: tenure_months, impact: 70, ask_template: "이 사업장에서 일한 기간은 얼마나 되나요? 적용 조건을 확인하는 데 필요합니다.", document_extractable: true}
+wage_arrears:
+  - {slot: unpaid_period, impact: 90, ask_template: "임금이 지급되지 않은 기간이 언제인지 알려주세요. 확인할 자료와 기준일을 정하는 데 필요합니다.", document_extractable: true}
+  - {slot: agreed_wage, impact: 70, ask_template: "약정한 임금은 얼마였나요? 지급 내역과 비교하는 데 필요합니다.", document_extractable: true}
+annual_leave:
+  - {slot: tenure_months, impact: 90, ask_template: "이 사업장에서 일한 기간은 얼마나 되나요? 휴가 발생 조건을 확인하는 데 필요합니다.", document_extractable: true}
+  - {slot: work_schedule, impact: 60, ask_template: "평소 근무 일정은 어떻게 되나요? 휴가 산정에 필요한 근무 형태를 확인하려고 합니다.", document_extractable: true}
+overtime_pay:
+  - {slot: overtime_hours, impact: 90, ask_template: "연장해서 일한 시간과 기간을 알려주세요. 지급 내역을 확인하는 데 필요합니다.", document_extractable: true}
+  - {slot: regular_employee_count, impact: 80, ask_template: "사업장에 상시 근무하는 근로자가 몇 명인지 알려주세요. 적용 범위를 확인하는 데 필요합니다.", document_extractable: false}
+contract_terms:
+  - {slot: contract_document, impact: 80, ask_template: "근로계약서를 가지고 계신가요? 기재 내용과 실제 근무 조건을 비교하는 데 필요합니다.", document_extractable: true}

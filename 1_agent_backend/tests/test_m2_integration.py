@@ -36,7 +36,8 @@ class M2IntegrationTests(unittest.TestCase):
         result = graph.run_agent(REQUEST, {"search_law_articles": search})
         parsed = contracts.AnalyzeResponse.model_validate(result)
         self.assertTrue(seen[0]["include_cases"])
-        self.assertEqual(seen[0]["issue"], QUESTION)
+        self.assertIn("고정OT", seen[0]["issue"])
+        self.assertNotIn("📄", seen[0]["issue"])
         # M1: M2의 추가 확인 질문은 세션 이어가기가 가능하도록 partial로 표시한다.
         self.assertEqual(parsed.status, "partial")
         self.assertEqual(parsed.summary_items[0].topic_id, 3)

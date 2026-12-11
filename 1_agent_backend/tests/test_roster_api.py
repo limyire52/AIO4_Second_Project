@@ -50,7 +50,11 @@ def test_named_payroll_never_calls_agent_and_does_not_store_names(client, tmp_pa
     assert '가상가' not in response.text and '가상나' not in response.text
     cache = tmp_path/'uploads'/f'{fid}.extraction.json'
     assert '가상가' not in cache.read_text(encoding='utf8')
-    assert not (tmp_path/'sessions').exists()
+    # 완료 후 후속 질문용 세션은 남기되 대상 이름은 저장하지 않는다.
+    sessions = list((tmp_path/'sessions').glob('*.json'))
+    assert len(sessions) == 1 and result['session_id']
+    assert all('가상가' not in item.read_text(encoding='utf8') and
+               '가상나' not in item.read_text(encoding='utf8') for item in sessions)
     denied = client.post('/v1/analyze', json={**payload, 'file_access_tokens': {}})
     assert denied.status_code == 403
     removed = client.delete(f'/v1/files/{fid}', headers={'X-M1-File-Token': uploaded['access_token']})

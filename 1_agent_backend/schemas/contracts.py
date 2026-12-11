@@ -46,9 +46,11 @@ class AnalyzeRequest(BaseModel):
     file_ids: list[str] = Field(default_factory=list)
     file_access_tokens: dict[str, str] = Field(default_factory=dict)
     confirmed_inputs: dict[str, Any] = Field(default_factory=dict)
-    reference_date: str = Field(..., description="YYYY-MM-DD 기준일")
+    reference_date: str | None = Field(default=None, description="YYYY-MM-DD 기준일")
     review_id: str | None = None
     payroll: dict[str, Any] | None = Field(default=None, description='서버 내부 전용 근무표 계산 설정. 외부 LLM에 전달하지 않음')
+    case_id: str | None = None
+    thread_id: str | None = None
 
 
 class ReviewRequest(BaseModel):
@@ -108,13 +110,58 @@ class PrecedentItem(BaseModel):
     url: str
 
 
+class ResponseChoice(BaseModel):
+    label: str
+    value: str
+    action: str = "select"
+
+
+class ContractReviewIssue(BaseModel):
+    level: Literal["위반 소지", "보완 필요", "확인 필요"]
+    item: str
+    reason: str
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class ContractReviewResult(BaseModel):
+    verdict: str
+    issues: list[ContractReviewIssue] = Field(default_factory=list)
+    ok_items: list[str] = Field(default_factory=list)
+    follow_up: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class PayslipReviewV2(BaseModel):
+    headline: str
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    items: dict[str, Any] = Field(default_factory=dict)
+    warning: str | None = None
+    follow_up: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    final_note: str
+
+
 class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     answer: str = ""
+    contract_review: ContractReviewResult | None = Field(default=None, exclude_if=lambda value: value is None)
+    payslip_review_v2: PayslipReviewV2 | None = Field(default=None, exclude_if=lambda value: value is None)
+    headline: str = ""
+    summary: list[str] = Field(default_factory=list)
+    cautions: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    followup: dict[str, Any] | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    law_ids: list[str] = Field(default_factory=list)
+    question_focus: dict[str, Any] = Field(default_factory=dict)
+    followup_questions: list[str] = Field(default_factory=list)
+    assumed_conditions: list[str] = Field(default_factory=list)
     payroll: dict[str, Any] | None = None
     reference_guidance: list[dict[str, Any]] = Field(default_factory=list)
     session_id: str | None = None
+    case_id: str | None = None
+    thread_id: str | None = None
     summary_items: list[SummaryItem] = Field(default_factory=list)
     issue_links: list[dict[str, Any]] = Field(default_factory=list)
     matched_issues: list[dict[str, Any]] = Field(default_factory=list)
@@ -124,6 +171,9 @@ class AnalyzeResponse(BaseModel):
     fact_conflicts: list[dict[str, Any]] = Field(default_factory=list)
     overall_assessment: Literal["issue_suspected", "no_issue_found", "needs_review"] = "needs_review"
     calculations: list[CalculationDetail] = Field(default_factory=list)
+    choices: list[ResponseChoice] = Field(default_factory=list)
+    payroll_summary: list[dict[str, Any]] = Field(default_factory=list)
+    roster_evidence: dict[str, Any] | None = None
     documents: list[dict[str, Any]] = Field(default_factory=list)
     precedents: list[PrecedentItem] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)
@@ -132,6 +182,8 @@ class AnalyzeResponse(BaseModel):
 
 class ContinueAnalyzeRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=2000)
+    mode: Literal["answer", "question"] = "answer"
+    selected_issue_id: int | None = None
 
 class PrecisionRequest(BaseModel):
     file_access_token: str

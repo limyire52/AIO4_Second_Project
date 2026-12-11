@@ -8,6 +8,20 @@ workflow = import_module("1_agent_backend.agent.workflow")
 graph = import_module("1_agent_backend.agent.graph")
 
 
+def test_direct_contract_hours_question_uses_extracted_time_in_answer():
+    response = {"documents": [{"kind": "contract", "facts": [
+        {"field": "work_hours", "value": "09:00~18:00", "needs_review": True},
+        {"field": "break_time", "value": "13:00~14:00", "needs_review": True}]}],
+        "matched_issues": [{"title": "근로조건 명시", "assessment": {
+            "status": "needs_review", "reason": "계약서의 근로시간 기재는 찾았습니다."}}],
+        "assumed_conditions": []}
+    state = {"response": response, "question_focus": {"skill": "work_hours"},
+             "question_purpose": "계약서에서 근로시간 알려줘"}
+    answer = workflow._answer(state)["response"]["answer"]
+    assert "09:00~18:00" in answer and "13:00~14:00" in answer
+    assert "원본과 대조" in answer
+
+
 def test_masked_contract_context_reaches_law_lookup_without_private_text(monkeypatch):
     file_id = "a" * 32
     fixture = Path(__file__).resolve().parents[2] / "3_analytics" / "tests" / "fixtures" / "contract.pdf"
@@ -93,3 +107,94 @@ def test_continue_reuses_original_document_and_adds_answer(monkeypatch):
     assert response.status_code == 200
     assert calls[0]["file_ids"] == [file_id]
     assert "주 40시간" in calls[0]["additional_note"]
+
+
+def test_new_question_reuses_completed_session_file_and_topic(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    router = import_module("1_agent_backend.api.router")
+    file_id = "c" * 32
+    original = {"question": "김하늘 연장수당 확인해줘", "reference_date": "2026-12-10",
+                "file_ids": [file_id], "file_access_tokens": {file_id: "token"}}
+    monkeypatch.setattr(router, "load_session", lambda sid: {"request": original,
+                        "focus": {"skill": "overtime", "topic": "연장근로수당", "person": "김하늘"},
+                        "issue_titles": {"2": "연장근로수당"}})
+    monkeypatch.setattr(router, "authorized_file", lambda fid, token: Path("demo.pdf")
+                        if (fid, token) == (file_id, "token") else None)
+    calls = []
+    monkeypatch.setattr(router.graph, "run_agent", lambda payload: calls.append(payload.copy()) or {
+        "status": "partial", "answer": "대상자의 기록을 확인해야 합니다.",
+        "question_focus": {"skill": "overtime", "person": "박서연"}})
+    monkeypatch.setattr(router, "update_session", lambda *args: None)
+    monkeypatch.setattr(router, "save_focus", lambda *args: None)
+    app = FastAPI()
+    app.include_router(router.router)
+    response = TestClient(app).post("/v1/analyze/session-demo/continue", json={
+        "answer": "박서연은?", "mode": "question", "selected_issue_id": 2})
+    assert response.status_code == 200
+    assert calls[0]["question"] == "박서연은?"
+    assert calls[0]["_prior_focus"]["skill"] == "overtime"
+    assert calls[0]["file_ids"] == [file_id]
+
+
+def test_clarification_skip_phrases_are_recognized_without_claiming_a_fact():
+    for answer in ("모르겠어요", "모름", "기억 안 나요", "그냥 알려줘", "기본 기준으로", "넘어가"):
+        assert context.clarification_answered("근로시간은 몇 시간인가요?", {}, answer)
+        assert context.clarification_skipped(answer)
+
+
+def test_general_analysis_two_followups_do_not_repeat_clarification(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    router = import_module("1_agent_backend.api.router")
+    monkeypatch.setenv("M1_SESSION_DIR", str(tmp_path / "sessions"))
+    question = "실제 근로시간은 몇 시간인가요?"
+    issue = {"issue_id": 1, "label": "근로시간", "law_refs": [], "clarifications": [question]}
+
+    def agent(payload, **_kwargs):
+        response = {"issue_links": [], "summary_items": [], "documents": [],
+                    "missing_inputs": [], "matched_concepts": [], "precedents": [],
+                    "assumed_conditions": []}
+        state = {"response": response, "law": SimpleNamespace(data={"issue_links": [issue]}, sources=[]),
+                 "question_focus": {}, "tools": {"map_law_issue": lambda value: [],
+                 "map_document_facts": lambda facts: facts}, "documents": {}, "payload": payload,
+                 "source_text": payload.get("question", "")}
+        assembled = workflow._assemble(state)["response"]
+        return {**assembled, "status": "partial" if assembled["assumed_conditions"] else "needs_input",
+                "answer": "확인되지 않은 근로시간은 가정 조건입니다." if assembled["assumed_conditions"] else
+                          "실제 근로시간 확인이 필요합니다.",
+                "followup_questions": assembled["missing_inputs"]}
+
+    monkeypatch.setattr(router.graph, "run_agent", agent)
+    app = FastAPI()
+    app.include_router(router.router)
+    client = TestClient(app)
+    first = client.post("/v1/analyze", json={"question": "근로시간을 확인해줘",
+                        "reference_date": "2026-12-10"}).json()
+    assert first["followup_questions"] == [question]
+    session_id = first["session_id"]
+    second = client.post(f"/v1/analyze/{session_id}/continue", json={"answer": "모르겠어요"}).json()
+    assert second["followup_questions"] == []
+    assert second["assumed_conditions"] == [question]
+    third = client.post(f"/v1/analyze/{session_id}/continue", json={"answer": "그냥 알려줘"}).json()
+    assert third["followup_questions"] == []
+    saved = router.load_session(session_id)
+    assert saved["asked_clarifications"] == [question]
+    assert saved["clarify_turn_count"] == 2
+
+
+def test_unverified_condition_explanation_reaches_final_answer():
+    response = {
+        "assumed_conditions": ["실제 근로시간은 몇 시간인가요?"],
+        "matched_issues": [{
+            "title": "근로시간",
+            "description": "주 40시간이라면 해당 기준을 적용합니다. 40시간을 넘으면 초과 시간은 별도로 판단합니다.",
+            "assessment": {"status": "needs_review", "reason": "실제 근로시간 확인이 필요합니다."},
+            "calculations": [],
+        }],
+    }
+    answer = workflow._answer({"response": response, "question_focus": {}})["response"]["answer"]
+    assert "주 40시간이라면" in answer
+    assert "40시간을 넘으면" in answer
+    assert "1차 판단" in answer

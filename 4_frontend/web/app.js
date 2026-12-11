@@ -284,7 +284,7 @@ function clearPreview() {
   $("preview-image").removeAttribute("src");
   clear($("preview-marks"));
 }
-async function openPreview(fileId, page, rawText = "") {
+async function openPreview(fileId, page, rawText = "", sourcePart = null, sourceCell = null) {
   const file = state.uploaded.find((item) => item.file_id === fileId);
   if (!file) return;
   const sequence = ++state.previewSeq;
@@ -318,7 +318,7 @@ async function openPreview(fileId, page, rawText = "") {
     if (!rawText) return;
     const location = await fetch("/v1/files/" + encodeURIComponent(fileId) + "/locations/" + page, {
       method: "POST", headers: { "X-M1-File-Token": file.access_token, "Content-Type": "application/json" },
-      body: JSON.stringify({ text: rawText }), cache: "no-store"
+      body: JSON.stringify({ text: rawText, source_part: sourcePart, source_cell: sourceCell }), cache: "no-store"
     });
     if (!location.ok) throw new Error("근거 위치를 확인하지 못했습니다.");
     const data = await location.json();

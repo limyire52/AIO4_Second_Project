@@ -34,7 +34,7 @@ def _docx_lines(value: str, font, limit: int = 980) -> list[str]:
     return lines
 
 
-def _docx_page(path: Path, page: int) -> tuple[Image.Image, tuple[int, int, int, int]]:
+def _docx_page(path: Path, page: int, terms: list[str] | None = None) -> tuple[Image.Image, tuple[int, int, int, int], list[dict[str, float]]]:
     texts, _, _, _ = _readers().read_text_document(path)
     if page < 1 or page > len(texts):
         raise ValueError("존재하지 않는 DOCX 블록입니다.")
@@ -55,16 +55,27 @@ def _docx_page(path: Path, page: int) -> tuple[Image.Image, tuple[int, int, int,
     draw.line((60, 83, 1100, 83), fill="#cbd7e7", width=2)
     y = 104
     selected = (0, 0, 0, 0)
+    term_boxes = []
+    exact_terms = list(dict.fromkeys(term for term in terms or [] if term and texts[page-1].count(term) == 1))
     for index, lines in rows:
         top = y - 5
         for line in lines:
+            if index == page - 1:
+                for term in exact_terms:
+                    if line.count(term) == 1:
+                        start = line.index(term)
+                        left = 75 + font.getlength(line[:start])
+                        right = left + font.getlength(term)
+                        term_boxes.append({"x": left / image.width, "y": (y - 5) / image.height,
+                                           "width": (right - left) / image.width, "height": 40 / image.height,
+                                           "term": term})
             draw.text((75, y), line, font=font, fill="#17243b")
             y += 36
         bottom = y + 5
         if index == page - 1:
             selected = (60, top, 1100, bottom)
         y += 18
-    return image, selected
+    return image, selected, term_boxes
 
 
 def page_image(path: Path, page: int) -> Image.Image:
@@ -80,7 +91,7 @@ def page_image(path: Path, page: int) -> Image.Image:
                 with closing(source.render(scale=scale)) as bitmap:
                     return bitmap.to_pil().convert("RGB")
     if path.suffix.lower() in {'.docx', '.xlsx', '.hwpx', '.hwp'}:
-        image, _ = _docx_page(path, page)
+        image, _, _ = _docx_page(path, page)
         return image
     if path.suffix.lower() in {".png", ".jpg", ".jpeg"} and page == 1:
         with Image.open(path) as source:
@@ -158,7 +169,53 @@ def _pdf_text_boxes(path: Path, page: int, raw_text: str) -> list[dict[str, floa
                         for row in rows]
 
 
-def evidence_boxes(path: Path, page: int, raw_text: str) -> list[dict[str, float]]:
+def roster_pdf_cell_boxes(path: Path, page: int, raw_text: str,
+                          source_part: str, source_cell: str) -> list[dict[str, float]]:
+    """Locate a verified roster table cell when repeated shifts defeat text search."""
+    if path.suffix.lower() != '.pdf' or not raw_text:
+        return []
+    part = re.fullmatch(r'pdf/([1-9]\d{0,2})/table([1-9]\d{0,2})', source_part)
+    cell = re.fullmatch(r'([A-Z]{1,2})([1-9]\d{0,3})', source_cell)
+    if not part or not cell or int(part[1]) != page:
+        return []
+    row = int(cell[2]) - 1
+    column = 0
+    for letter in cell[1]:
+        column = column * 26 + ord(letter) - ord('A') + 1
+    column -= 1
+    import pymupdf
+    with pymupdf.open(path) as pdf:
+        if page < 1 or page > len(pdf):
+            return []
+        source = pdf[page - 1]
+        if source.rotation != 0:
+            return []
+        tables = source.find_tables().tables
+        table_index = int(part[2]) - 1
+        if table_index >= len(tables):
+            return []
+        table = tables[table_index]
+        if row >= table.row_count or column >= table.col_count:
+            return []
+        found = table.extract()[row][column]
+        wanted = _normalized(raw_text)
+        if not found or not wanted or _normalized(found) != wanted:
+            return []
+        bounds = table.rows[row].cells[column]
+        if bounds is None:
+            return []
+        left, top, right, bottom = bounds
+        page_rect = source.rect
+        if not (page_rect.x0 <= left < right <= page_rect.x1 and
+                page_rect.y0 <= top < bottom <= page_rect.y1):
+            return []
+        return [{"x": (left - page_rect.x0) / page_rect.width,
+                 "y": (top - page_rect.y0) / page_rect.height,
+                 "width": (right - left) / page_rect.width,
+                 "height": (bottom - top) / page_rect.height}]
+
+
+def evidence_boxes(path: Path, page: int, raw_text: str, terms: list[str] | None = None) -> list[dict[str, float]]:
     """Return boxes only for a unique exact OCR sequence; uncertain matches stay unmarked."""
     if not raw_text or len(raw_text) > 300:
         return []
@@ -166,16 +223,34 @@ def evidence_boxes(path: Path, page: int, raw_text: str) -> list[dict[str, float
         texts, _, _, _ = _readers().read_text_document(path)
         if page < 1 or page > len(texts):
             raise ValueError("존재하지 않는 DOCX 블록입니다.")
+        if terms:
+            # 특정 셀 값이 이 블록에 정확히 한 번 나타날 때 그 글자 범위만 표시한다.
+            selected_terms = list(dict.fromkeys(term for term in terms if isinstance(term, str) and term.strip()))
+            if len(selected_terms) > 5 or any(len(term) > 80 for term in selected_terms):
+                return []
+            image, _, found = _docx_page(path, page, selected_terms)
+            with image:
+                if {box['term'] for box in found} != set(selected_terms):
+                    return []
+                return [{key: box[key] for key in ('x', 'y', 'width', 'height')} for box in found]
         wanted = _normalized(raw_text)
         visible = texts[page-1][:1000] if path.suffix.lower() != '.docx' else texts[page-1]
         if not wanted or wanted not in _normalized(visible):
             return []
-        image, (left, top, right, bottom) = _docx_page(path, page)
+        image, (left, top, right, bottom), _ = _docx_page(path, page)
         with image:
             return [{"x": left / image.width, "y": top / image.height,
                      "width": (right - left) / image.width,
                      "height": (bottom - top) / image.height}]
     if path.suffix.lower() == ".pdf":
+        if terms:
+            selected_terms = list(dict.fromkeys(term for term in terms if isinstance(term, str) and term.strip()))
+            if len(selected_terms) > 5 or any(len(term) > 80 for term in selected_terms):
+                return []
+            matched = [_pdf_text_boxes(path, page, term) for term in selected_terms]
+            # PDF 한 쪽에서 모든 셀 값이 각각 한 번만 일치할 때만 표시한다.
+            if matched and all(matched):
+                return [box for group in matched for box in group]
         direct = _pdf_text_boxes(path, page, raw_text)
         if direct:
             return direct

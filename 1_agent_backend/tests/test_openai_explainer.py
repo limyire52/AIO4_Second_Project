@@ -63,7 +63,7 @@ class OpenAIExplainerTests(unittest.TestCase):
         self.assertIn("AI 설명 생성 확인", failed["missing_inputs"])
         self.assertEqual(failed["summary_items"][0]["law_refs"], [SOURCE])
 
-    def test_additional_note_is_sent_to_law_search(self):
+    def test_additional_note_legal_topic_is_sent_to_law_search(self):
         seen = []
 
         def search(**kwargs):
@@ -85,7 +85,9 @@ class OpenAIExplainerTests(unittest.TestCase):
             {"search_law_articles": search},
         )
 
-        assert "추가 참고사항" in seen[0]["issue"]
+        assert "야간근로" in seen[0]["issue"]
+        assert "11월" not in seen[0]["issue"]
+        assert "10시" not in seen[0]["issue"]
 
 
 if __name__ == "__main__":

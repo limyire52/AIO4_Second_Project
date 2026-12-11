@@ -27,7 +27,8 @@ def test_question_without_explanation_skips_reference():
         _tools(lambda *args, **kwargs: calls.append(args) or []))
     assert calls == []
     assert result["reference_guidance"] == []
-    assert "근로기준법 제56조" in result["answer"]
+    assert "제56조" not in result["answer"]
+    assert result["matched_issues"][0]["law_refs"][0]["article"] == "제56조"
 
 
 def test_explanation_question_discloses_verified_reference(monkeypatch):
@@ -40,8 +41,9 @@ def test_explanation_question_discloses_verified_reference(monkeypatch):
         _tools(lambda *args, **kwargs: calls.append(args) or [candidate]))
     assert len(calls) == 1
     assert result["reference_guidance"] == [candidate]
-    assert "질의회시를 참고했습니다" in result["answer"]
-    assert "355쪽" in result["answer"]
+    # 결론은 짧게, 질의회시 출처는 별도 필드에서 제공한다.
+    assert "질의회시를 참고했습니다" not in result["answer"]
+    assert result["reference_guidance"][0]["page"] == 355
 
 
 def test_unverified_reference_is_excluded(monkeypatch):

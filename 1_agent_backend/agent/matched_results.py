@@ -5,6 +5,7 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 from .term_mapping import fields_for_law_refs
+from .display_language import field_label
 
 
 # 문서 필드 대응은 term_mapping의 M3 표준 필드·조문 개념표를 단일 기준으로 쓴다.
@@ -33,7 +34,8 @@ def _refs(issue: dict[str, Any]) -> list[dict[str, Any]]:
     result = []
     for ref in issue.get("law_refs", []):
         if isinstance(ref, dict) and _official(ref):
-            result.append({key: ref.get(key) for key in ("law", "article", "url", "effective_date")})
+            result.append({**{key: ref.get(key) for key in ("law", "article", "url", "effective_date")},
+                           "verified": "verified"})
     return result
 
 
@@ -64,6 +66,7 @@ def _facts(refs: list[dict[str, Any]], documents: list[dict[str, Any]]) -> list[
                 continue
             seen.add(key)
             result.append({"file_id": document["file_id"], "field": fact["field"],
+                           "display_label": field_label(fact["field"]),
                            "page": fact.get("page"), "raw_text": fact["raw_text"],
                            "location_basis": document.get("location_basis"),
                            "needs_review": bool(fact.get("needs_review"))})
