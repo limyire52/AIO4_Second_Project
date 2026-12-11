@@ -144,7 +144,13 @@ def test_schedule_consultation_requires_only_name_then_calculates(setup):
     assert len(second['summary']) <= 5 and len(second['cautions']) <= 2
     assert '제50조' not in second['answer'] and second['roster_evidence']['person']['id']
     third = follow(setup, second, '명세서 비교')
-    assert third['status'] == 'partial' and third['roster_evidence']['person']['id']
+    assert third['status'] == 'needs_input'
+    assert '급여명세서' in third['answer'] and '첨부' in third['answer']
+    assert third['missing_inputs'] and not third['headline']
+    formula = follow(setup, third, '계산식 보기')
+    assert formula['status'] == 'partial' and '계산 근거' in formula['answer']
+    assert '휴일 가산분' in formula['answer'] and '×' in formula['answer']
+    assert formula['answer'] != second['answer']
     direct = setup.post('/v1/analyze', json={**request, 'question': '나는 정지우인데 내거에 대해서 확인해줘'}).json()
     assert direct['status'] == 'partial' and direct['payroll']['expected_amount'] == second['payroll']['expected_amount']
 
@@ -153,6 +159,14 @@ def test_schedule_consultation_missing_rate_asks_only_rate(setup, tmp_path):
     result = start(setup, tmp_path, question='나는 가상가인데 내 근무수당 확인해줘', rate=False)
     assert result['status'] == 'needs_input'
     assert '시급' in result['followup']['question'] and len(result['missing_inputs']) == 1
+
+
+def test_self_named_roster_summary_without_schedule_keyword(setup, tmp_path):
+    result = start(setup, tmp_path, question='나 가상가 이거 보고 내거 정리해줘')
+    assert result['status'] == 'partial'
+    assert '가상가 님' in result['headline']
+    assert result['payroll']['records']
+    assert result['roster_evidence']['person']['id']
 
 
 def test_ambiguous_allowance_defaults_to_total_without_scope_question(setup, tmp_path):

@@ -131,11 +131,22 @@ class ContractReviewResult(BaseModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
+class PayslipReviewV2(BaseModel):
+    headline: str
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    items: dict[str, Any] = Field(default_factory=dict)
+    warning: str | None = None
+    follow_up: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    final_note: str
+
+
 class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     answer: str = ""
     contract_review: ContractReviewResult | None = Field(default=None, exclude_if=lambda value: value is None)
+    payslip_review_v2: PayslipReviewV2 | None = Field(default=None, exclude_if=lambda value: value is None)
     headline: str = ""
     summary: list[str] = Field(default_factory=list)
     cautions: list[str] = Field(default_factory=list)

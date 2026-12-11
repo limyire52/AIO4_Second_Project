@@ -1,0 +1,8 @@
+{
+  "monthly_hours": 209,
+  "meal_tax_free_limit": 200000,
+  "years": {
+    "2025": {"minimum_hourly": 10030, "pension": 0.045, "health": 0.03545, "long_term_care_of_health": 0.1295, "employment": 0.009},
+    "2026": {"minimum_hourly": 10320, "pension": 0.0475, "health": 0.03595, "long_term_care_of_health": 0.1314, "employment": 0.009}
+  }
+}

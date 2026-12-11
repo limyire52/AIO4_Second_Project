@@ -79,6 +79,7 @@ class WorkflowState(TypedDict, total=False):
     case: Any
     case_understanding: Any
     irac: list[dict[str, Any]]
+    payslip_v2_ok: bool
 
 
 def _load_case(state: WorkflowState) -> dict[str, Any]:
@@ -397,6 +398,24 @@ def _route_contract_review(state: WorkflowState) -> str:
     from .contract_review import is_request
     return "contract_review" if is_request(state.get("question_purpose", ""),
         state.get("documents") or {}, state.get("question_focus") or {}) else "decide"
+
+
+def _route_payslip_review(state: WorkflowState) -> str:
+    from .payslip_review_v2 import eligible
+    try:
+        return "payslip_review_v2" if eligible(state) else "case_understand"
+    except Exception:
+        logger.exception("임금명세서 V2 분기 실패; 기존 경로 사용")
+        return "case_understand"
+
+
+def _payslip_review_v2(state: WorkflowState) -> dict[str, Any]:
+    from .payslip_review_v2 import review
+    try:
+        return {"response": review(state), "payslip_v2_ok": True, "last_action": "payslip_review_v2"}
+    except Exception:
+        logger.exception("임금명세서 V2 점검 실패; 기존 경로 사용")
+        return {"payslip_v2_ok": False, "last_action": "documents"}
 
 
 def _contract_review(state: WorkflowState) -> dict[str, Any]:
@@ -874,6 +893,7 @@ def build_workflow():
                        ("merge_documents", _merge_documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
                        ("explain", _explain), ("match", _match), ("contract_review", _contract_review),
+                       ("payslip_review_v2", _payslip_review_v2),
                        ("reference", _reference), ("mcp", _mcp), ("answer", _answer),
         ("validate", _validate), ("finish", _finish), ("triage_slots", _clarify_case), ("save_case", _save_case)):
         builder.add_node(name, _traced(name, node))
@@ -883,7 +903,10 @@ def build_workflow():
     builder.add_conditional_edges("understand",
                                   lambda state: "documents" if state.get("question_purpose") else "finish",
                                   {"documents": "documents", "finish": "finish"})
-    builder.add_edge("documents", "case_understand")
+    builder.add_conditional_edges("documents", _route_payslip_review,
+                                  {"payslip_review_v2": "payslip_review_v2", "case_understand": "case_understand"})
+    builder.add_conditional_edges("payslip_review_v2", lambda state: "finish" if state.get("payslip_v2_ok") else "case_understand",
+                                  {"finish": "finish", "case_understand": "case_understand"})
     builder.add_edge("case_understand", "merge_facts")
     builder.add_edge("merge_facts", "merge_documents")
     builder.add_conditional_edges("merge_documents", _route_contract_review,

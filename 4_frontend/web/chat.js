@@ -153,7 +153,7 @@ function renderTurn(result, pending) {
   const first=answer.match(/^[\s\S]*?[.!?](?=\s|$)|^[^\n]+/u)?.[0] || answer;
   node.append(element("h2","chat-answer",first));
   const rest=answer.slice(first.length).trim();
-  if(rest){const detail=element("details","chat-more");detail.append(element("summary","","답변 더 보기"),element("p","",rest));node.append(detail);}
+  if(rest){if(pending.fullQuestion==="계산식 보기")rest.split("\n").filter(Boolean).forEach(line=>node.append(element("p","chat-note",line)));else {const detail=element("details","chat-more");detail.append(element("summary","","답변 더 보기"),element("p","",rest));node.append(detail);}}
   if(result.headline){if(result.roster_evidence&&result.summary?.length)node.append(renderRosterSummary(result.summary));else {const rows=(result.summary||[]).map(line=>{const match=String(line).match(/^\[([^\]]+)\]\s*([^:：]+)[:：]\s*(.+)$/u)||String(line).match(/^([^:：]+)[:：]\s*(.+)$/u);return match?.length===4?{status:match[1],item:match[2],detail:match[3]}:match?{status:"요약",item:match[1],detail:match[2]}:{status:"요약",item:"검토 내용",detail:String(line)};});if(!rows.length)(result.summary_items||[]).forEach(item=>rows.push({status:item.severity||"요약",item:item.title,detail:item.description}));if(rows.length)node.append(renderConclusionTable(rows));}if(result.cautions?.length||result.assumptions?.length){const more=element("details","chat-more");more.append(element("summary","","나머지 확인 항목"));[...(result.cautions||[]),...(result.assumptions||[])].forEach(line=>more.append(element("p","",line)));node.append(more);}}
   if(!result.headline&&result.summary_items?.length)node.append(renderConclusionTable(result.summary_items.map(item=>({status:item.severity||"요약",item:item.title,detail:item.description}))));
   if(result.headline&&result.roster_evidence?.pay_items){const table=element("div","chat-calc-table");result.roster_evidence.pay_items.forEach(item=>{const row=element("div","chat-calc-row");row.append(element("span","",item.label),element("strong","",formatNumber(item.amount)+"원"));const link=element("button","evidence-open","어디서 나왔나요?");link.type="button";link.onclick=()=>openTurnPanel(turn,"evidence",null,item.key);row.append(link);table.append(row);});node.append(table);}
@@ -166,7 +166,7 @@ function renderTurn(result, pending) {
     (calc.rows || []).forEach(values=>{const row=element("div","chat-calc-row");const amount=calc.calc_type==="roster" && values.length===2 && Number.isFinite(Number(values[1])) ? formatNumber(Number(values[1])) : values.slice(1).join(" · ");row.append(element("span","",labels[values[0]] || String(values[0] || "")),element("strong","",amount));if(result.roster_evidence&&values[0]){const link=element("button","evidence-open","어디서 나왔나요?");link.type="button";link.onclick=()=>openTurnPanel(turn,"evidence",null,values[0]);row.append(link);}node.append(row);});
     if(calc.formula || calc.assumptions?.length){const details=element("details","");details.append(element("summary","","계산식·가정 보기"));if(calc.formula)details.append(element("p","",calc.formula));(calc.assumptions || []).forEach(v=>details.append(element("p","chat-note",v)));node.append(details);}
   });
-  const missing=result.headline?[]:displayMissingInputs(result.missing_inputs || [],state.request?.review_id);
+  const missing=result.headline?[]:displayMissingInputs(result.missing_inputs || [],state.request?.review_id).filter(item=>item!==answer);
   if(missing.length){node.append(element("p","chat-followup",missing[0]));if(missing.length>1){const d=element("details","");d.append(element("summary","","나머지 확인 항목"));missing.slice(1).forEach(q=>d.append(element("p","",q)));node.append(d);}}
   if(result.followup?.question)node.append(element("p","chat-followup",result.followup.question));
   if(result.payroll_summary?.length){
@@ -182,7 +182,7 @@ function renderTurn(result, pending) {
   const actions=element("div","chat-actions");
   for(const [kind,label] of [["evidence","근거 보기"],["law","법령 보기"]]){const b=element("button","",label);b.type="button";b.setAttribute("aria-controls","side-panel");b.setAttribute("aria-expanded","false");b.onclick=()=>openTurnPanel(turn,kind,b);actions.append(b);}node.append(actions);
   state.sessionId=result.session_id || null;
-  conversation.awaiting=!!(state.sessionId && (missing.length || result.choices?.length));
+  conversation.awaiting=!!(state.sessionId && (result.missing_inputs?.length || result.choices?.length));
   conversation.context=pending.fullQuestion;conversation.latest=node;
   if(!conversation.reading)node.scrollIntoView({block:"start",behavior:"smooth"});else $("new-answer").hidden=false;
 }

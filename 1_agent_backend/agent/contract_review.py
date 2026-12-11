@@ -22,7 +22,7 @@ def enabled() -> bool:
 
 def is_request(question: str, documents: dict[str, Any], focus: dict[str, Any]) -> bool:
     if (not enabled() or not documents or "계약서" not in question
-            or not re.search(r"전체|전반|항목|모든", question)):
+            or not re.search(r"전체|전반|항목|모든|법적(?:으로)?\s*문제|위법|문제되는", question)):
         return False
     if not any(doc.data.get("kind") == "contract" for doc in documents.values()):
         return False
