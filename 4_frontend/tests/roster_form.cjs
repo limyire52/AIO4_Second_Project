@@ -11,7 +11,7 @@ function field(id) {
   return fields.get(id);
 }
 // Load declarations only; the application's existing startup code follows newQuestion.
-const end = code.indexOf('\n$("analysis-form").addEventListener');
+const end = code.indexOf('// Initialize shared controls.');
 assert.ok(end > 0);
 const context = vm.createContext({ console, Intl, URL, document: {
   getElementById: field, querySelectorAll() { return []; }

@@ -1,4 +1,4 @@
-"""M4 화면 ↔ 백엔드 API 클라이언트 골조 (담당: 서민석)."""
+"""M4 화면 ↔ 백엔드 API 클라이언트 골조 """
 from __future__ import annotations
 
 import json
