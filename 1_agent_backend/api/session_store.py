@@ -29,13 +29,32 @@ def _now() -> datetime:
 def _safe_request(request: dict) -> dict:
     """Keep legacy continuation usable while masking free text before disk writes."""
     safe = dict(request)
+    safe.pop('_case_memory', None)  # The case repository owns structured case memory.
     for key in ("question", "additional_note"):
         if isinstance(safe.get(key), str):
             safe[key] = masked_text(safe[key])
-    for key in ("confirmed_inputs", "payroll"):
+    for key in ("confirmed_inputs", "payroll", "_roster_state"):
         if isinstance(safe.get(key), dict):
-            safe[key] = {name: masked_text(value) if isinstance(value, str) else value
-                         for name, value in safe[key].items()}
+            value = safe[key]
+            if key == "_roster_state":
+                safe[key] = {name: item for name, item in value.items()
+                             if name in {"worker_candidates", "choices", "options", "pending", "scope_pending",
+                                         "requested_scope", "scope_resolved_generic", "worker_ref",
+                                         "file_hash", "scope_unresolved", "weekly_scope", "other_scope",
+                                         "provisional_weekly_hours", "provisional_paid_defaults",
+                                         "paid_dialogue_stage", "last_paid_question", "include_choice_pending",
+                                         "rate_from_answer", "ocr_confirmed", "answer_errors", "assumed_fields",
+                                         "assumptions", "key_unknown", "schedule_flow", "answered_questions"}}
+                if isinstance(value.get("options"), dict):
+                    safe[key]["options"] = {name: item for name, item in value["options"].items()
+                                             if name in {"hourly_wage", "record_type", "inputs_confirmed",
+                                                         "premium_applies", "holiday_dates", "holidays_confirmed",
+                                                         "overnight_confirmed", "weekly_paid_hours",
+                                                         "other_paid_hours", "paid_hours_confirmed",
+                                                         "start_date", "end_date", "paid_period_confirmed"}}
+            else:
+                safe[key] = {name: masked_text(item) if isinstance(item, str) else item
+                             for name, item in value.items()}
     return safe
 
 

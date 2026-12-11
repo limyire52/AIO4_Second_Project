@@ -120,11 +120,12 @@ def _apply_answer(text, options, state, info):
     if rate:
         value = _rate(rate[1]+('.'+rate[2] if rate[2] else ''))
         if value: options['hourly_wage'] = value; state['rate_from_answer'] = True
-    if (re.search(r'5인이상', compact) and '성인' in compact and re.search(r'일반(?:근로시간제)?', compact)
+    if (re.search(r'5인이상', compact)
             and not re.search(r'아니|아님|않|미성년', compact)):
         options['premium_applies'] = True
     if re.search(r'가산(?:수당)?(?:은|는)?(?:미적용|제외|적용안)', compact): options['premium_applies'] = False
-    if re.search(r'5인미만|탄력근로|선택근로|미성년', compact): options['premium_applies'] = None
+    if re.search(r'5인미만', compact): options['premium_applies'] = False
+    if re.search(r'탄력근로|선택근로|미성년', compact): options['premium_applies'] = None
     if re.search(r'(?:익일|다음날)(?:퇴근|이맞|입니다)|자정넘.*다음날', compact):
         options['overnight_confirmed'] = not bool(re.search(r'아니|아님|않', compact))
     if '실제근무' in compact or '실제기록' in compact: options['record_type'] = 'actual'
@@ -164,7 +165,8 @@ def _apply_answer(text, options, state, info):
     options['paid_hours_confirmed'] = bool(state.get('weekly_scope') and state.get('other_scope'))
 
 
-def calculate(path, question, token, previous=None, answer='', manual=None, *, sheets=None):
+def calculate(path, question, token, previous=None, answer='', manual=None, *, sheets=None,
+              assume_modifiers=False):
     """Return public Tool result + name-free server session state."""
     state = deepcopy(previous or {})
     fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -188,7 +190,7 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     if not name:
         state['pending'] = ['name']
         return dict(status='missing_input', data={'records': [], 'external_llm_used': False}, sources=[],
-                    missing_inputs=['계산할 대상 이름을 한 명 알려주세요. 이름은 서버 내부 선택에만 사용합니다.'], error=None), state
+                    missing_inputs=['근무표에서 계산할 대상자를 선택해 주세요.'], error=None), state
     state['worker_ref'] = identity(name, token)
     info = document_info(sheets, name)
     options = dict(state.get('options') or {})
@@ -201,6 +203,61 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     # document-based estimates, not human-reviewed legal calculation approvals.
     options.setdefault('inputs_confirmed', True)
     _apply_answer(answer or question, options, state, info)
+    if assume_modifiers:
+        assumptions = []
+        unknown = []
+        assumed = set(state.get('assumed_fields') or [])
+        if re.search(r'5\s*인\s*(?:이상|미만)|가산(?:수당)?', answer or question):
+            assumed.discard('premium')
+        if re.search(r'휴일\s*날짜', answer or question):
+            assumed.discard('holidays')
+        if options.get('premium_applies') is None or 'premium' in assumed:
+            options['premium_applies'] = True
+            assumptions.append('상시 근로자 5인 이상으로 가정했습니다.')
+            unknown.append('사업장 규모')
+            assumed.add('premium')
+        if not options.get('holidays_confirmed') or 'holidays' in assumed:
+            options['holidays_confirmed'] = True
+            options.setdefault('holiday_dates', [])
+            assumptions.append('문서에서 특정되지 않은 휴일은 일반 근로일로 가정했습니다.')
+            unknown.append('휴일 처리')
+            assumed.add('holidays')
+        if not options.get('paid_hours_confirmed'):
+            source = re.sub(r'\s+', '', info['source'])
+            records, record_issues = engine._records(sheets, name, engine.Options.model_validate(
+                {**options, 'worker_name': name, 'overnight_confirmed': True}))
+            if not record_issues and records:
+                by_date = {item['date']: item for item in records}
+                if re.search(r'주휴일(?:은|:|：)?일요일', source):
+                    inferred = {}
+                    for week in info['weeks']:
+                        monday = date.fromisoformat(week)
+                        weekdays = [(monday+timedelta(days=offset)).isoformat() for offset in range(5)]
+                        active = [by_date.get(day) for day in weekdays if by_date.get(day, {}).get('work_minutes', 0) > 0]
+                        if len(active) >= 4 and sum(item['work_minutes'] for item in active) >= 900:
+                            inferred[week] = '8'
+                    if inferred:
+                        options['weekly_paid_hours'] = inferred
+                        state['weekly_scope'] = True
+                if re.search(r'(?:공휴일|관공서공휴일)은유급휴일', source):
+                    paid_days = [day for day in info['days'] if day in options.get('holiday_dates', [])
+                                 and by_date.get(day, {}).get('work_minutes', 0) == 0
+                                 and date.fromisoformat(day).weekday() < 5]
+                    if paid_days:
+                        options['other_paid_hours'] = str(8*len(paid_days))
+                        state['other_scope'] = True
+            if not state.get('weekly_scope'):
+                options['weekly_paid_hours'] = {}
+                assumptions.append('주휴 유급시간은 확인 전이라 합계에서 제외했습니다.')
+                unknown.append('주휴 유급시간')
+            if not state.get('other_scope'):
+                options['other_paid_hours'] = '0'
+                assumptions.append('유급휴일 유급시간은 확인 전이라 합계에서 제외했습니다.')
+                unknown.append('유급휴일 유급시간')
+            options['paid_hours_confirmed'] = True
+        state['assumed_fields'] = sorted(assumed)
+        state['assumptions'] = assumptions
+        state['key_unknown'] = unknown[0] if unknown else None
     pending, questions = [], []
     for field,message in state.get('answer_errors',{}).items():
         pending.append(field);questions.append(message)
@@ -220,6 +277,21 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     state['options'] = options
     state['pending'] = pending
     result = engine.calculate_roster(path, '', {**options, 'worker_name': name}, sheets=sheets)
+    provisional_paid = False
+    if (result.get('status') == 'missing_input' and not options.get('paid_hours_confirmed')
+            and options.get('hourly_wage') and options.get('premium_applies') is not None
+            and options.get('holidays_confirmed') and not result.get('data', {}).get('record_issues')):
+        # Show the computable base and premiums now; treat unknown paid hours as
+        # zero only for this explicitly provisional estimate and ask together.
+        provisional_options = {**options, 'weekly_paid_hours': {}, 'other_paid_hours': '0',
+                               'paid_hours_confirmed': True, 'worker_name': name}
+        provisional = engine.calculate_roster(path, '', provisional_options, sheets=sheets)
+        if provisional.get('status') == 'success':
+            result['data'].update(provisional['data'])
+            result['data']['provisional_paid_defaults'] = ['주휴 유급시간', '유급휴일 시간']
+            result['data']['assumptions'] = list(provisional['data'].get('assumptions', [])) + [
+                '주휴·유급휴일 시간은 미확인이라 0시간으로 둔 잠정 계산이며, 지급 대상이 없다는 판단은 아닙니다.']
+            provisional_paid = True
     if result.get('data'):
         result['data']['worker_id'] = state['worker_ref']
         import_module('3_analytics.work_records').bind_worker(
@@ -228,6 +300,9 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
         result['data']['input_basis'] = '문서 기재값과 추가 답변에 따른 조건부 예상액. 원본 대조 필요.'
         result['data']['rate_from_document'] = bool(info['options'].get('hourly_wage') and not state.get('rate_from_answer'))
         result['data']['rate_evidence'] = info['rate_evidence'][:3]
+        if assume_modifiers:
+            result['data']['assumptions'] = [*result['data'].get('assumptions', []), *state['assumptions']]
+            result['data']['key_unknown'] = state['key_unknown']
     if result['status'] == 'missing_input':
         if result['data'].get('record_issues'):
             questions = result['data']['record_issues'] + questions
@@ -237,5 +312,6 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
             result['missing_inputs'] = questions
     if questions and result['status'] != 'error':
         result['status'] = 'missing_input'; result['missing_inputs'] = list(dict.fromkeys(questions))
-        result['data'].pop('expected_amount', None)
+        if not provisional_paid:
+            result['data'].pop('expected_amount', None)
     return result, state

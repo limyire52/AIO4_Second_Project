@@ -26,6 +26,8 @@ CASE_WORDS = ("저는", "제가", "제 ", "우리", "근무했", "일했", "받�
 UNKNOWN = re.compile(r"모르겠|모름|기억\s*안|잘\s*몰라")
 COUNT = re.compile(r"(?:상시\s*)?(?:근로자|직원|인원)\s*(\d{1,5})\s*명|(?<!\d)(\d{1,5})\s*명(?:\s*정도)?")
 MONTHS = re.compile(r"(?<!\d)(\d{1,3})\s*개월")
+HOURLY_WAGE = re.compile(r"(?:통상\s*)?시급(?:은|이|을|으로)?\s*[:：]?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원")
+WORKPLACE_SIZE = re.compile(r"(?:5인\s*이상|5명\s*이상|5인\s*미만|5명\s*미만)")
 DOCUMENT_FIELDS = {
     "regular_employee_count": ("employee_count", "regular_employee_count"),
     "tenure_months": ("tenure_months", "employment_months"),
@@ -114,6 +116,19 @@ def understand_case(masked: str, case: CaseState, focus: dict[str, Any]) -> Unde
                     updates.append(FactCandidate(slot=pending.slot, value=int(match.group(1)),
                                                  status="uncertain" if "정도" in stripped else "confirmed",
                                                  correction=correction or pending.slot in case.conflicts))
+            elif pending.slot == "hourly_wage":
+                match = HOURLY_WAGE.search(stripped)
+                if match:
+                    updates.append(FactCandidate(slot=pending.slot, value=int(match.group(1).replace(",", "")),
+                                                 status="confirmed", correction=correction or pending.slot in case.conflicts))
+            elif pending.slot == "workplace_size":
+                size = WORKPLACE_SIZE.search(stripped)
+                count = COUNT.search(stripped)
+                if size or count:
+                    value = ("under_5" if "미만" in size.group() else "5_or_more") if size else (
+                        "under_5" if int(next(group for group in count.groups() if group)) < 5 else "5_or_more")
+                    updates.append(FactCandidate(slot=pending.slot, value=value, status="confirmed",
+                                                 correction=correction or pending.slot in case.conflicts))
             elif pending.slot == "written_notice" and re.fullmatch(r"(?:네|예|받았어요|받았습니다|아니요|아니|못\s*받았어요)", text):
                 updates.append(FactCandidate(slot=pending.slot, value="yes" if text in {"네", "예", "받았어요", "받았습니다"} else "no", status="confirmed"))
     count = COUNT.search(text)
@@ -126,6 +141,14 @@ def understand_case(masked: str, case: CaseState, focus: dict[str, Any]) -> Unde
         updates.append(FactCandidate(slot="tenure_months", value=int(months.group(1)),
                                      status="uncertain" if "정도" in text[months.start():months.end()+4] else "confirmed",
                                      correction=correction))
+    wage = HOURLY_WAGE.search(text)
+    if wage and not any(item.slot == "hourly_wage" for item in updates):
+        updates.append(FactCandidate(slot="hourly_wage", value=int(wage.group(1).replace(",", "")),
+                                     status="confirmed", correction=correction))
+    size = WORKPLACE_SIZE.search(text)
+    if size and not any(item.slot == "workplace_size" for item in updates):
+        updates.append(FactCandidate(slot="workplace_size", value="under_5" if "미만" in size.group() else "5_or_more",
+                                     status="confirmed", correction=correction))
     concept_only = bool(re.search(r"(?:란|이란)\s*무엇|뜻(?:이|은)?|의미(?:가|는)?|개념|설명해", text)) and not updates and not pending
     return Understanding(new_topic=new_topic, user_role_candidate=role,
                          issue_candidates=issues, fact_updates=updates,

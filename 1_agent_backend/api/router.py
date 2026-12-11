@@ -131,10 +131,17 @@ def analyze(req: contracts.AnalyzeRequest):
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
+        roster_state = local.pop('_roster_state', None)
+        if roster_state is not None:
+            payload['_roster_state'] = roster_state
         # 계산을 마친 뒤에도 같은 근무표·대상자를 놓고 후속 질문할 수 있게 한다.
         record_local_case(payload, local)
         session_payload = {**payload, "case_id": local["case_id"], "thread_id": local["thread_id"]}
         local['session_id'] = create_session(session_payload, local.get('missing_inputs', []))
+        save_focus(local['session_id'], {"skill": "overtime", "topic": "근무시간·임금"}, [])
+        if payload.get('_roster_state') is not None:
+            session_payload['_roster_state'] = payload['_roster_state']
+            update_session(local['session_id'], session_payload, local.get('missing_inputs', []))
         return contracts.AnalyzeResponse.model_validate(local)
     started = perf_counter()
     result = graph.run_agent(req.model_dump())
@@ -167,10 +174,16 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         local = local_roster_response(payload, answer=req.answer, mode=req.mode)
         if local is None:
             raise HTTPException(status_code=422, detail='근무표 파일을 확인하고 다시 업로드해 주세요.')
+        roster_state = local.pop('_roster_state', None)
+        if roster_state is not None:
+            payload['_roster_state'] = roster_state
+        if req.mode == "question" and payload.get("payroll"):
+            payload["payroll"] = None
         record_local_case(payload, local)
         local['session_id'] = session_id
         payload.update(case_id=local["case_id"], thread_id=local["thread_id"])
         update_session(session_id, payload, local.get('missing_inputs', []))
+        save_focus(session_id, {"skill": "overtime", "topic": "근무시간·임금"}, [])
         return contracts.AnalyzeResponse.model_validate(local)
     previous = payload.get("additional_note") or ""
     if req.mode == "question":
@@ -192,10 +205,16 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         payload["_latest_answer"] = req.answer
     local = local_roster_response(payload, answer=req.answer, mode=req.mode)
     if local is not None:
+        roster_state = local.pop('_roster_state', None)
+        if roster_state is not None:
+            payload['_roster_state'] = roster_state
+        if req.mode == "question" and payload.get("payroll"):
+            payload["payroll"] = None
         record_local_case(payload, local)
         local['session_id'] = session_id
         payload.update(case_id=local["case_id"], thread_id=local["thread_id"])
         update_session(session_id, payload, local.get('missing_inputs', []))
+        save_focus(session_id, {"skill": "overtime", "topic": "근무시간·임금"}, [])
         return contracts.AnalyzeResponse.model_validate(local)
     result = graph.run_agent(payload)
     result["session_id"] = session_id
@@ -224,12 +243,18 @@ def analyze_stream(req: contracts.AnalyzeRequest):
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
+        if local.get('_roster_state') is not None:
+            payload['_roster_state'] = local.pop('_roster_state')
         record_local_case(payload, local)
         session_payload = {**payload, "case_id": local["case_id"], "thread_id": local["thread_id"]}
         local['session_id'] = create_session(session_payload, local.get('missing_inputs', []))
+        if payload.get('_roster_state') is not None:
+            session_payload['_roster_state'] = payload['_roster_state']
+            update_session(local['session_id'], session_payload, local.get('missing_inputs', []))
+        save_focus(local['session_id'], {"skill": "overtime", "topic": "근무시간·임금"}, [])
         def local_events():
             yield json.dumps({'type': 'progress', 'stage': 'roster', 'status': 'completed',
-                              'message': '이름과 근무표는 서버 내부에서만 처리했습니다.'}, ensure_ascii=False)+'\n'
+                              'message': '근무표 기록을 확인했습니다.'}, ensure_ascii=False)+'\n'
             yield json.dumps({'type': 'result', 'data': contracts.AnalyzeResponse.model_validate(local).model_dump(mode='json')}, ensure_ascii=False)+'\n'
         return StreamingResponse(local_events(), media_type='application/x-ndjson', headers={'Cache-Control': 'no-store'})
 

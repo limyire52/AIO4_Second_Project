@@ -53,7 +53,8 @@ def follow(client, result, answer):
 @pytest.mark.parametrize('stream', [False, True])
 def test_auto_read_and_continue_in_existing_workspace(setup, tmp_path, stream):
     result = start(setup, tmp_path, stream=stream)
-    assert result['status'] == 'needs_input'
+    assert result['status'] == 'partial'
+    assert result['answer'].startswith('근무표 기준 세전 잠정 근무수당은 ')
     assert result['payroll']['hourly_wage'] == '12000'
     assert len(result['payroll']['records']) == 1
     assert len(result['matched_issues']) == 3
@@ -61,12 +62,104 @@ def test_auto_read_and_continue_in_existing_workspace(setup, tmp_path, stream):
     worker = result['payroll']['worker_id']
     result = follow(setup, result, '주휴·유급휴일은 제외')
     assert result['status'] == 'partial' and not result['missing_inputs']
+    assert result['answer'].startswith('근무표 기준 세전 예상 근무수당은 96,000원입니다.')
     assert result['payroll']['expected_amount'] == 96000
     assert result['payroll']['worker_id'] == worker
     assert result['matched_issues'][2]['calculations'][0]['expected_amount'] == 96000
     assert result['documents'][0]['facts']
     saved = ''.join(p.read_text(encoding='utf8') for p in (tmp_path/'sessions').glob('*.json'))
-    assert all(name not in json.dumps(result, ensure_ascii=False)+saved for name in ['가상가', '가상나'])
+    assert result['roster_evidence']['person']['id'] and 'display_name' not in result['roster_evidence']['person']
+    assert all(name not in saved for name in ['가상가', '가상나'])
+
+
+def test_generic_roster_request_returns_summary_and_selection(setup, tmp_path):
+    path = tmp_path/'test.xlsx'
+    fixture_file(path)
+    uploaded = setup.post('/v1/files', files={'file': ('test.xlsx', path.read_bytes())}).json()
+    result = setup.post('/v1/analyze', json=dict(question='근무표에서 근무수당 계산해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    assert len(result['payroll_summary']) == 2
+    assert len(result['choices']) == 2 and not result['missing_inputs']
+    assert '이름' not in result['answer']
+    selected = setup.post('/v1/analyze/'+result['session_id']+'/continue',
+                          json={'answer': result['choices'][0]['label']+'을 선택했습니다.'}).json()
+    assert selected['answer'].startswith(result['choices'][0]['label']+' 님의 근무수당을 계산하겠습니다.')
+    assert [choice['label'] for choice in selected['choices']] == ['전체근무임금', '연장근무수당']
+    scoped = setup.post('/v1/analyze/'+result['session_id']+'/continue',
+                        json={'answer': selected['choices'][0]['value']}).json()
+    assert scoped['payroll'] is not None, scoped
+    assert scoped['payroll']['records']
+    assert scoped['payroll']['worker_id'] == result['choices'][0]['value']
+    assert scoped['payroll']['requested_scope'] == 'total'
+    overtime = setup.post('/v1/analyze/'+result['session_id']+'/continue',
+                          json={'answer': '연장'}).json()
+    assert overtime['payroll']['requested_scope'] == 'overtime'
+    assert overtime['payroll']['requested_amount'] < scoped['payroll']['expected_amount']
+    assert '연장근무' in overtime['answer']
+    assert overtime['payroll']['expected_amount'] == scoped['payroll']['expected_amount']
+    fresh = start(setup, tmp_path, question='근무표에서 근무수당 계산해줘')
+    selected = follow(setup, fresh, fresh['choices'][0]['label']+'을 선택했습니다.')
+    direct_overtime = follow(setup, selected, '연장')
+    assert direct_overtime['payroll']['requested_scope'] == 'overtime'
+    assert direct_overtime['payroll']['requested_amount'] == overtime['payroll']['requested_amount']
+
+
+def test_roster_evidence_uses_named_days_and_calculator_buckets():
+    path = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not path.exists(): pytest.skip('converted roster source unavailable')
+    sheets = import_module('3_analytics.roster_readers').read_roster(path)
+    def evidence(name):
+        response, state = dialogue.calculate(path, name+' 근무수당', 'evidence-token', sheets=sheets)
+        return adapter._roster_evidence(sheets, response['data'], state, [], 'file-id', 'evidence-token')
+    sky = evidence('김하늘')
+    days = {day['date']: day for week in sky['weeks'] for day in week['days']}
+    assert days['2026-12-25']['holiday_name'] == '성탄절'
+    assert days['2026-12-25']['status'] == '휴무' and days['2026-12-25']['source']['page']
+    assert days['2026-12-26']['day_type'] == '무급휴무일'
+    assert days['2026-12-26']['buckets']['regular'] == 480
+    assert next(item for item in sky['pay_items'] if item['key'] == 'holiday')['zero_reason']
+    jiwoo = evidence('정지우')
+    days = {day['date']: day for week in jiwoo['weeks'] for day in week['days']}
+    assert days['2026-12-20']['buckets']['holiday_within8'] == 480
+    assert days['2026-12-20']['buckets']['holiday_over8'] == 120
+    assert '8시간 × 12000원 × 50%' in next(item for item in jiwoo['pay_items'] if item['key'] == 'holiday')['formula_text']
+    assert any('1일 기준 초과 16시간' in week['weekly_rule_note'] for week in jiwoo['weeks'] if week['weekly_rule_note'])
+    minjun = evidence('최민준')
+    days = {day['date']: day for week in minjun['weeks'] for day in week['days']}
+    assert days['2026-12-21']['crosses_midnight'] and days['2026-12-21']['buckets']['night'] == 300
+
+
+def test_schedule_consultation_requires_only_name_then_calculates(setup):
+    source = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not source.exists(): pytest.skip('converted roster source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('근무표.xlsx', source.read_bytes())}).json()
+    request = dict(question='확인해줘', reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+                   file_access_tokens={uploaded['file_id']: uploaded['access_token']})
+    first = setup.post('/v1/analyze', json=request).json()
+    assert first['status'] == 'needs_input'
+    assert len(first['followup']['options']) == 5 and len(first['missing_inputs']) == 1
+    second = follow(setup, first, '정지우')
+    assert second['status'] == 'partial' and '원' in second['headline']
+    assert len(second['summary']) <= 5 and len(second['cautions']) <= 2
+    assert '제50조' not in second['answer'] and second['roster_evidence']['person']['id']
+    third = follow(setup, second, '명세서 비교')
+    assert third['status'] == 'partial' and third['roster_evidence']['person']['id']
+    direct = setup.post('/v1/analyze', json={**request, 'question': '나는 정지우인데 내거에 대해서 확인해줘'}).json()
+    assert direct['status'] == 'partial' and direct['payroll']['expected_amount'] == second['payroll']['expected_amount']
+
+
+def test_schedule_consultation_missing_rate_asks_only_rate(setup, tmp_path):
+    result = start(setup, tmp_path, question='나는 가상가인데 내 근무수당 확인해줘', rate=False)
+    assert result['status'] == 'needs_input'
+    assert '시급' in result['followup']['question'] and len(result['missing_inputs']) == 1
+
+
+def test_ambiguous_allowance_defaults_to_total_without_scope_question(setup, tmp_path):
+    result = start(setup, tmp_path, question='근무표에서 근무수당 계산해줘')
+    assert result['choices'] and result['payroll_summary']
+    assert not any('전체 근무임금' in item or '연장근무 임금 중' in item
+                   for item in result['missing_inputs'])
 
 
 def test_completed_roster_session_switches_worker_from_short_question(setup, tmp_path):
@@ -315,7 +408,9 @@ def test_natural_exclusion_uses_pending_paid_context(setup, tmp_path, answer):
 
 def test_include_without_hours_uses_provisional_defaults_and_recalculates(setup, tmp_path):
     result = start(setup, tmp_path)
+    assert result['answer'].startswith('근무표 기준 세전 잠정 근무수당은 ')
     result = follow(setup, result, '포함해줘')
+    assert result['answer'].startswith('근무표 기준 세전 잠정 근무수당은 ')
     assert result['status'] == 'partial' and result['payroll']['expected_amount'] == 96000
     assert len(result['payroll']['provisional_paid_defaults']) == 2
     result = follow(setup, result, '주휴는 각 주 8시간씩, 유급휴일은 총 8시간')

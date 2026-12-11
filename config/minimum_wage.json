@@ -1,0 +1,7 @@
+{
+  "source": "3_analytics/reference/minimum_wage_rates.json",
+  "records": {
+    "2026": {"hourly_wage": 10320, "monthly_209_hours": 2156880},
+    "2027": {"hourly_wage": 10700, "monthly_209_hours": 2236300}
+  }
+}

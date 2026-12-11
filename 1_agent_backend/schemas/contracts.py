@@ -110,10 +110,39 @@ class PrecedentItem(BaseModel):
     url: str
 
 
+class ResponseChoice(BaseModel):
+    label: str
+    value: str
+    action: str = "select"
+
+
+class ContractReviewIssue(BaseModel):
+    level: Literal["위반 소지", "보완 필요", "확인 필요"]
+    item: str
+    reason: str
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class ContractReviewResult(BaseModel):
+    verdict: str
+    issues: list[ContractReviewIssue] = Field(default_factory=list)
+    ok_items: list[str] = Field(default_factory=list)
+    follow_up: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
 class AnalyzeResponse(BaseModel):
     """_job.html P3(3단 패널·계산 모달) 및 P4와 연동되는 최종 응답."""
     status: AnalyzeStatus
     answer: str = ""
+    contract_review: ContractReviewResult | None = Field(default=None, exclude_if=lambda value: value is None)
+    headline: str = ""
+    summary: list[str] = Field(default_factory=list)
+    cautions: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    followup: dict[str, Any] | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    law_ids: list[str] = Field(default_factory=list)
     question_focus: dict[str, Any] = Field(default_factory=dict)
     followup_questions: list[str] = Field(default_factory=list)
     assumed_conditions: list[str] = Field(default_factory=list)
@@ -131,6 +160,9 @@ class AnalyzeResponse(BaseModel):
     fact_conflicts: list[dict[str, Any]] = Field(default_factory=list)
     overall_assessment: Literal["issue_suspected", "no_issue_found", "needs_review"] = "needs_review"
     calculations: list[CalculationDetail] = Field(default_factory=list)
+    choices: list[ResponseChoice] = Field(default_factory=list)
+    payroll_summary: list[dict[str, Any]] = Field(default_factory=list)
+    roster_evidence: dict[str, Any] | None = None
     documents: list[dict[str, Any]] = Field(default_factory=list)
     precedents: list[PrecedentItem] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)

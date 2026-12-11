@@ -125,8 +125,17 @@ def _save_case(state: WorkflowState) -> dict[str, Any]:
 def _case_understand(state: WorkflowState) -> dict[str, Any]:
     payload = state["payload"]
     current = payload.get("_latest_answer") or payload.get("question") or ""
+    # Carry forward the active issue for short follow-ups without replacing the user's words.
+    prior_focus = payload.get("_prior_focus") or {}
+    if not prior_focus and state.get("case") and state["case"].active_issues:
+        prior_issue = state["case"].active_issues[-1]
+        prior_focus = _case_focus_for_issue(prior_issue)
+    focus = state.get("question_focus") or {}
+    if focus.get("skill") is None and prior_focus and re.fullmatch(r".{1,30}", str(current).strip()):
+        focus = {**prior_focus, **focus, "skill": prior_focus.get("skill"),
+                 "inherited_topic": True}
     understood = understand_case(unicodedata.normalize("NFKC", masked_text(str(current))),
-                                 state["case"], state.get("question_focus") or {})
+                                 state["case"], focus)
     return {"case_understanding": understood}
 
 
@@ -164,10 +173,43 @@ def _clarify_case(state: WorkflowState) -> dict[str, Any]:
         if response.get("status") == "completed":
             response["status"] = "partial"
         if not response.get("answer") or "결론을 확인하지 못했습니다" in response["answer"]:
-            response["answer"] = "현재 확인된 사실만으로는 법적 판단을 확정할 수 없습니다. 필요한 사실을 확인한 뒤 근거를 다시 조회하겠습니다."
+            response["answer"] = _conditional_answer(state, questions)
+        else:
+            response["answer"] = response["answer"].rstrip() + " " + " ".join(text for _, text in questions)
     elif case.turn:
         case.stage = "FOLLOW_UP"
+    case.last_response_format = {"topic": (state.get("question_focus") or {}).get("skill"),
+                                "full_review": bool((state.get("question_focus") or {}).get("full_review")),
+                                "has_table": bool(response.get("calculations"))}
     return {"case": case, "response": response, "last_action": "clarify"}
+
+
+def _case_focus_for_issue(issue: str) -> dict[str, Any]:
+    from .question_skills import BY_NAME
+    mapping = {"overtime_pay": "overtime", "annual_leave": "annual_leave",
+               "unfair_dismissal": "dismissal", "wage_arrears": "wage",
+               "contract_terms": "contract"}
+    name = mapping.get(issue, issue)
+    skill = BY_NAME.get(name)
+    return {"skill": name, "topic": skill.label if skill else None} if skill else {}
+
+
+def _conditional_answer(state: WorkflowState, questions: list[tuple[str, str]]) -> str:
+    """Lead with the useful branch that verified law supports, then ask only blocking facts."""
+    case = state.get("case")
+    facts = getattr(case, "facts", {}) or {}
+    question = state.get("question_purpose", "")
+    if "regular_employee_count" in {slot for slot, _ in questions}:
+        branch = ("상시 근로자 5명 이상이면 연장·야간·휴일 가산 규정이 적용될 수 있고, 5명 미만이면 해당 가산 규정은 적용되지 않습니다."
+                  if any(term in question for term in ("연장", "야간", "휴일", "수당")) else
+                  "해고 제한의 적용 여부는 사업장 규모에 따라 달라집니다. 5명 이상이면 구제신청 대상이 될 수 있고, 5명 미만이면 적용 범위가 다릅니다.")
+        return branch + " " + " ".join(text for _, text in questions)
+    if "hourly_wage" in {slot for slot, _ in questions}:
+        return "근무시간과 연장·휴일·야간 시간은 먼저 분류할 수 있고, 금액은 통상시급을 적용해 계산합니다. " + " ".join(text for _, text in questions)
+    issue = (state.get("response", {}).get("matched_issues") or [{}])[0]
+    reason = (issue.get("assessment") or {}).get("reason")
+    lead = reason or "확인된 범위에서는 적용 조건에 따라 결론이 달라질 수 있습니다."
+    return lead + (" " + " ".join(text for _, text in questions) if questions else "")
 
 
 def _emit(state: WorkflowState, stage: str, status: str, message: str) -> None:
@@ -349,6 +391,42 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
 
 def _route_decision(state: WorkflowState) -> str:
     return state["next_action"]
+
+
+def _route_contract_review(state: WorkflowState) -> str:
+    from .contract_review import is_request
+    return "contract_review" if is_request(state.get("question_purpose", ""),
+        state.get("documents") or {}, state.get("question_focus") or {}) else "decide"
+
+
+def _contract_review(state: WorkflowState) -> dict[str, Any]:
+    from .contract_review import evaluate
+    result = evaluate(state["documents"], state["payload"].get("reference_date") or "")
+    response = state["response"]
+    response["contract_review"] = result
+    response["status"] = "completed"
+    lines = [result["verdict"]]
+    lines.extend(f"[{item['level']}] {item['item']}: {item['reason']}" for item in result["issues"][:5])
+    if result["ok_items"]:
+        lines.append("정상: " + ", ".join(result["ok_items"]))
+    if result["follow_up"]:
+        lines.append(result["follow_up"])
+    response["answer"] = "\n".join(lines[:8])
+    response["matched_issues"] = []
+    law_tool = state.get("tools", {}).get("search_law_articles")
+    if law_tool:
+        for index, query in enumerate(("근로기준법 제17조 근로조건 명시", "최저임금법 최저임금", "근로기준법 제54조 제55조 휴게 휴일"), 1):
+            try:
+                law = law_tool(issue=query, reference_date=state["payload"].get("reference_date") or "",
+                               categories=allowed_categories(state["payload"].get("categories")), include_cases=False)
+                data = law.get("data") or {}
+                refs = [ref for issue in data.get("issue_links", []) for ref in issue.get("law_refs", [])
+                        if ref.get("verified") == "verified"]
+                response["matched_issues"].append({"issue_id": index, "title": query, "law_refs": refs})
+                result["details"]["laws"].extend(refs)
+            except (TypeError, ValueError, OSError, KeyError):
+                logger.warning("계약서 검토 법령 조회 실패: issue=%s", index)
+    return {"response": response, "last_action": "contract_review"}
 
 
 def _laws(state: WorkflowState) -> dict[str, Any]:
@@ -795,9 +873,9 @@ def build_workflow():
                        ("case_understand", _case_understand), ("merge_facts", _merge_case),
                        ("merge_documents", _merge_documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
-                       ("explain", _explain), ("match", _match),
+                       ("explain", _explain), ("match", _match), ("contract_review", _contract_review),
                        ("reference", _reference), ("mcp", _mcp), ("answer", _answer),
-                       ("validate", _validate), ("finish", _finish), ("clarify", _clarify_case), ("save_case", _save_case)):
+        ("validate", _validate), ("finish", _finish), ("triage_slots", _clarify_case), ("save_case", _save_case)):
         builder.add_node(name, _traced(name, node))
     builder.add_edge(START, "prepare")
     builder.add_edge("prepare", "load_case")
@@ -808,7 +886,9 @@ def build_workflow():
     builder.add_edge("documents", "case_understand")
     builder.add_edge("case_understand", "merge_facts")
     builder.add_edge("merge_facts", "merge_documents")
-    builder.add_edge("merge_documents", "decide")
+    builder.add_conditional_edges("merge_documents", _route_contract_review,
+                                  {"contract_review": "contract_review", "decide": "decide"})
+    builder.add_edge("contract_review", "finish")
     builder.add_conditional_edges("decide", _route_decision,
                                   {name: name for name in ("laws", "assemble", "calculate", "explain", "finish")})
     builder.add_edge("laws", "decide")
@@ -818,8 +898,8 @@ def build_workflow():
     builder.add_edge("match", "reference")
     builder.add_edge("reference", "mcp")
     builder.add_edge("mcp", "answer")
-    builder.add_edge("answer", "clarify")
-    builder.add_edge("clarify", "validate")
+    builder.add_edge("answer", "triage_slots")
+    builder.add_edge("triage_slots", "validate")
     builder.add_edge("validate", "finish")
     builder.add_edge("finish", "save_case")
     builder.add_edge("save_case", END)

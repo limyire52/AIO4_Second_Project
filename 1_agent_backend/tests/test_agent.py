@@ -84,6 +84,15 @@ class AgentTests(unittest.TestCase):
         response = graph.run_agent({"question": "근로시간", "reference_date": "2026-12-04"}, tools)
         self.assertEqual(response["status"], "failed")
 
+    def test_consultation_facts_capture_wage_and_workplace_size_corrections(self):
+        consultation = importlib.import_module("1_agent_backend.agent.consultation")
+        case = importlib.import_module("1_agent_backend.agent.case_store").new_case()
+        understood = consultation.understand_case("시급은 13,000원이고 5인 이상 사업장입니다", case,
+                                                   {"skill": "overtime"})
+        facts = {fact.slot: fact.value for fact in understood.fact_updates}
+        self.assertEqual(facts["hourly_wage"], 13000)
+        self.assertEqual(facts["workplace_size"], "5_or_more")
+
 
 if __name__ == "__main__":
     unittest.main()

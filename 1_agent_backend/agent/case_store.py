@@ -135,6 +135,12 @@ def record_local_case(payload: dict[str, Any], result: dict[str, Any]) -> None:
     case.reference_date = payload.get("reference_date") or case.reference_date
     case.reference_date_source = "user" if payload.get("reference_date") else case.reference_date_source
     case.document_ids = list(dict.fromkeys([*case.document_ids, *(payload.get("file_ids") or [])]))
+    memory = payload.get('_case_memory') or {}
+    if memory:
+        for key in ('person_filter', 'document_type', 'work_conditions', 'issues',
+                    'calc_result', 'assumptions', 'answered_questions'):
+            if key in memory:
+                setattr(case, key, memory[key])
     repo.save(case)
     result["case_id"] = case.case_id
     result["thread_id"] = case.thread_id

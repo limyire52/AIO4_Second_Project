@@ -38,6 +38,14 @@ class CaseState(BaseModel):
     document_slot_status: dict[str, Literal["found", "absent", "failed"]] = Field(default_factory=dict)
     legal_evidence_ids: list[str] = Field(default_factory=list)
     summary: str = Field(default="", max_length=600)
+    last_response_format: dict[str, Any] = Field(default_factory=dict)
+    person_filter: str | None = None
+    document_type: str | None = None
+    work_conditions: dict[str, Any] = Field(default_factory=dict)
+    issues: list[str] = Field(default_factory=list)
+    calc_result: dict[str, Any] = Field(default_factory=dict)
+    assumptions: list[str] = Field(default_factory=list)
+    answered_questions: list[str] = Field(default_factory=list)
     turn: int = 0
 
 
