@@ -14,6 +14,7 @@ dev/traces/
 dev/.pytest-*/
 .uv-cache/
 .freebuff/
+.agents/
 /AIO4_Second_Project/
 
 # Bug Hunter audit artifacts
