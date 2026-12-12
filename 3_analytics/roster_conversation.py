@@ -14,7 +14,7 @@ header_role = import_module('3_analytics.roster_headers').header_role
 
 
 def mentions(text, names):
-    return [name for name in names if re.search(r'(?<![가-힣A-Za-z])'+re.escape(name)+r'(?=$|[의은는이가을를님와과로\s,.:!?])', text)]
+    return [name for name in names if re.search(r'(?<![가-힣A-Za-z])'+re.escape(name)+r'(?=$|인데|이라|입니다|[의은는이가을를님와과로\s,.:!?])', text)]
 
 
 def identity(name, token):
@@ -190,7 +190,7 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     if not name:
         state['pending'] = ['name']
         return dict(status='missing_input', data={'records': [], 'external_llm_used': False}, sources=[],
-                    missing_inputs=['근무표에서 계산할 대상자를 선택해 주세요.'], error=None), state
+                    missing_inputs=['계산할 분의 이름을 한 명 알려주세요.'], error=None), state
     state['worker_ref'] = identity(name, token)
     info = document_info(sheets, name)
     options = dict(state.get('options') or {})

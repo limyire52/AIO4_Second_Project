@@ -21,10 +21,20 @@ def enabled() -> bool:
 
 
 def is_request(question: str, documents: dict[str, Any], focus: dict[str, Any]) -> bool:
-    if (not enabled() or not documents or "계약서" not in question
-            or not re.search(r"전체|전반|항목|모든|법적(?:으로)?\s*문제|위법|문제되는", question)):
+    if not enabled() or not documents:
         return False
-    if not any(doc.data.get("kind") == "contract" for doc in documents.values()):
+    contracts = [doc for doc in documents.values() if doc.data.get("kind") == "contract"]
+    if not contracts:
+        return False
+    broad_request = re.search(r"전체|전반|항목|모든|법적(?:으로)?\s*문제|위법|문제되는", question)
+    generic_request = (len(documents) == 1 and len(contracts) == 1 and
+                       re.search(r"(?:이거|이것|이 문서|첨부(?:한)? 문서)\s*(?:보고|보구)?\s*(?:확인|검토|봐줘|봐 줘)", question))
+    if not (broad_request or generic_request):
+        return False
+    # Without an explicit document type, only an unambiguous single attachment
+    # can supply the referent of a generic request.
+    if "계약서" not in question and not (len(documents) == 1 and len(contracts) == 1 and
+            (generic_request or re.search(r"(?:이거|이것|이 문서|첨부(?:한)? 문서).{0,12}(?:보고|항목)|(?:보고|항목).{0,12}(?:확인|검토)", question))):
         return False
     # Every specific topic keeps the existing one-issue route.
     return focus.get("skill") in (None, "contract")

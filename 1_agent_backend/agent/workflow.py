@@ -31,9 +31,6 @@ from .law_query import build_law_query, allowed_categories
 from .source_highlights import issue_highlights
 from .policy import gate_options, escalation_reason, build_irac
 
-# 설계 참고 (코드 복사 없음):
-# https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
-# https://github.com/langchain-ai/langgraph (MIT, StateGraph 조건부 분기)
 # 현재 M1의 파일 접근·승인·계산 정책은 그대로 적용한다.
 logger = logging.getLogger(__name__)
 timing_logger = logging.getLogger("uvicorn.error")
@@ -407,6 +404,16 @@ def _route_payslip_review(state: WorkflowState) -> str:
     except Exception:
         logger.exception("임금명세서 V2 분기 실패; 기존 경로 사용")
         return "case_understand"
+
+
+def _route_document_comparison(state: WorkflowState) -> str:
+    from .contract_payslip_comparison import eligible
+    return "document_comparison" if eligible(state) else "payslip_route"
+
+
+def _document_comparison(state: WorkflowState) -> dict[str, Any]:
+    from .contract_payslip_comparison import review
+    return {"response": review(state), "last_action": "document_comparison"}
 
 
 def _payslip_review_v2(state: WorkflowState) -> dict[str, Any]:
@@ -893,6 +900,7 @@ def build_workflow():
                        ("merge_documents", _merge_documents), ("decide", _decide), ("laws", _laws),
                        ("assemble", _assemble), ("calculate", _calculate),
                        ("explain", _explain), ("match", _match), ("contract_review", _contract_review),
+                       ("document_comparison", _document_comparison),
                        ("payslip_review_v2", _payslip_review_v2),
                        ("reference", _reference), ("mcp", _mcp), ("answer", _answer),
         ("validate", _validate), ("finish", _finish), ("triage_slots", _clarify_case), ("save_case", _save_case)):
@@ -903,7 +911,11 @@ def build_workflow():
     builder.add_conditional_edges("understand",
                                   lambda state: "documents" if state.get("question_purpose") else "finish",
                                   {"documents": "documents", "finish": "finish"})
-    builder.add_conditional_edges("documents", _route_payslip_review,
+    builder.add_conditional_edges("documents", _route_document_comparison,
+                                  {"document_comparison": "document_comparison", "payslip_route": "payslip_route"})
+    builder.add_node("payslip_route", lambda state: {})
+    builder.add_edge("document_comparison", "finish")
+    builder.add_conditional_edges("payslip_route", _route_payslip_review,
                                   {"payslip_review_v2": "payslip_review_v2", "case_understand": "case_understand"})
     builder.add_conditional_edges("payslip_review_v2", lambda state: "finish" if state.get("payslip_v2_ok") else "case_understand",
                                   {"finish": "finish", "case_understand": "case_understand"})

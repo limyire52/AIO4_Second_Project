@@ -24,11 +24,27 @@ ctx.result={answer:'새 답변입니다.',missing_inputs:[],matched_issues:[{law
 vm.runInContext('conversation.pending={question:"질문 B",fullQuestion:"질문 B",node:document.createElement("section")};renderResult(result)',ctx);
 assert.equal(vm.runInContext('conversation.awaiting',ctx),false);
 assert.equal(vm.runInContext('conversation.turns.length',ctx),2);
+assert.match(text(vm.runInContext('conversation.pending.node',ctx)),/법령 보기/);
+ctx.comparisonResult={headline:'두 문서의 적용 기간이 다릅니다.',matched_issues:[],summary:['기간을 확인해 주세요.']};
+vm.runInContext('conversation.pending={question:"계약서와 급여명세서 대조",fullQuestion:"계약서와 급여명세서 대조",node:document.createElement("section")};renderResult(comparisonResult)',ctx);
+assert.match(text(vm.runInContext('conversation.pending.node',ctx)),/근거 보기/);
+assert.doesNotMatch(text(vm.runInContext('conversation.pending.node',ctx)),/법령 보기/);
+vm.runInContext('conversation.turns.pop()',ctx);
 vm.runInContext('openTurnPanel(conversation.turns[0],"law",null)',ctx);
 assert.match(text(get('side-content')),/제1조/);assert.doesNotMatch(text(get('side-content')),/제2조/);
 assert.equal(get('side-question').textContent,'질문 A');
 vm.runInContext('openTurnPanel(conversation.turns[1],"law",null)',ctx);
 assert.match(text(get('side-content')),/제2조/);assert.doesNotMatch(text(get('side-content')),/제1조/);
+assert.match(text(get('side-content')),/법령 B 제2조/);
+assert.match(text(get('side-content')),/적용 항은 아직 특정되지 않았습니다/);
+ctx.paragraphTurn={question:'주휴수당',result:{matched_issues:[{law_refs:[{verified:'verified',law:'근로기준법',article:'제55조 제1항',url:'https://www.law.go.kr'}]}]}};
+vm.runInContext('openTurnPanel(paragraphTurn,"law",null)',ctx);
+assert.match(text(get('side-content')),/근로기준법 제55조 제1항/);
+assert.doesNotMatch(text(get('side-content')),/적용 항은 아직 특정되지 않았습니다/);
+ctx.unavailableLawTurn={question:'근무수당',result:{law_lookup_status:'unavailable',matched_issues:[]}};
+vm.runInContext('openTurnPanel(unavailableLawTurn,"law",null)',ctx);
+assert.match(text(get('side-content')),/공식 법령 자동 조회를 완료하지 못했습니다/);
+assert.doesNotMatch(text(get('side-content')),/법령 근거가 없습니다/);
 console.log('I-layout turn ownership, safe text, panel replacement and follow-up: passed');
 
 ctx.result={answer:'문서 계산 결과입니다.',documents:[{file_id:'f1',facts:[{field:'hourly_wage',value:12000}]}],calculations:[{calc_type:'roster',expected_amount:18000,rows:[['overtime','18000']]}]};
@@ -112,4 +128,44 @@ ctx.event=event;
   assert.equal(calls.find(c=>c.options.method==='DELETE').options.headers['X-M1-File-Token'],'test-token');
   assert.equal(get('chat-scroll').hidden,true);
   console.log('upload, stream, follow-up, lookup, protected preview, failure recovery and cleanup: passed');
+  vm.runInContext('conversation.activeFiles=[{file_id:"contract",access_token:"contract-token",kind:"contract"}];state.uploaded=[...conversation.activeFiles];conversation.pending={question:"계약서 확인",fullQuestion:"계약서 확인",node:document.createElement("section")};renderResult({session_id:"contract-session",contract_review:{verdict:"계약서 확인",issues:[],ok_items:[],follow_up:"임금 지급 내역이나 서명된 원본을 대조해 볼까요?",details:{}}})',ctx);
+  assert.equal(vm.runInContext('conversation.comparisonPending',ctx),true);
+  let comparedRequest;
+  ctx.fetch=async(url,options={})=>{
+    if(url==='/v1/files')return {ok:true,json:async()=>({status:'success',file_id:'payslip',access_token:'payslip-token',masked:true,kind:'payslip'})};
+    if(url==='/v1/analyze/stream'){
+      comparedRequest=JSON.parse(options.body);
+      const bytes=new TextEncoder().encode(JSON.stringify({type:'result',data:{answer:'기간 대조 결과입니다.',session_id:'comparison-session'}})+'\n');
+      let read=false;
+      return {ok:true,body:{getReader:()=>({read:async()=>read?{done:true}:(read=true,{done:false,value:bytes}),releaseLock(){}})}};
+    }
+    throw new Error('Unexpected request '+url);
+  };
+  vm.runInContext('state.selectedFiles=[{name:"급여명세서.png",size:100}]',ctx);
+  get('question').value='이거랑 대조해줘';
+  await vm.runInContext('sendChat(event)',ctx);
+  assert.deepEqual(comparedRequest.file_ids,['contract','payslip']);
+  assert.match(comparedRequest.question,/^계약서와 급여명세서 대조:/);
+  console.log('direct contract to payslip comparison: passed');
+  vm.runInContext('conversation.pending={question:"주휴수당",fullQuestion:"주휴수당",node:document.createElement("section")};renderResult({session_id:"roster-session",answer:"주휴분 192,000원",payroll:{requested_scope:"weekly_holiday",requested_amount:192000},missing_inputs:[],choices:[]})',ctx);
+  assert.equal(vm.runInContext('conversation.awaiting',ctx),true);
+  let rosterFollowup;
+  ctx.fetch=async(url,options={})=>{
+    if(url==='/v1/analyze/roster-session/continue'){
+      rosterFollowup=JSON.parse(options.body);
+      return {ok:true,json:async()=>({session_id:'roster-session',answer:'연장수당 계산 결과',payroll:{requested_scope:'overtime'}})};
+    }
+    throw new Error('Unexpected request '+url);
+  };
+  get('question').value='연장수당';
+  await vm.runInContext('sendChat(event)',ctx);
+  assert.equal(rosterFollowup.answer,'연장수당');
+  assert.equal(vm.runInContext('conversation.awaiting',ctx),true);
+  vm.runInContext('conversation.pending={question:"급여명세서 비교",fullQuestion:"급여명세서 비교",node:document.createElement("section")};renderResult({session_id:"roster-session",headline:"근무표와 급여명세서의 대상 기간을 맞춰야 합니다.",choices:[{label:"계산식 보기",value:"계산식 보기",action:"followup"}]})',ctx);
+  assert.equal(vm.runInContext('conversation.awaiting',ctx),true);
+  assert.match(text(vm.runInContext('conversation.pending.node',ctx)),/계산식 보기/);
+  get('question').value='계산식 보기';
+  await vm.runInContext('sendChat(event)',ctx);
+  assert.equal(rosterFollowup.answer,'계산식 보기');
+  console.log('weekly pay to overtime follow-up: passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

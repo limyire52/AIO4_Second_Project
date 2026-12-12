@@ -9,9 +9,6 @@ import re
 
 from PIL import Image, ImageOps, ImageDraw, ImageFont
 
-# Rendering reference (no copied code): https://github.com/pypdfium2-team/pypdfium2
-# OCR box reference (no copied code): https://github.com/RapidAI/RapidOCR
-# Pillow image drawing reference (no copied code): https://github.com/python-pillow/Pillow
 def _docx_font():
     for name in ("C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/NotoSansKR-VF.ttf"):
         if Path(name).is_file():

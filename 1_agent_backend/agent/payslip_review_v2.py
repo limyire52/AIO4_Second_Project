@@ -24,7 +24,7 @@ def eligible(state: dict[str, Any]) -> bool:
     if not (data.get("masked_pages") or (data.get("statement_details") or {}).get("line_items")):
         return False
     question = state.get("payload", {}).get("_latest_answer") or state.get("question_purpose") or ""
-    if not re.search(r"확인|검토|점검|문제|봐줘|분석", question):
+    if not re.search(r"확인|검토|점검|문제|봐줘|분석|(?:항목별|표로).{0,12}정리|정리.{0,12}(?:항목별|표로)", question):
         return False
     return not re.search(r"주휴수당|퇴직금|연차|해고|산재", question)
 
@@ -49,11 +49,16 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
     file_id, document = next(iter(state["documents"].items()))
     extractor = import_module("3_analytics.payslip_v2.extractor")
     parsed = extractor.extract_payslip(document.model_dump())
+    question = state.get("payload", {}).get("_latest_answer") or state.get("question_purpose") or ""
+    summary_only = bool(re.search(r"(?:항목별|표로).{0,12}정리|정리.{0,12}(?:항목별|표로)", question)) and not bool(
+        re.search(r"확인|검토|점검|문제|봐줘|분석|위반|적법", question))
     workplace = getattr(state.get("case"), "work_conditions", {}) or {}
     source = "".join(document.data.get("masked_pages") or [])
     workplace_size = "5인 미만" if re.search(r"5\s*인\s*미만", source) else workplace.get("workplace_size")
     period = (parsed.get("기본정보") or {}).get("귀속연월") or ""
-    if parsed["추출신뢰도"] == "low":
+    if summary_only:
+        rows = []
+    elif parsed["추출신뢰도"] == "low":
         rows = check_totals(parsed)
     elif period[:4] not in {"2025", "2026"}:
         rows = check_totals(parsed) + check_required_fields(parsed)
@@ -64,7 +69,8 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
         rows = run_checks(parsed, workplace_size)
     violations = sum(row["구분"] == "위반" for row in rows)
     uncertain = sum(row["구분"] == "확인필요" for row in rows)
-    headline = (f"법 위반 소지 {violations}건, 확인 필요 {uncertain}건이 있습니다." if
+    headline = ("급여명세서의 지급·공제 항목을 정리했습니다." if summary_only else
+                f"법 위반 소지 {violations}건, 확인 필요 {uncertain}건이 있습니다." if
                 parsed["추출신뢰도"] == "high" else
                 f"급여명세서에서 지급 {len(parsed['지급'])}개·공제 {len(parsed['공제'])}개 항목을 읽었고, 합계 확인이 필요합니다.")
     warning = ("명세서 일부를 정확히 읽지 못했습니다(" + ", ".join(parsed["불일치합계"]) + ")." if
@@ -75,7 +81,7 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
     follow_up = ("명세서의 지급액계·공제액계·실지급액을 확인해 주실 수 있나요?" if warning else
                  "귀속연월이 언제인가요?" if not period else
                  "식대가 전 직원에게 동일하게 지급되나요?" if meal_question else None)
-    refs = _verified_refs(state)
+    refs = [] if summary_only else _verified_refs(state)
     source_items = (document.data.get("statement_details") or {}).get("line_items") or []
     evidence = []
     for side in ("지급", "공제"):
@@ -89,6 +95,7 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
     response = dict(state["response"])
     response.update(status="completed", answer=headline, missing_inputs=[], followup_questions=[],
                     payslip_review_v2={"headline": headline, "rows": rows, "warning": warning,
+                                       "summary_only": summary_only,
                                        "follow_up": follow_up,
                                        "items": {"지급": parsed["지급"], "공제": parsed["공제"],
                                                  "지급액계": parsed["지급액계"], "공제액계": parsed["공제액계"],

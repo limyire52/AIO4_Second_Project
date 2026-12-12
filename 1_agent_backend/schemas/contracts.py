@@ -154,6 +154,7 @@ class AnalyzeResponse(BaseModel):
     followup: dict[str, Any] | None = None
     evidence_ids: list[str] = Field(default_factory=list)
     law_ids: list[str] = Field(default_factory=list)
+    law_lookup_status: Literal["verified", "unavailable"] | None = None
     question_focus: dict[str, Any] = Field(default_factory=dict)
     followup_questions: list[str] = Field(default_factory=list)
     assumed_conditions: list[str] = Field(default_factory=list)

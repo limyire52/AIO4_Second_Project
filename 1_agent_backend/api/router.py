@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .file_store import ROOT, authorized_file, cleanup_expired, delete_file, save_upload
-from .extraction_cache import save_extraction, delete_extraction
+from .extraction_cache import save_extraction, load_extraction, delete_extraction
 from .document_preview import page_png, evidence_boxes, roster_pdf_cell_boxes
 from .review_store import create_review, remove_file_reviews
 from .session_store import create_session, load_session, update_session, save_focus, save_clarifications, delete_case_sessions
@@ -36,6 +36,10 @@ def _remember_clarifications(session_id: str, result: dict, asked: list[str] | N
         shown = result.get("followup_questions") or []
     save_clarifications(session_id, [*(asked or []), *shown], turn_count)
 from .roster_analysis import local_roster_response
+
+
+def _mark_roster_comparison(payload: dict, result: dict) -> None:
+    payload["_roster_comparison_ready"] = bool((result.get("payroll") or {}).get("records"))
 
 contracts = import_module("1_agent_backend.schemas.contracts")
 graph = import_module("1_agent_backend.agent.graph")
@@ -131,6 +135,7 @@ def analyze(req: contracts.AnalyzeRequest):
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
+        _mark_roster_comparison(payload, local)
         roster_state = local.pop('_roster_state', None)
         if roster_state is not None:
             payload['_roster_state'] = roster_state
@@ -147,6 +152,8 @@ def analyze(req: contracts.AnalyzeRequest):
     result = graph.run_agent(req.model_dump())
     # 완료된 일반 분석도 같은 문서를 놓고 후속 질문을 이어갈 수 있게 한다.
     session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+    if result.get("contract_review"):
+        session_payload["_contract_comparison_pending"] = True
     result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
     _remember_clarifications(result["session_id"], result)
     save_focus(result["session_id"], result.get("question_focus", {}), result.get("matched_issues", []))
@@ -170,10 +177,23 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         if authorized_file(file_id, tokens.get(file_id)) is None:
             raise HTTPException(status_code=403, detail="분석 파일 접근 권한이 없거나 만료되었습니다.")
 
+    if (payload.get("_contract_comparison_pending") and req.mode == "answer"
+            and req.answer.strip().lower() in {"네", "예", "응", "좋아요", "그래요", "yes"}):
+        payload.pop("_contract_comparison_pending", None)
+        update_session(session_id, payload, [])
+        return contracts.AnalyzeResponse(
+            status="needs_input", session_id=session_id,
+            case_id=payload.get("case_id"), thread_id=payload.get("thread_id"),
+            followup={"kind": "contract_comparison_upload"},
+            answer="대조할 임금 지급 내역(급여명세서 등)이나 서명된 계약서 원본을 첨부해 주세요. 임금 내역을 올릴 때는 계약서도 함께 첨부해 주시면 두 문서의 임금 항목을 비교할 수 있습니다. 서명은 원본의 서명란을 확인하겠습니다.",
+        )
+    payload.pop("_contract_comparison_pending", None)
+
     if payload.get('_roster_state') is not None:
         local = local_roster_response(payload, answer=req.answer, mode=req.mode)
         if local is None:
             raise HTTPException(status_code=422, detail='근무표 파일을 확인하고 다시 업로드해 주세요.')
+        _mark_roster_comparison(payload, local)
         roster_state = local.pop('_roster_state', None)
         if roster_state is not None:
             payload['_roster_state'] = roster_state
@@ -205,6 +225,7 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         payload["_latest_answer"] = req.answer
     local = local_roster_response(payload, answer=req.answer, mode=req.mode)
     if local is not None:
+        _mark_roster_comparison(payload, local)
         roster_state = local.pop('_roster_state', None)
         if roster_state is not None:
             payload['_roster_state'] = roster_state
@@ -223,16 +244,50 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
     payload.pop("_asked_clarifications", None)
     payload.pop("_clarify_turn_count", None)
     payload.pop("_latest_answer", None)
+    if result.get("contract_review"):
+        payload["_contract_comparison_pending"] = True
     update_session(session_id, payload, result.get("missing_inputs", []))
     _remember_clarifications(session_id, result, asked, turn_count)
     save_focus(session_id, result.get("question_focus", {}), result.get("matched_issues", []))
     return contracts.AnalyzeResponse(**result)
 
 
+class RosterDocumentComparisonRequest(BaseModel):
+    file_id: str
+    file_access_token: str
+
+
+@router.post("/v1/analyze/{session_id}/compare-document", response_model=contracts.AnalyzeResponse)
+def compare_roster_document(session_id: str, req: RosterDocumentComparisonRequest):
+    """Compare a newly uploaded document against the saved roster calculation."""
+    cleanup_expired()
+    session = load_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="분석 세션이 없거나 만료되었습니다.")
+    path = authorized_file(req.file_id, req.file_access_token)
+    if path is None:
+        raise HTTPException(status_code=403, detail="문서 접근 권한이 없거나 만료되었습니다.")
+    payload = session["request"]
+    if not payload.get("_roster_state") or not payload.get("_roster_comparison_ready") or not payload.get("thread_id"):
+        raise HTTPException(status_code=422, detail="먼저 근무표 계산을 완료해 주세요.")
+    case = SQLiteCaseRepository().load(payload["thread_id"])
+    if case is None or case.case_id != payload.get("case_id") or not case.calc_result:
+        raise HTTPException(status_code=422, detail="근무표 계산 결과를 찾지 못했습니다.")
+    document = load_extraction(req.file_id, path)
+    if document is None:
+        raise HTTPException(status_code=422, detail="업로드 문서의 판독 결과를 찾지 못했습니다. 다시 올려 주세요.")
+    from ..agent.roster_document_comparison import compare
+    try:
+        result = compare(case.calc_result, document)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result.update(session_id=session_id, case_id=case.case_id, thread_id=case.thread_id)
+    return contracts.AnalyzeResponse.model_validate(result)
+
+
 @router.post("/v1/analyze/stream")
 def analyze_stream(req: contracts.AnalyzeRequest):
     """Stream real LangGraph node events and the final validated response as NDJSON."""
-    # Streaming pattern reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
     # Events contain fixed labels only; uploaded text and internal reasoning stay off the stream.
     cleanup_expired()
     _check_case_request(req)
@@ -243,6 +298,7 @@ def analyze_stream(req: contracts.AnalyzeRequest):
     payload = req.model_dump()
     local = local_roster_response(payload)
     if local is not None:
+        _mark_roster_comparison(payload, local)
         if local.get('_roster_state') is not None:
             payload['_roster_state'] = local.pop('_roster_state')
         record_local_case(payload, local)
@@ -270,6 +326,8 @@ def analyze_stream(req: contracts.AnalyzeRequest):
                 result = graph.run_agent(req.model_dump(), progress_callback=publish)
                 # 스트리밍 경로도 REST와 동일하게 완료 후 이어가기 세션을 생성한다.
                 session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+                if result.get("contract_review"):
+                    session_payload["_contract_comparison_pending"] = True
                 result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
                 _remember_clarifications(result["session_id"], result)
                 save_focus(result["session_id"], result.get("question_focus", {}), result.get("matched_issues", []))

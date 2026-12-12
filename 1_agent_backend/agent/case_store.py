@@ -1,6 +1,5 @@
 """Persist only the validated consultation envelope with a LangGraph checkpointer.
 
-Design reference: https://github.com/langchain-ai/langgraph (MIT); no source copied.
 """
 from __future__ import annotations
 
@@ -141,6 +140,14 @@ def record_local_case(payload: dict[str, Any], result: dict[str, Any]) -> None:
                     'calc_result', 'assumptions', 'answered_questions'):
             if key in memory:
                 setattr(case, key, memory[key])
+    if result.get("payroll") and not memory.get("calc_result"):
+        payroll = result["payroll"]
+        case.calc_result = {
+            "hourly_wage": payroll.get("hourly_wage"),
+            "components": payroll.get("components") or {},
+            "records": [{"date": row.get("date")} for row in payroll.get("records") or []
+                        if isinstance(row, dict) and row.get("date")],
+        }
     repo.save(case)
     result["case_id"] = case.case_id
     result["thread_id"] = case.thread_id

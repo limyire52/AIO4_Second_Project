@@ -1,6 +1,6 @@
 "use strict";
 // Chat presentation, conversation state and side-panel interactions.
-const conversation = {turns: [], activeFiles: [], pending: null, context: "", composing: false, latest: null, reading: false};
+const conversation = {turns: [], activeFiles: [], pending: null, context: "", composing: false, latest: null, reading: false, comparisonPending: false, rosterSessionId: null, rosterComparisonPending: false};
 document.querySelector(".brand").append(document.createTextNode("근로기준법.zip"));
 const scrollArea = $("chat-scroll");
 const side = $("side-panel");
@@ -108,11 +108,18 @@ function openTurnPanel(turn, kind, button, focusKey=null) {
     refs.filter(r=>r.verified === "verified").forEach(ref => {
       const key=JSON.stringify([ref.law,ref.article,ref.url]);if(seen.has(key))return;seen.add(key);
       const article=String(ref.article || "").match(/제\d+조(?:의\d+)?(?:\s*제\d+항)?/);
-      const row=element("section","");row.append(element("h3","",article?.[0] || "법령 조항"));
+      const row=element("section","");row.append(element("h3","",[ref.law,article?.[0]].filter(Boolean).join(" ") || "법령 조항"));
+      if(article && !/제\d+항/.test(article[0]))row.append(element("p","chat-note","조문은 확인됐지만 적용 항은 아직 특정되지 않았습니다."));
       row.append(externalLink("공식 원문 보기 ↗",ref.url));target.append(row);
     });
-    if(!seen.size)appendMessage(target,"이 답변에서 확인된 법령 근거가 없습니다.");
-    (turn.result.precedents || []).forEach(item=>target.append(sourceCard(item,"case")));
+    if(!seen.size){appendMessage(target,turn.result.law_lookup_status === "unavailable"
+      ? "공식 법령 자동 조회를 완료하지 못했습니다. 아래 원문에서 적용 조항을 직접 확인해 주세요."
+      : "이 답변에서 확인된 법령 근거가 없습니다.");
+      if(turn.result.payroll?.requested_scope==="weekly_holiday")target.append(externalLink("근로기준법 제55조 공식 원문 보기 ↗","https://www.law.go.kr/lsLinkProc.do?joNo=005500&lsNm=%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95&mode=11"));}
+    if(!turn.result.contract_review && turn.result.precedents?.length){
+      const cases=element("details","");cases.append(element("summary","",`관련 판례·해석례 ${turn.result.precedents.length}건`));
+      turn.result.precedents.forEach(item=>cases.append(sourceCard(item,"case")));target.append(cases);
+    }
     return;
   }
   if(turn.result.roster_evidence){renderRosterEvidence(target,turn.result.roster_evidence,turn,focusKey);return;}
@@ -139,23 +146,34 @@ function openTurnPanel(turn, kind, button, focusKey=null) {
     renderDocuments(turn.result.documents, container, turn.files);
   }
 }
+function hasLawPanel(result) {
+  const refs=[...(result.matched_issues || []).flatMap(i=>i.law_refs || []),
+    ...(result.summary_items || []).flatMap(i=>i.law_refs || [])];
+  return refs.some(ref=>ref.verified==="verified") || result.law_lookup_status==="unavailable" ||
+    result.payroll?.requested_scope==="weekly_holiday" || !!result.precedents?.length;
+}
 function safeFailure(error) {
   const value=errorMessage(error);
   if(/LAW_API_OC|API_KEY|Traceback|[A-Za-z_]+\.py|M[1234]_|confirmed_|review_id/.test(value))return "서버의 분석 설정이나 확인 조건을 점검해야 합니다. 잠시 후 다시 시도하고, 반복되면 관리자에게 알려주세요.";
   return value;
 }
 function renderTurn(result, pending) {
+  conversation.comparisonPending=result.followup?.kind==="contract_comparison_upload" ||
+    result.contract_review?.follow_up==="임금 지급 내역이나 서명된 원본을 대조해 볼까요?";
+  if(result.payroll && result.session_id)conversation.rosterSessionId=result.session_id;
+  conversation.rosterComparisonPending=!!(result.payroll && pending.fullQuestion==="명세서 비교");
   const turn={result:structuredClone(result),question:pending.question,fullQuestion:pending.fullQuestion,files:conversation.activeFiles.map(f=>({...f}))};
   conversation.turns.push(turn);
   const node=pending.node;
   if(result.contract_review){const review=result.contract_review;node.append(element("h2","chat-answer",review.verdict));const rows=(review.issues||[]).map(item=>({status:item.level,item:item.item,detail:item.reason}));(review.ok_items||[]).forEach(item=>rows.push({status:"정상",item,detail:"기재 확인"}));if(rows.length)node.append(renderConclusionTable(rows));if(review.follow_up)node.append(element("p","chat-followup",review.follow_up));if(review.details?.calculations?.length){const more=element("details","chat-more");more.append(element("summary","","계산 내용 보기"));review.details.calculations.forEach(line=>more.append(element("p","",line)));node.append(more);}const actions=element("div","chat-actions");for(const [kind,label] of [["evidence","근거 보기"],["law","법령 보기"]]){const b=element("button","",label);b.type="button";b.onclick=()=>openTurnPanel(turn,kind,b);actions.append(b);}node.append(actions);state.sessionId=result.session_id||null;conversation.awaiting=!!state.sessionId;conversation.context=pending.fullQuestion;conversation.latest=node;return;}
   const answer=result.headline || result.answer || (result.matched_issues || []).map(i=>i.assessment?.reason || i.description).filter(Boolean).join(" ") || "분석 응답에서 답변을 확인하지 못했습니다. 추가 확인 항목을 살펴봐 주세요.";
+  const weeklyPay=result.payroll?.requested_scope==="weekly_holiday";
   const first=answer.match(/^[\s\S]*?[.!?](?=\s|$)|^[^\n]+/u)?.[0] || answer;
   node.append(element("h2","chat-answer",first));
   const rest=answer.slice(first.length).trim();
   if(rest){if(pending.fullQuestion==="계산식 보기")rest.split("\n").filter(Boolean).forEach(line=>node.append(element("p","chat-note",line)));else {const detail=element("details","chat-more");detail.append(element("summary","","답변 더 보기"),element("p","",rest));node.append(detail);}}
-  if(result.headline){if(result.roster_evidence&&result.summary?.length)node.append(renderRosterSummary(result.summary));else {const rows=(result.summary||[]).map(line=>{const match=String(line).match(/^\[([^\]]+)\]\s*([^:：]+)[:：]\s*(.+)$/u)||String(line).match(/^([^:：]+)[:：]\s*(.+)$/u);return match?.length===4?{status:match[1],item:match[2],detail:match[3]}:match?{status:"요약",item:match[1],detail:match[2]}:{status:"요약",item:"검토 내용",detail:String(line)};});if(!rows.length)(result.summary_items||[]).forEach(item=>rows.push({status:item.severity||"요약",item:item.title,detail:item.description}));if(rows.length)node.append(renderConclusionTable(rows));}if(result.cautions?.length||result.assumptions?.length){const more=element("details","chat-more");more.append(element("summary","","나머지 확인 항목"));[...(result.cautions||[]),...(result.assumptions||[])].forEach(line=>more.append(element("p","",line)));node.append(more);}}
-  if(!result.headline&&result.summary_items?.length)node.append(renderConclusionTable(result.summary_items.map(item=>({status:item.severity||"요약",item:item.title,detail:item.description}))));
+  if(result.headline&&!weeklyPay){if(result.roster_evidence&&result.summary?.length)node.append(renderRosterSummary(result.summary));else {const rows=(result.summary||[]).map(line=>{const match=String(line).match(/^\[([^\]]+)\]\s*([^:：]+)[:：]\s*(.+)$/u)||String(line).match(/^([^:：]+)[:：]\s*(.+)$/u);return match?.length===4?{status:match[1],item:match[2],detail:match[3]}:match?{status:"요약",item:match[1],detail:match[2]}:{status:"요약",item:"검토 내용",detail:String(line)};});if(!rows.length)(result.summary_items||[]).forEach(item=>rows.push({status:item.severity||"요약",item:item.title,detail:item.description}));if(rows.length)node.append(renderConclusionTable(rows));}if(result.cautions?.length||result.assumptions?.length){const more=element("details","chat-more");more.append(element("summary","","나머지 확인 항목"));[...(result.cautions||[]),...(result.assumptions||[])].forEach(line=>more.append(element("p","",line)));node.append(more);}}
+  if(!result.headline&&!weeklyPay&&result.summary_items?.length)node.append(renderConclusionTable(result.summary_items.map(item=>({status:item.severity||"요약",item:item.title,detail:item.description}))));
   if(result.headline&&result.roster_evidence?.pay_items){const table=element("div","chat-calc-table");result.roster_evidence.pay_items.forEach(item=>{const row=element("div","chat-calc-row");row.append(element("span","",item.label),element("strong","",formatNumber(item.amount)+"원"));const link=element("button","evidence-open","어디서 나왔나요?");link.type="button";link.onclick=()=>openTurnPanel(turn,"evidence",null,item.key);row.append(link);table.append(row);});node.append(table);}
   const calcs=[...(result.calculations || []),...(result.matched_issues || []).flatMap(i=>i.calculations || [])];
   const seen=new Set();
@@ -166,7 +184,7 @@ function renderTurn(result, pending) {
     (calc.rows || []).forEach(values=>{const row=element("div","chat-calc-row");const amount=calc.calc_type==="roster" && values.length===2 && Number.isFinite(Number(values[1])) ? formatNumber(Number(values[1])) : values.slice(1).join(" · ");row.append(element("span","",labels[values[0]] || String(values[0] || "")),element("strong","",amount));if(result.roster_evidence&&values[0]){const link=element("button","evidence-open","어디서 나왔나요?");link.type="button";link.onclick=()=>openTurnPanel(turn,"evidence",null,values[0]);row.append(link);}node.append(row);});
     if(calc.formula || calc.assumptions?.length){const details=element("details","");details.append(element("summary","","계산식·가정 보기"));if(calc.formula)details.append(element("p","",calc.formula));(calc.assumptions || []).forEach(v=>details.append(element("p","chat-note",v)));node.append(details);}
   });
-  const missing=result.headline?[]:displayMissingInputs(result.missing_inputs || [],state.request?.review_id).filter(item=>item!==answer);
+  const missing=result.headline&&!weeklyPay?[]:displayMissingInputs(result.missing_inputs || [],state.request?.review_id).filter(item=>item!==answer);
   if(missing.length){node.append(element("p","chat-followup",missing[0]));if(missing.length>1){const d=element("details","");d.append(element("summary","","나머지 확인 항목"));missing.slice(1).forEach(q=>d.append(element("p","",q)));node.append(d);}}
   if(result.followup?.question)node.append(element("p","chat-followup",result.followup.question));
   if(result.payroll_summary?.length){
@@ -180,9 +198,9 @@ function renderTurn(result, pending) {
   }
   if(result.choices?.length){const choices=element("div","chat-actions");result.choices.forEach(choice=>{const b=element("button","",choice.label);b.type="button";b.onclick=()=>{$("question").value=choice.action==="select_worker"?choice.label:choice.value;$("analysis-form").requestSubmit();};choices.append(b);});node.append(choices);}
   const actions=element("div","chat-actions");
-  for(const [kind,label] of [["evidence","근거 보기"],["law","법령 보기"]]){const b=element("button","",label);b.type="button";b.setAttribute("aria-controls","side-panel");b.setAttribute("aria-expanded","false");b.onclick=()=>openTurnPanel(turn,kind,b);actions.append(b);}node.append(actions);
+  for(const [kind,label] of [["evidence","근거 보기"],["law","법령 보기"]]){if(kind==="law"&&!hasLawPanel(result))continue;const b=element("button","",label);b.type="button";b.setAttribute("aria-controls","side-panel");b.setAttribute("aria-expanded","false");b.onclick=()=>openTurnPanel(turn,kind,b);actions.append(b);}node.append(actions);
   state.sessionId=result.session_id || null;
-  conversation.awaiting=!!(state.sessionId && (result.missing_inputs?.length || result.choices?.length));
+  conversation.awaiting=!!(state.sessionId && (result.payroll || result.missing_inputs?.length || result.choices?.length));
   conversation.context=pending.fullQuestion;conversation.latest=node;
   if(!conversation.reading)node.scrollIntoView({block:"start",behavior:"smooth"});else $("new-answer").hidden=false;
 }
@@ -210,13 +228,25 @@ async function sendChat(event){
   text("progress-message","분석 응답을 기다리고 있습니다.");$("progress-message").hidden=false;
   try{
     const added=state.selectedFiles.length>0;
-    if(added){conversation.activeFiles=[];for(const file of state.selectedFiles){const uploaded=await uploadFile(file);state.uploaded.push(uploaded);conversation.activeFiles.push(uploaded);}}
-    if(conversation.awaiting && !added){
+    const comparing=added && conversation.comparisonPending;
+    const rosterComparing=added && !comparing && !!conversation.rosterSessionId &&
+      (conversation.rosterComparisonPending || /대조|비교/.test(question));
+    const newUploads=[];
+    if(added){if(!comparing && !rosterComparing){conversation.activeFiles=[];conversation.rosterSessionId=null;}for(const file of state.selectedFiles){const uploaded=await uploadFile(file);state.uploaded.push(uploaded);conversation.activeFiles.push(uploaded);newUploads.push(uploaded);}}
+    if(!added && question==="계약서 비교" && conversation.rosterSessionId){
+      $("question").value="";
+      renderResult({status:"needs_input",answer:"대조할 계약서를 첨부해 주세요.",session_id:conversation.rosterSessionId,followup:{kind:"roster_comparison_upload"}});
+      conversation.rosterComparisonPending=true;
+    }else if(rosterComparing && newUploads.length===1 && ["contract","payslip"].includes(newUploads[0].kind)){
+      $("question").value="";
+      renderResult(await api("/v1/analyze/"+encodeURIComponent(conversation.rosterSessionId)+"/compare-document",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({file_id:newUploads[0].file_id,file_access_token:newUploads[0].access_token})}));
+    }else if(conversation.awaiting && !added){
       $("question").value="";
       renderResult(await api("/v1/analyze/"+encodeURIComponent(state.sessionId)+"/continue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answer:question})}));
     }else{
       const all=state.uploaded;let request;
       try{state.uploaded=conversation.activeFiles;request=makeRequest();}finally{state.uploaded=all;}
+      if(comparing)request.question=`계약서와 급여명세서 대조: ${question}`;
       $("question").value="";
       state.request=request;renderResult(await streamAnalysis(request,null));
     }
@@ -232,5 +262,5 @@ scrollArea.addEventListener("scroll",()=>{conversation.reading=scrollArea.scroll
 $("new-answer").onclick=()=>{conversation.latest?.scrollIntoView({block:"start",behavior:"smooth"});$("new-answer").hidden=true;};
 $("side-close").onclick=closeSide;
 document.addEventListener("keydown",e=>{if(e.key==="Escape" && !side.hidden)closeSide();});
-$("header-new").onclick=async()=>{if(state.busy)return;closeSide();await newQuestion();conversation.turns=[];conversation.activeFiles=[];conversation.context="";conversation.awaiting=false;clear($("chat-turns"));scrollArea.hidden=true;document.body.classList.remove("chat-started");$("new-answer").hidden=true;$("analyze-button").textContent="분석 시작";};
+$("header-new").onclick=async()=>{if(state.busy)return;closeSide();await newQuestion();conversation.turns=[];conversation.activeFiles=[];conversation.context="";conversation.awaiting=false;conversation.comparisonPending=false;conversation.rosterSessionId=null;conversation.rosterComparisonPending=false;clear($("chat-turns"));scrollArea.hidden=true;document.body.classList.remove("chat-started");$("new-answer").hidden=true;$("analyze-button").textContent="분석 시작";};
 document.querySelector('a[href="#lookup"]').addEventListener("click",e=>{e.preventDefault();panelHeading("법령·판례 검색","직접 검색");document.body.classList.add("lookup-open");$("side-content").append($("lookup"));});

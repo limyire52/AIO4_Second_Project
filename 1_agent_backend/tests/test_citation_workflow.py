@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from importlib import import_module
 
-# 검증 상태 설계 참고 (코드 복사 없음):
-# https://github.com/WenzhuoXu/lawgent/blob/main/legal_helper/citations/validate.py (MIT)
 workflow = import_module("1_agent_backend.agent.workflow")
 guard = import_module("1_agent_backend.agent.citation_guard")
 

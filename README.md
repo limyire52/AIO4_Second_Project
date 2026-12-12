@@ -1,5 +1,41 @@
 # 근로기준법.zip
 
+## 현재 프로젝트 실행
+
+저장소 루트에서 PowerShell을 열고 다음 명령을 실행합니다. `.env`에는 사용하는 외부 API의 키를 로컬에서 설정합니다. `.env`는 Git에 올리지 않습니다.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m uvicorn dev.app:app --host 127.0.0.1 --port 8005
+```
+
+브라우저에서 `http://127.0.0.1:8005/ui/`를 열고 `http://127.0.0.1:8005/health`로 서버 상태를 확인합니다. Windows에서 `python`이 실행되지 않으면 설치된 Python 또는 `.venv\Scripts\python.exe`를 사용합니다. M2의 로컬 MCP와 M3 OCR 모델은 사용하는 기능에 따라 별도로 준비해야 합니다.
+
+## 검증 명령
+
+```powershell
+python -m pytest -q 1_agent_backend/tests 2_data_search/test_data_search.py 2_data_search/test_document_pipeline.py 3_analytics/tests
+node 4_frontend/tests/chat_state.cjs
+node 4_frontend/tests/payslip_review_v2.cjs
+node 4_frontend/tests/roster_form.cjs
+node 4_frontend/tests/document_fallback.cjs
+python -m compileall -q 1_agent_backend 2_data_search 3_analytics 4_frontend dev
+```
+
+## 구현 참고 저장소
+
+아래 주소는 구현 중 참고한 공개 프로젝트입니다. 라이선스 표기는 각 프로젝트의 저장소에서 확인합니다.
+
+| 영역 | 참고 프로젝트 |
+| --- | --- |
+| Agent 상태 흐름 | [LangGraph](https://github.com/langchain-ai/langgraph), [Retrieval Agent Template](https://github.com/langchain-ai/retrieval-agent-template) |
+| 법령 인용 검증 | [Lawgent 인용 검증](https://github.com/WenzhuoXu/lawgent/blob/main/legal_helper/citations/validate.py), [lemini-pub](https://github.com/maantano/lemini-pub) |
+| API 스트리밍 | [Starlette](https://github.com/encode/starlette) |
+| 문서 미리보기 | [pypdfium2](https://github.com/pypdfium2-team/pypdfium2), [RapidOCR](https://github.com/RapidAI/RapidOCR), [Pillow](https://github.com/python-pillow/Pillow) |
+| 법령 원문 보조 조회 | [Korean Law MCP](https://github.com/chrisryugj/korean-law-mcp) |
+
+이 표는 설계·API 참고 출처를 정리한 것이며, 각 프로젝트의 소스가 이 저장소에 복사되었다는 뜻은 아닙니다.
+
 근로계약서와 급여명세서, 실제 근무 상황을 함께 살펴보고 확인할 사실과 관련 법령, 수당 계산에 필요한 조건을 정리하는 서비스입니다. 대상은 근로조건을 확인하고 싶은 직장인·아르바이트·계약직·프리랜서와 영세사업자 등입니다. 계약 명칭만으로 근로자성이나 법 적용 여부를 단정하지 않으며, 결과는 법률 자문을 대신하지 않습니다.
 
 이 README는 현재 저장소의 기획, 구조, 화면·API 계약을 함께 설명합니다. 팀의 작업·보안·통합 규칙은 [`RULES.md`](RULES.md)를 따릅니다. 아래에서 **현재 코드**와 **구현 목표**를 구분해 적었습니다.
@@ -16,7 +52,7 @@
 | 분석 | 근로조건·지급 사실 추출, 개인정보 마스킹, 공식 법령·판례 조회, 검증된 모의 계산 | 근로자성·위법 여부의 자동 확정, 모든 수당의 자동 산정 |
 | 결과 | 확인한 사실과 출처, 계산 산식·가정 또는 부족한 입력 안내 | 법률 의견서, 소송·신고 전략, 기관 자동 제출 |
 
-현재 M2는 설정된 법제처 API를 통해 기준일의 법령·사례를 조회하고, M1은 그 쟁점별 근거를 분석 응답에 연결합니다. M1은 검증된 조문이 있을 때 OpenAI로 쟁점 설명을 생성하며, 실패하면 기존 근거를 유지하고 부분 결과로 표시합니다. M3의 기본 문서 추출·마스킹·계산 모듈을 가져와 M1의 파일 업로드와 분석 경로에 연결했습니다. LangGraph 흐름과 팀 화면 구현은 완료되지 않았습니다. Mock 데이터의 법령·판례·금액을 검증된 결과로 표시해서는 안 됩니다.
+현재 M2는 설정된 법제처 API를 통해 기준일의 법령·사례를 조회하고, M1은 LangGraph 흐름에서 쟁점별 근거와 M3의 문서 추출·마스킹·조건부 계산을 분석 응답에 연결합니다. 웹 화면은 `dev.app`의 `/ui/`에서 제공합니다. M1은 검증된 조문이 있을 때 OpenAI로 쟁점 설명을 생성하며, 실패하면 기존 근거를 유지하고 부분 결과로 표시합니다. Mock 데이터의 법령·판례·금액을 검증된 결과로 표시해서는 안 됩니다.
 
 ## 저장소 구조와 역할
 
@@ -50,7 +86,7 @@ AIO4_Second_Project/
 | API 서버 | FastAPI 라우터, `dev/app.py`, 파일별 접근 토큰·24시간 보관·삭제 | 사용자 계정별 권한과 정기 백그라운드 정리 |
 | 요청·응답 모델 | Pydantic v2 모델 작성 | Tool 반환값 검증과 상태 변환 규칙 확정 |
 | Agent | M3 문서 추출 → M2 근거 조회 → M3 조건부 계산 → OpenAI 설명 연결 | 단일 LangGraph 구현 및 문서 사실과 쟁점의 자동 매칭 |
-| 화면 | Mock JSON과 `httpx` 클라이언트만 있음 | 화면 기술을 합의하고 네 단계 흐름 구현 |
+| 화면 | `/ui/`의 HTML·CSS·JavaScript 채팅 화면과 API 연결 | 실제 업로드·법령 조회 운영 환경에서 추가 확인 |
 | 법령·판례 | M2 공식 API 조회 코드와 XML 회귀 테스트 | 운영 키·호출 권한으로 실제 종단 검증 |
 | 문서·계산 | M3의 PDF·이미지·DOCX 추출·마스킹과 원본 대조 후 계산 입력 연결 | 원본 대조·법령 적용의 운영 확인 절차 |
 | 테스트 | `pytest`가 의존성 목록에 있음 | 계약·정상·빈 결과·입력 부족·오류 경로 테스트 추가 |

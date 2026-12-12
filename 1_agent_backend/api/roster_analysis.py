@@ -381,14 +381,16 @@ def _classify_schedule(sheets, question):
 
 def _sufficiency_schedule(sheets, question, answer, previous_state, token):
     dialogue = import_module('3_analytics.roster_conversation')
+    office = import_module('3_analytics.office_readers')
     names = _schedule_names(sheets)
     text = answer or question
-    mentioned = dialogue.mentions(text, names)
-    if not mentioned and re.search(r'나는|제가|내거|내\s*근무', text):
+    mentioned = dialogue.mentions(text, office.worker_names(sheets))
+    if not mentioned and re.search(r'나는|난|저는|제가|전\s|내거|내\s*근무', text):
         mentioned = [name for name in names if name in text]
     name = mentioned[0] if len(mentioned) == 1 else next(
         (item for item in names if dialogue.identity(item, token) == previous_state.get('worker_ref')), None)
-    if not name and len(names) == 1:
+    self_request_without_name = bool(re.search(r'(?:내|제)\s*(?:거|꺼|것)', question))
+    if not name and len(names) == 1 and not self_request_without_name:
         name = names[0]
     if not name:
         return {'status': 'need_required', 'missing': 'person_filter', 'names': names}
@@ -401,6 +403,29 @@ def _sufficiency_schedule(sheets, question, answer, previous_state, token):
     if not info['options'].get('hourly_wage') and not re.search(r'(?:통상\s*)?시급\s*[:：]?\s*[\d,]+\s*원', text):
         return {'status': 'need_required', 'missing': 'hourly_wage', 'name': name, 'info': info}
     return {'status': 'calculable', 'name': name, 'info': info}
+
+
+def _missing_person_request(text, names, *, allow_bare=False):
+    """Recognize an explicit person switch without treating a topic as a name."""
+    if text.strip() in names:
+        return None
+    self_named = (re.search(r'(?:^|\s)(?:(?:나|저)(?:는|가)?|난|전)\s+([가-힣]{2,5}?)(?=(?:인데|입니다|이야|야|이에요|예요)?(?:\s|[,，]))', text)
+                  if re.search(r'(?:내|제)\s*(?:거|꺼|것)', text) else None)
+    match = (self_named or
+             re.fullmatch(r'\s*([가-힣]{2,4})(?:은|는|이|가|의)(?:요)?\s*[?？]?\s*', text) or
+             re.match(r'^\s*([가-힣]{2,4})의\s+(?:근무|급여|임금|수당)', text))
+    if (not match and allow_bare and
+            re.match(r'^\s*[김이박최정강조윤장임한오서신권황안송류홍고문양손배백허유남심노하곽성차주우구민진지엄채원천방공현함변염여추도소석선설마길표명기반왕금옥육인맹제모탁국은편용]', text) and
+            not re.match(r'^\s*(?:주휴|연장|유급|휴일|임금|급여|근무|수당|전체|가산|시급|시간|확인|분석|계산|정리|포함|제외)', text) and
+            not re.search(r'해줘$|봐줘$|겠어$|맞아요$|주세요$|합니다$|할게$', text.strip())):
+        match = re.fullmatch(r'\s*([가-힣]{2,4})\s*[?？]?\s*', text)
+    if not match:
+        return None
+    candidate = match[1]
+    topics = {'근무수당', '주휴수당', '연장수당', '야간수당', '휴일수당', '근무시간',
+              '근무기록', '근무표', '급여', '임금', '계산식', '이번주', '지난주', '내거', '내꺼',
+              '전체', '연장', '포함', '제외', '확인', '분석', '계산', '정리', '주휴', '휴일'}
+    return candidate if candidate not in names and candidate not in topics else None
 
 
 def _work_conditions(info):
@@ -459,8 +484,34 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
     name = sufficiency['name']
     state_before = dict(previous_state)
     state_before.pop('pending', None)
+    unknown_before = previous_state.get('key_unknown')
+    if answer.strip() == '유급시간 알려주기' and unknown_before in {'주휴 유급시간', '유급휴일 유급시간'}:
+        question_text = ('주휴 유급시간은 각 주 몇 시간인가요? 예: 주휴는 각 주 8시간씩. '
+                         '포함하지 않으면 주휴는 제외라고 답해 주세요.' if unknown_before == '주휴 유급시간' else
+                         '유급휴일 자체 임금에 포함할 시간은 총 몇 시간인가요? 예: 유급휴일은 총 8시간. '
+                         '포함하지 않으면 유급휴일은 제외라고 답해 주세요.')
+        payload['_roster_state'] = {**previous_state, 'pending': ['paid_hours_detail']}
+        return {**base, 'status': 'needs_input',
+                'answer': f'{name} 님의 {unknown_before}을 확인하겠습니다.',
+                'missing_inputs': [question_text]}
+    if answer.strip() == '현재 가정 유지' and unknown_before in {'주휴 유급시간', '유급휴일 유급시간'}:
+        state_before = {**state_before, 'options': dict(state_before.get('options') or {})}
+        if unknown_before == '주휴 유급시간':
+            state_before['weekly_scope'] = True
+            state_before['options']['weekly_paid_hours'] = {}
+        else:
+            state_before['other_scope'] = True
+            state_before['options']['other_paid_hours'] = '0'
+    selection_answer = (name if previous_state.get('pending') == ['person_filter'] else answer)
+    if previous_state.get('pending') == ['paid_hours_detail'] and unknown_before in {'주휴 유급시간', '유급휴일 유급시간'}:
+        short_hours = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*(?:시간)?\s*', answer)
+        if short_hours:
+            selection_answer = (f'주휴는 각 주 {short_hours[1]}시간씩' if unknown_before == '주휴 유급시간' else
+                                f'유급휴일은 총 {short_hours[1]}시간')
+        elif answer.strip() == '제외':
+            selection_answer = ('주휴는 제외' if unknown_before == '주휴 유급시간' else '유급휴일은 제외')
     response, state = dialogue.calculate(path, name+' '+question, token, previous=state_before,
-                                         answer=answer, sheets=sheets, assume_modifiers=True)
+                                         answer=selection_answer, sheets=sheets, assume_modifiers=True)
     state['schedule_flow'] = True
     state['answered_questions'] = list(dict.fromkeys([
         *previous_state.get('answered_questions', []),
@@ -486,25 +537,44 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
     period = f"{data['records'][0]['date']}~{data['records'][-1]['date']}"
     title = '연장근무수당' if scope == 'overtime' else '근무수당'
     headline = f"{name} 님의 {period} 세전 예상 {title}은 {amount:,}원입니다."
+    paid_detail_answer = previous_state.get('pending') == ['paid_hours_detail']
+    other_hours = Decimal(str((state.get('options') or {}).get('other_paid_hours') or '0'))
+    other_paid = Decimal(str((data.get('components') or {}).get('other_paid') or '0'))
+    if paid_detail_answer and unknown_before == '유급휴일 유급시간' and state.get('other_scope'):
+        headline = (f"유급휴일 유급시간 {other_hours:g}시간 × 통상시급 {Decimal(str(data['hourly_wage'])):,.0f}원 = "
+                    f"{other_paid:,.0f}원을 반영했습니다. {headline}")
+    elif paid_detail_answer and unknown_before == '주휴 유급시간' and state.get('weekly_scope'):
+        weekly_paid = Decimal(str((data.get('components') or {}).get('weekly_paid') or '0'))
+        headline = f"입력한 주휴 유급시간에 따른 주휴분 {weekly_paid:,.0f}원을 반영했습니다. {headline}"
+    if answer.strip() == '현재 가정 유지':
+        if unknown_before in {'주휴 유급시간', '유급휴일 유급시간'}:
+            headline = f"{unknown_before}을 0시간으로 둔 현재 가정을 유지합니다. {headline}"
+        elif other_hours > 0:
+            headline = f"앞서 입력한 유급휴일 유급시간 {other_hours:g}시간과 유급휴일분 {other_paid:,.0f}원을 유지합니다. {headline}"
+        else:
+            headline = f"현재 확인된 유급시간 조건을 유지합니다. {headline}"
     minutes = data.get('minutes') or {}
     summary = [f"실근로 {minutes.get('work', 0)//60}시간 · 연장 {minutes.get('overtime', 0)//60}시간 · 휴일 {minutes.get('holiday', 0)//60}시간"]
     components = data.get('components') or {}
     if scope == 'total':
         summary.extend(f"{label}: {int(Decimal(str(components[key]))):,}원" for key, label in
                        (('base', '기본급'), ('overtime', '연장 가산'), ('holiday', '휴일 가산'),
-                        ('night', '야간 가산')) if key in components and Decimal(str(components[key])) != 0)
+                        ('night', '야간 가산'), ('weekly_paid', '주휴분'),
+                        ('other_paid', '유급휴일분')) if key in components and Decimal(str(components[key])) != 0)
     cautions = (roster_evidence or {}).get('warnings', [])[:2]
     assumptions = list(state.get('assumptions') or [])
     key_unknown = state.get('key_unknown')
     followup_question = (f"{key_unknown}을 확인해 주실 수 있나요?" if key_unknown else '다음에는 무엇을 확인할까요?')
     options = (['5인 이상', '5인 미만'] if key_unknown == '사업장 규모' else
-               ['유급시간 알려주기', '현재 가정 유지'] if key_unknown else ['명세서 비교', '계산식 보기'])
+               ['유급시간 알려주기', '현재 가정 유지'] if key_unknown else [])
+    options.extend(['명세서 비교', '계산식 보기'])
     issues = classified['issues']
     refs = []
     for issue in issues:
         refs.extend(_public_laws(payload.get('reference_date', ''), issue))
     refs = list({(item.get('law'), item.get('article'), item.get('url')): item for item in refs}.values())
     law_ids = [f"{ref.get('law')} {ref.get('article')}" for ref in refs]
+    law_lookup_status = 'verified' if refs else 'unavailable'
     payload['_case_memory'] = {'person_filter': name, 'document_type': 'schedule',
         'work_conditions': {**_work_conditions(sufficiency['info']), **state.get('options', {})},
         'issues': issues, 'calc_result': {**data, 'requested_scope': scope, 'requested_amount': amount,
@@ -521,11 +591,15 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
         detail = '\n'.join(formulas)
         return {**base, 'status': 'partial',
             'answer': f"{name} 님의 {period} 세전 예상 {title} {amount:,}원의 계산 근거입니다.\n{detail}",
+            'law_lookup_status': law_lookup_status, 'law_ids': law_ids,
+            'matched_issues': [{'issue_id': index+1, 'title': issue, 'law_refs': refs}
+                               for index, issue in enumerate(issues)],
             'followup': {'question': followup_question, 'options': options},
             'choices': [{'label': label, 'value': label, 'action': 'followup'} for label in options],
             'roster_evidence': roster_evidence,
             'payroll': {**data, 'requested_scope': scope, 'requested_amount': amount}}
     return {**base, 'status': 'partial', 'headline': headline, 'answer': headline,
+        'law_lookup_status': law_lookup_status,
         'summary': summary[:5], 'cautions': cautions, 'assumptions': assumptions,
         'followup': {'question': followup_question, 'options': options},
         'choices': [{'label': label, 'value': label, 'action': 'followup'} for label in options],
@@ -551,13 +625,15 @@ def local_roster_response(payload, answer='', mode='answer'):
     file_id, file_path = spreadsheets[0]
     token = (payload.get('file_access_tokens') or {}).get(file_id, '')
     self_summary = bool(re.search(
-        r'(?:나|저)(?:는)?\s*[가-힣]{2,5}.*(?:내|제)\s*(?:거|꺼|것)', question))
+        r'(?:(?:나|저)(?:는)?|난|전)\s*[가-힣]{2,5}.*(?:내|제)\s*(?:거|꺼|것)', question))
+    self_request = bool(re.search(r'(?:내|제)\s*(?:거|꺼|것)', question) and
+                         re.search(r'확인|정리|계산|봐|알려', question))
     if (previous is None and manual is None
             and not re.search(r'근무표|근무기록|출퇴근|근태|임금|급여|수당|계산|산정|얼마', question)
             and not re.fullmatch(r'[가-힣]{2,5}', question.strip())
             and not re.fullmatch(r'확인해\s*줘|확인해\s*주세요', question.strip())
             and not re.search(r'나는\s*\S+인데.*확인해', question)
-            and not self_summary):
+            and not self_summary and not self_request):
         return None
     # Ordinary document review keeps its existing path and does not run extra OCR.
     intent = self_summary or bool(re.search(r'계산|산정|얼마|임금|급여|수당|근무표|근무기록|확인|봐줘', question))
@@ -574,14 +650,28 @@ def local_roster_response(payload, answer='', mode='answer'):
             re.search(r'근무표(?:를|을)?\s*(?:읽|확인|분석|보)', answer) and
             not dialogue.mentions(answer, office.worker_names(sheets))):
         previous = None
+        if _requested_pay_scope(answer) == 'weekly_holiday':
+            manual = None
+            payload['payroll'] = None
     if (isinstance(previous, dict) and previous.get('worker_candidates') and answer and
             re.search(r'전부\s*다|모두\s*다|전체\s*(?:인원|직원|사람)|다\s*(?:계산|해줘|알려)', answer)):
         previous = None
     previous_state = previous if isinstance(previous, dict) else {}
     current_text = answer or question
+    missing_person = _missing_person_request(current_text, office.worker_names(sheets),
+        allow_bare=bool(previous_state.get('worker_ref') or previous_state.get('schedule_flow') or
+                        'person_filter' in previous_state.get('pending', []))) if not read_failed else None
+    if missing_person:
+        prompt = '이름 표기를 확인하거나 해당 분의 근무표를 추가해 주세요.'
+        payload['_roster_state'] = {**previous_state, 'worker_ref': None, 'pending': ['person_filter']}
+        payload['payroll'] = None
+        headline = f'현재 근무표에서 {missing_person} 님의 근무기록을 찾지 못했습니다.'
+        return {'status': 'needs_input', 'headline': headline, 'answer': headline,
+                'missing_inputs': [prompt], 'followup': {'question': prompt, 'options': []},
+                'choices': [], 'payroll': None, 'roster_evidence': None}
     is_new_question = (not answer or mode == 'question' or
                        bool(answer and _scope_choice(answer) and
-                            re.search(r'계산|산정|얼마|알려|궁금|\?', answer)) or
+                            re.search(r'계산|산정|얼마|알려|궁금|확인|봐|\?|[은는]\s*$', answer)) or
                        bool(answer and _ambiguous_pay_question(answer) and
                             re.search(r'계산|산정|얼마|알려|궁금|\?', answer)))
     generic_request = is_new_question and _ambiguous_pay_question(current_text)
@@ -592,8 +682,10 @@ def local_roster_response(payload, answer='', mode='answer'):
         else None)
     # A named bare allowance request must identify total pay or overtime first.
     ask_scope = bool(is_new_question and not waiting_for_scope and
+                     not previous_state.get('scope_resolved_generic') and
                      _ambiguous_pay_question(current_text) and
-                     dialogue.mentions(question, office.worker_names(sheets)) and
+                     (dialogue.mentions(question, office.worker_names(sheets)) or
+                      previous_state.get('worker_ref')) and
                      re.search(r'계산|산정|얼마|알려', current_text))
     if waiting_for_scope:
         requested_scope = choice or short_scope_choice or 'total'
@@ -605,9 +697,11 @@ def local_roster_response(payload, answer='', mode='answer'):
     if ask_scope:
         request = '전체 근무임금과 연장근무 임금 중 무엇을 뜻하나요? “전체” 또는 “연장”으로 답해 주세요.'
         selected_names = dialogue.mentions(question, office.worker_names(sheets))
-        if selected_names:
-            payload['_roster_state'] = {**previous_state, 'worker_ref': dialogue.identity(
-                selected_names[0], token), 'scope_pending': True, 'requested_scope': None}
+        worker_ref = (dialogue.identity(selected_names[0], token) if selected_names else
+                      previous_state.get('worker_ref'))
+        if worker_ref:
+            payload['_roster_state'] = {**previous_state, 'worker_ref': worker_ref,
+                                        'scope_pending': True, 'requested_scope': None}
         return {'status': 'needs_input', 'answer': request, 'missing_inputs': [request],
                 'choices': [{'label': '전체근무임금', 'value': '전체', 'action': 'select_scope'},
                             {'label': '연장근무수당', 'value': '연장', 'action': 'select_scope'}],
@@ -641,12 +735,13 @@ def local_roster_response(payload, answer='', mode='answer'):
         explicit_roster = bool(re.search(r'근무표|근무기록|출퇴근|근태', question)) and intent
         calculation_request = bool(re.search(r'계산|산정|얼마', question)) and wages
         bare_name = bool(re.fullmatch(r'[가-힣]{2,5}', question.strip())) and question.strip() not in {'분석','계약서','근로계약서','문서분석'}
-        if not ((mentioned and (wages or roster or question.strip() in names)) or explicit_roster or
+        if not (self_request or (mentioned and (wages or roster or question.strip() in names)) or explicit_roster or
                 ((read_failed or not names) and (calculation_request or bare_name)) or
                 (roster and re.search(r'계산|산정|얼마|확인|봐줘|(?:임금|급여|수당).*알려', question))):
             return None
     if (manual is None and not read_failed and len(spreadsheets) == len(files) == 1
-            and (previous_state.get('schedule_flow') or self_summary or
+            and requested_scope != 'weekly_holiday'
+            and (previous_state.get('schedule_flow') or self_summary or self_request or
                  re.search(r'확인해\s*줘|확인해\s*주세요', question))):
         file_id, schedule_path = spreadsheets[0]
         schedule_response = _respond_schedule(payload, answer, sheets, file_id, schedule_path,
@@ -684,7 +779,8 @@ def local_roster_response(payload, answer='', mode='answer'):
             previous['options'].pop(key, None)
     if (requested_scope == 'weekly_holiday' and is_new_question and isinstance(previous, dict)
             and previous_state.get('requested_scope') != 'weekly_holiday'
-            and not (previous.get('options') or {}).get('weekly_paid_hours')):
+            and (previous_state.get('schedule_flow') or
+                 not (previous.get('options') or {}).get('weekly_paid_hours'))):
         previous = {**previous, 'options': dict(previous.get('options') or {})}
         previous['weekly_scope'] = False
         previous['options'].pop('weekly_paid_hours', None)
@@ -710,7 +806,8 @@ def local_roster_response(payload, answer='', mode='answer'):
             not previous_state.get('worker_ref') and
             len(office.worker_names(sheets)) > 1 and
             not dialogue.mentions(question, office.worker_names(sheets)) and
-            re.search(r'근무표|근무기록|전체|전원|모두', question) and
+            _requested_pay_scope(current_text) != 'weekly_holiday' and
+            re.search(r'전체\s*(?:근무|임금|급여|수당|인원|직원|사람)|전원|모두|모든\s*(?:근무자|직원|사람)|근무표\s*에서\s*근무수당', question) and
             re.search(r'임금|급여|수당|계산|산정|얼마', question)):
         names = office.worker_names(sheets)
         summaries = []
@@ -771,6 +868,20 @@ def local_roster_response(payload, answer='', mode='answer'):
             choices=[{"label": "전체근무임금", "value": "전체", "action": "select_scope"},
                      {"label": "연장근무수당", "value": "연장", "action": "select_scope"}])
         return result
+    if (previous_state.get('scope_after_name') or
+            (previous_state.get('scope_resolved_generic') and
+             'name' in previous_state.get('pending', []))):
+        selected_names = dialogue.mentions(answer or question, office.worker_names(sheets))
+        if len(selected_names) == 1:
+            worker_ref = dialogue.identity(selected_names[0], token)
+            payload['_roster_state'] = {**previous_state, 'worker_ref': worker_ref,
+                                        'scope_after_name': False, 'scope_pending': True,
+                                        'requested_scope': None}
+            prompt = '전체 근무임금과 연장근무 임금 중 무엇을 뜻하나요? “전체” 또는 “연장”으로 답해 주세요.'
+            return {'status': 'needs_input', 'answer': prompt, 'missing_inputs': [prompt],
+                    'choices': [{'label': '전체근무임금', 'value': '전체', 'action': 'select_scope'},
+                                {'label': '연장근무수당', 'value': '연장', 'action': 'select_scope'}],
+                    'payroll': {'external_llm_used': False}}
     try:
         response, state = dialogue.calculate(path, user_text, token, previous=previous,
                                              answer=normalized_answer, manual=manual, sheets=sheets)
@@ -778,6 +889,8 @@ def local_roster_response(payload, answer='', mode='answer'):
         result.update(status='failed', answer='근무표 형식·이름·시급·근무기록을 확인해 주세요. 원문을 외부 AI에 전송하지 않았습니다.')
         return result
     payload['_roster_state'] = state
+    if requested_scope == 'weekly_holiday' and 'name' in state.get('pending', []):
+        response['missing_inputs'] = ['주휴수당을 계산할 분의 이름을 알려주세요.']
     if (requested_scope == 'weekly_holiday' and response['data'].get('records')
             and not response['data'].get('record_issues')):
         defaults = set(state.get('provisional_paid_defaults') or [])
@@ -787,6 +900,10 @@ def local_roster_response(payload, answer='', mode='answer'):
                            if dialogue.identity(name, token) == state.get('worker_ref')), None)
             estimated_hours = (_roster_weekly_estimate(sheets, worker, state,
                                 response['data']['records'], dialogue) if worker else None)
+            if ('name' in pending_before or
+                    (previous_state.get('schedule_flow') and
+                     previous_state.get('requested_scope') != 'weekly_holiday')):
+                estimated_hours = None
             if (previous_state.get('provisional_weekly_hours') and
                     re.fullmatch(r'\s*(?:아니요|아니오|아니에요|틀려요|다릅니다)\s*[.!]?\s*', answer)):
                 estimated_hours = None
@@ -841,6 +958,11 @@ def local_roster_response(payload, answer='', mode='answer'):
     state['scope_pending'] = False
     state['scope_resolved_generic'] = bool(state.get('scope_resolved_generic') or generic_request or waiting_for_scope or (
         previous_state.get('scope_resolved_generic') and not (is_new_question and _scope_choice(current_text))))
+    if (not state.get('worker_ref') and
+            (_ambiguous_pay_question(question) or state['scope_resolved_generic']) and
+            'name' in state.get('pending', [])):
+        state['scope_after_name'] = True
+    payload['_roster_state'] = state
     state['scope_assumed'] = scope_assumed if (waiting_for_scope or generic_request) else bool(
         requested_scope == 'total' and previous_state.get('scope_assumed')
         and not (is_new_question and _scope_choice(current_text)))
@@ -850,6 +972,15 @@ def local_roster_response(payload, answer='', mode='answer'):
                                    and previous.get('worker_ref') == state.get('worker_ref')):
         state['last_paid_question'] = True
     data = response['data']
+    if changed_worker and previous_state.get('last_paid_question'):
+        # Paid-time confirmations belong to the previous worker; ask again before
+        # showing a total for the newly selected worker.
+        data.pop('expected_amount', None)
+        data.pop('exact_amount', None)
+        data.pop('requested_amount', None)
+        data.pop('provisional_paid_defaults', None)
+        response['status'] = 'missing_input'
+        state['pending'] = ['paid']
     if requested_scope == 'weekly_holiday' and data.get('records') and 'expected_amount' not in data:
         worker = next((name for name in office.worker_names(sheets) if dialogue.identity(name, token) == state.get('worker_ref')), None)
         data['records'] = []
@@ -909,8 +1040,9 @@ def local_roster_response(payload, answer='', mode='answer'):
         result['missing_inputs'].append(response['error'])
     success = response['status'] == 'success' or bool(data.get('provisional_paid_defaults'))
     result['status'] = ('needs_input' if data.get('provisional_weekly_hours') else
+                        'needs_input' if requested_scope == 'weekly_holiday' and data.get('requested_amount') is None else
                         'partial' if success else 'failed' if response['status'] == 'error' else 'needs_input')
-    if data.get('records') and ('law_refs' not in state or
+    if (data.get('records') or requested_scope == 'weekly_holiday') and (not state.get('law_refs') or
             (state.get('law_refs') and not state.get('law_refs_checked_paragraphs') and
              not any(re.search(r'제\d+항', ref.get('article') or '') for ref in state['law_refs']))):
         state['law_refs'] = _public_laws(payload.get('reference_date', ''))
@@ -918,6 +1050,7 @@ def local_roster_response(payload, answer='', mode='answer'):
     refs = state.get('law_refs') or []
     if requested_scope == 'weekly_holiday':
         refs = [ref for ref in refs if ref.get('article') == '제55조 제1항']
+    result['law_lookup_status'] = 'verified' if refs else 'unavailable'
     facts, pages = _evidence(sheets, data, file_id, token)
     result['roster_evidence'] = _roster_evidence(sheets, data, state, facts, file_id, token)
     if data.get('records'):
@@ -952,7 +1085,7 @@ def local_roster_response(payload, answer='', mode='answer'):
             "일요일에 실제 근무한 시간은 주휴 유급시간에 넣지 않았습니다."
             if data.get('provisional_weekly_hours') else
             f"확인한 주휴 유급시간과 통상시급으로 계산한 주휴분은 {data.get('requested_amount', 0):,}원입니다."
-            if success else
+            if success and data.get('requested_amount') is not None else
             '근무표의 주휴일은 읽었지만 주휴 유급시간을 확정할 정보가 부족합니다. 각 주의 주휴 유급시간을 알려주세요.')
     if state.get('scope_assumed'):
         descriptions[2] = '범위가 지정되지 않아 전체 근무임금으로 가정하고 항목별로 나눠 계산했습니다. ' + descriptions[2]
@@ -1002,12 +1135,15 @@ def local_roster_response(payload, answer='', mode='answer'):
     if success and requested_scope == 'total' and data.get('expected_amount') is not None:
         result['answer'] = (f"근무표 기준 세전 {'잠정 ' if data.get('provisional_paid_defaults') else '예상 '}근무수당은 "
                             f"{data['expected_amount']:,}원입니다.")
+        if scope_assumed:
+            result['answer'] += ' 범위가 지정되지 않아 전체 근무임금으로 가정했습니다.'
         if data.get('provisional_paid_defaults'):
             result['answer'] += (" 주휴·유급휴일 시간은 미확인이라 0시간으로 둔 잠정액이며, "
-                                 "실제 시간을 알려주시면 다시 계산합니다.")
+                                 "실제 시간을 알려주시면 재계산합니다.")
     if not (requested_scope == 'total' and success):
         result['answer'] = descriptions[2] if (requested_scope == 'weekly_holiday' and data.get('records')) or (success and (data.get('provisional_paid_defaults') or overtime_details)) else result.get('answer') or descriptions[2]
-    if requested_scope == 'total' and not success and data.get('records') and 'expected_amount' not in data:
+    if (requested_scope == 'total' and not success and data.get('records') and
+            'expected_amount' not in data and not ('name' in pending_before and not data.get('hourly_wage'))):
         result['answer'] = '근무수당 금액을 계산하려면 아래 조건을 확인해야 합니다.'
     if changed_worker and result.get('missing_inputs'):
         result['answer'] = '선택한 분의 근무기록으로 계산을 이어갑니다. ' + result['answer']

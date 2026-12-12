@@ -9,7 +9,6 @@ from typing import Literal
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
 
-# Design reference (no copied source): https://github.com/langchain-ai/langgraph (MIT).
 # The model receives only fixed status codes, booleans and counts. No user text, facts or document data.
 ROOT = Path(__file__).resolve().parents[2]
 Action = Literal["laws", "assemble", "calculate", "explain", "finish"]

@@ -10,7 +10,6 @@ from .file_store import FILE_ID, upload_dir
 
 CACHE_VERSION = 2  # masked_pages 및 PyMuPDF 판독 결과가 없는 기존 캐시를 재사용하지 않는다.
 
-# Design reference (no copied code): https://github.com/langchain-ai/langgraph (MIT).
 # Cache M3의 마스킹 결과만 저장한다. 원문은 저장하지 않으며 접근을 다시 검사한다.
 def _digest(path: Path) -> str:
     value = hashlib.sha256()

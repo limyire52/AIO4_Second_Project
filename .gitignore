@@ -9,6 +9,11 @@ __pycache__/
 dev/uploads/
 dev/reviews/
 dev/sessions/
+dev/cases.sqlite3
+dev/traces/
+dev/.pytest-*/
+.uv-cache/
+.freebuff/
 /AIO4_Second_Project/
 
 # Bug Hunter audit artifacts

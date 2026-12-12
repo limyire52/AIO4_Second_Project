@@ -12,7 +12,8 @@ renderTurn = function(result, pending) {
   for (const side of ["지급", "공제"]) {
     const entries = review.items?.[side] || [];
     if (!entries.length) {node.append(element("p", "chat-note", `${side} 항목은 확인되지 않았습니다.`));continue;}
-    const items = element("table", "payslip-review-table");
+    const items = element("table", "payslip-review-table payslip-items-table");
+    items.setAttribute("aria-label", `${side} 항목별 금액`);
     const heading = element("tr", "");[side+" 항목", "금액"].forEach(label => heading.append(element("th", "", label)));items.append(heading);
     entries.forEach(entry => {const line = element("tr", "");
       line.append(element("td", "", entry["항목"]+(entry["비과세"]?" (비과세)":"")),
@@ -24,7 +25,9 @@ renderTurn = function(result, pending) {
   }
   if (review.items?.["실지급액"] != null) node.append(element("p", "chat-summary",
     `실지급액 ${Number(review.items["실지급액"]).toLocaleString("ko-KR")}원`));
-  const table = element("table", "payslip-review-table");
+  if (!review.summary_only) {
+  const table = element("table", "payslip-review-table payslip-check-table");
+  table.setAttribute("aria-label", "급여명세서 검토 결과");
   const header = element("tr", "");
   ["구분", "항목", "명세서", "올바른 값", "판단", "근거 법령"].forEach(label => header.append(element("th", "", label)));
   table.append(header);
@@ -45,6 +48,7 @@ renderTurn = function(result, pending) {
   node.append(element("p", "chat-summary", "명세서 정정을 회사에 요청하고, 해결되지 않으면 고용노동부에 상담할 수 있습니다."));
   if (review.follow_up) node.append(element("p", "chat-followup", review.follow_up));
   node.append(element("p", "chat-note", review.final_note));
+  }
   const actions = element("div", "chat-actions");
   for (const [kind, label] of [["evidence", "근거 보기"], ["law", "법령 보기"]]) {
     const button = element("button", "", label); button.type = "button";

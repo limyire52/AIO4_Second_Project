@@ -122,7 +122,6 @@ def _extract_documents(payload: dict[str, Any], tools: dict[str, Any], confirmed
             continue
         try:
             # M1: reuse the upload-time masked result only for the real Tool registry.
-            # Design reference: https://github.com/langchain-ai/langgraph (MIT); no source copied.
             extraction_started = perf_counter()
             cached = load_extraction(file_id, path) if cache_enabled else None
             if cached is None:
@@ -239,8 +238,6 @@ def run_agent(payload: dict[str, Any], registered_tools: dict[str, Any] | None =
               explanation_generator: Any = None, progress_callback: Any = None,
               action_selector: Any = None, trace_sink: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """기존 API 계약을 유지하며 M1 LangGraph를 실행한다."""
-    # 설계 참고 (코드 복사 없음):
-    # https://github.com/langchain-ai/retrieval-agent-template/blob/main/src/retrieval_graph/graph.py (MIT)
     from .workflow import run_workflow
 
     return run_workflow(payload, registered_tools, explanation_generator,

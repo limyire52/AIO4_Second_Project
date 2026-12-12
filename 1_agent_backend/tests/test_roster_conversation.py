@@ -141,6 +141,7 @@ def test_schedule_consultation_requires_only_name_then_calculates(setup):
     assert len(first['followup']['options']) == 5 and len(first['missing_inputs']) == 1
     second = follow(setup, first, '정지우')
     assert second['status'] == 'partial' and '원' in second['headline']
+    assert second['law_lookup_status'] == 'unavailable'
     assert len(second['summary']) <= 5 and len(second['cautions']) <= 2
     assert '제50조' not in second['answer'] and second['roster_evidence']['person']['id']
     third = follow(setup, second, '명세서 비교')
@@ -149,10 +150,77 @@ def test_schedule_consultation_requires_only_name_then_calculates(setup):
     assert third['missing_inputs'] and not third['headline']
     formula = follow(setup, third, '계산식 보기')
     assert formula['status'] == 'partial' and '계산 근거' in formula['answer']
+    assert formula['law_lookup_status'] == 'unavailable'
     assert '휴일 가산분' in formula['answer'] and '×' in formula['answer']
     assert formula['answer'] != second['answer']
     direct = setup.post('/v1/analyze', json={**request, 'question': '나는 정지우인데 내거에 대해서 확인해줘'}).json()
     assert direct['status'] == 'partial' and direct['payroll']['expected_amount'] == second['payroll']['expected_amount']
+
+
+@pytest.mark.parametrize('name,extra_choices', [
+    ('이도윤', ['유급시간 알려주기', '현재 가정 유지']),
+    ('정지우', []),
+])
+def test_schedule_followup_keeps_details_when_paid_hours_unknown(setup, name, extra_choices):
+    source = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not source.exists(): pytest.skip('converted roster source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('근무표.xlsx', source.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json={
+        'question': '확인해줘', 'reference_date': '2026-12-14',
+        'file_ids': [uploaded['file_id']],
+        'file_access_tokens': {uploaded['file_id']: uploaded['access_token']}}).json()
+    result = follow(setup, first, name)
+    choices = [choice['label'] for choice in result['choices']]
+    assert choices == extra_choices + ['명세서 비교', '계산식 보기']
+    formula = follow(setup, result, '계산식 보기')
+    assert '계산 근거' in formula['answer']
+    assert [choice['label'] for choice in formula['choices']] == choices
+    payslip = follow(setup, formula, '명세서 비교')
+    assert payslip['status'] == 'needs_input' and '급여명세서' in payslip['answer']
+
+
+def test_schedule_paid_hours_buttons_advance_instead_of_repeating(setup):
+    source = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    uploaded = setup.post('/v1/files', files={'file': ('근무표.xlsx', source.read_bytes())}).json()
+    request = {'question': '확인해줘', 'reference_date': '2026-12-14',
+               'file_ids': [uploaded['file_id']],
+               'file_access_tokens': {uploaded['file_id']: uploaded['access_token']}}
+    first = setup.post('/v1/analyze', json=request).json()
+    selected = follow(setup, first, '이도윤')
+    assert selected['payroll']['expected_amount'] == 1278000
+    ask = follow(setup, selected, '유급시간 알려주기')
+    assert ask['status'] == 'needs_input'
+    assert '유급휴일 유급시간' in ask['answer'] and ask['answer'] != selected['answer']
+    assert '유급휴일 자체 임금' in ask['missing_inputs'][0]
+    entered = follow(setup, ask, '8시간')
+    assert entered['payroll']['expected_amount'] == 1374000
+    assert '8시간 × 통상시급 12,000원 = 96,000원' in entered['headline']
+    assert '1,374,000원' in entered['headline']
+    assert [choice['label'] for choice in entered['choices']] == ['명세서 비교', '계산식 보기']
+    kept_after_entry = follow(setup, entered, '현재 가정 유지')
+    assert kept_after_entry['payroll']['expected_amount'] == entered['payroll']['expected_amount']
+    assert '앞서 입력한 유급휴일 유급시간 8시간' in kept_after_entry['headline']
+    assert '유급휴일분 96,000원' in kept_after_entry['headline']
+    assert kept_after_entry['headline'] != entered['headline']
+    fresh = setup.post('/v1/analyze', json=request).json()
+    fresh_selected = follow(setup, fresh, '이도윤')
+    maintained = follow(setup, fresh_selected, '현재 가정 유지')
+    assert maintained['payroll']['expected_amount'] == fresh_selected['payroll']['expected_amount']
+    assert '현재 가정을 유지합니다' in maintained['answer']
+    assert [choice['label'] for choice in maintained['choices']] == ['명세서 비교', '계산식 보기']
+
+
+@pytest.mark.parametrize('name_answer', [
+    '가상가', '나는 가상가야, 내꺼 확인해줘', '난 가상가야, 내꺼 확인해줘'])
+def test_self_roster_request_asks_name_then_returns_full_summary(setup, tmp_path, name_answer):
+    first = start(setup, tmp_path, question='내꺼 확인해줘')
+    assert first['status'] == 'needs_input'
+    assert any('누구' in item or '이름' in item for item in first['missing_inputs'])
+    result = follow(setup, first, name_answer)
+    assert result['status'] == 'partial', result
+    assert result['payroll']['records']
+    assert result['roster_evidence']['person']['id']
+    assert '가상가' in result['headline']
 
 
 def test_schedule_consultation_missing_rate_asks_only_rate(setup, tmp_path):
@@ -161,8 +229,62 @@ def test_schedule_consultation_missing_rate_asks_only_rate(setup, tmp_path):
     assert '시급' in result['followup']['question'] and len(result['missing_inputs']) == 1
 
 
-def test_self_named_roster_summary_without_schedule_keyword(setup, tmp_path):
-    result = start(setup, tmp_path, question='나 가상가 이거 보고 내거 정리해줘')
+def test_schedule_switch_to_worker_with_unreadable_times_never_uses_previous_name(setup, tmp_path):
+    path = tmp_path/'mixed.xlsx'
+    workbook(path, [['근무표'], ['통상시급 12,000원'],
+        ['이름', '날짜', '출근', '퇴근', '휴게'],
+        ['정지우', '2026-12-14', '09:00', '18:00', '12:00-13:00'],
+        ['박서연', '2026-12-14', '', '', '']])
+    uploaded = setup.post('/v1/files', files={'file': ('mixed.xlsx', path.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json=dict(question='나는 정지우인데 내거 확인해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    switched = follow(setup, first, '박서연')
+    assert switched['status'] == 'needs_input'
+    assert '박서연 님' in switched['answer']
+    assert '정지우 님' not in switched['answer']
+    assert switched['payroll'].get('requested_amount') is None
+
+
+def test_schedule_summary_weekly_followup_does_not_reuse_total_or_assumed_hours(setup):
+    source = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not source.exists(): pytest.skip('converted roster source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('근무표.xlsx', source.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json=dict(question='확인해줘', reference_date='2026-12-14',
+        file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    total = follow(setup, first, '정지우')
+    assert total['payroll']['requested_scope'] == 'total'
+    weekly = follow(setup, total, '주휴수당은')
+    assert weekly['status'] == 'needs_input'
+    assert weekly['payroll']['requested_scope'] == 'weekly_holiday'
+    assert weekly['payroll'].get('requested_amount') is None
+    assert '주휴 유급시간' in weekly['answer']
+    calculated = follow(setup, weekly, '주휴는 각 주 8시간씩')
+    assert calculated['payroll']['requested_amount'] == 192000
+
+
+def test_schedule_summary_weekly_check_question_does_not_repeat_total(setup):
+    source = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not source.exists(): pytest.skip('converted roster source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('근무표.xlsx', source.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json=dict(question='확인해줘', reference_date='2026-12-14',
+        file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    total = follow(setup, first, '정지우')
+    weekly = setup.post('/v1/analyze/'+total['session_id']+'/continue',
+                        json={'answer': '주휴수당 확인해줘', 'mode': 'question'}).json()
+    assert weekly['payroll']['requested_scope'] == 'weekly_holiday'
+    assert weekly['payroll'].get('requested_amount') is None
+    assert '주휴 유급시간' in weekly['answer']
+    assert '근무표 기준 세전 예상 근무수당' not in weekly['answer']
+
+
+@pytest.mark.parametrize('question', ['나 가상가 이거 보고 내거 정리해줘',
+                                     '나 가상가인데 이거 보고 내거 정리 해줘',
+                                     '난 가상가인데, 내꺼 확인해줘'])
+def test_self_named_roster_summary_without_schedule_keyword(setup, tmp_path, question):
+    result = start(setup, tmp_path, question=question)
     assert result['status'] == 'partial'
     assert '가상가 님' in result['headline']
     assert result['payroll']['records']
@@ -190,6 +312,124 @@ def test_completed_roster_session_switches_worker_from_short_question(setup, tmp
     assert changed['payroll']['records'] and changed['missing_inputs']
     assert changed['answer'].startswith('선택한 분의 근무기록으로 계산을 이어갑니다.')
     assert '가상나' not in json.dumps(changed, ensure_ascii=False)
+
+
+@pytest.mark.parametrize('question', ['김하늘', '김하늘은', '김하늘은?', '김하늘의 근무수당은?',
+                                     '나 김하늘 이거보고 내꺼 확인해줘',
+                                     '나 김하늘인데, 내꺼 확인해줘',
+                                     '난 김하늘이야, 내꺼 확인해줘',
+                                     '나는 김하늘인데 이거 보고 내거 확인해줘'])
+def test_missing_worker_does_not_reuse_previous_payroll(setup, tmp_path, question):
+    first = start(setup, tmp_path, question='가상가 임금 계산해줘')
+    missing = follow(setup, first, question)
+    assert missing['status'] == 'needs_input'
+    assert '김하늘 님의 근무기록을 찾지 못했습니다' in missing['answer']
+    assert '근무표를 추가' in missing['missing_inputs'][0]
+    assert missing['payroll'] is None and missing['roster_evidence'] is None
+    if question == '김하늘':
+        repeated = follow(setup, missing, '김하늘')
+        assert '김하늘 님의 근무기록을 찾지 못했습니다' in repeated['answer']
+        assert repeated['payroll'] is None
+        missing = repeated
+    selected = follow(setup, missing, '가상나 임금 계산해줘')
+    assert selected['payroll']['records']
+    assert selected['payroll']['worker_id'] != first['payroll']['worker_id']
+
+
+@pytest.mark.parametrize('name_question', ['김하늘', '김하늘은', '나 김하늘인데, 내꺼 확인해줘'])
+def test_missing_worker_in_schedule_summary_preserves_followup(setup, tmp_path, name_question):
+    first = start(setup, tmp_path, question='나 가상가인데 이거 보고 내거 정리 해줘')
+    missing = follow(setup, first, name_question)
+    assert missing['status'] == 'needs_input' and missing['payroll'] is None
+    assert '김하늘 님의 근무기록을 찾지 못했습니다' in missing['answer']
+    resumed = follow(setup, missing, '가상나의 근무수당 확인해줘')
+    assert resumed['status'] == 'partial' and resumed['payroll']['records']
+    assert resumed['payroll']['worker_id'] != first['payroll']['worker_id']
+
+
+@pytest.mark.parametrize('question,name', [
+    ('난 김하늘이야, 내꺼 확인해줘', '김하늘'),
+    ('나는 김하늘이야, 내꺼 확인해줘', '김하늘'),
+    ('난 박서연이야, 내꺼 확인해줘', '박서연'),
+    ('나는 이도윤이야, 내꺼 확인해줘', '이도윤')])
+def test_missing_self_introduced_worker_ignores_previous_worker(setup, tmp_path, question, name):
+    first = start(setup, tmp_path, question='가상가 임금 계산해줘')
+    missing = follow(setup, first, question)
+    assert missing['status'] == 'needs_input'
+    assert f'{name} 님의 근무기록을 찾지 못했습니다' in missing['answer']
+    assert missing['payroll'] is None
+
+
+@pytest.mark.parametrize('question', [
+    '난 가상나인데, 내꺼 확인해줘', '나는 가상나인데, 내꺼 확인해줘'])
+def test_self_introduced_existing_worker_switches_from_previous(setup, tmp_path, question):
+    first = start(setup, tmp_path, question='가상가 임금 계산해줘')
+    switched = follow(setup, first, question)
+    assert switched['payroll']['worker_id'] != first['payroll']['worker_id']
+    assert switched['payroll']['records']
+
+
+@pytest.mark.parametrize('name_question,missing_name', [
+    ('박서연', '박서연'), ('박서연은', '박서연'), ('박서연은?', '박서연'),
+    ('박서연은요', '박서연'), ('박서연은요?', '박서연'),
+    ('김하늘?', '김하늘'), ('김하늘은요?', '김하늘'),
+    ('이도윤?', '이도윤'), ('이도윤은?', '이도윤')])
+def test_repeated_missing_worker_forms_never_restore_previous_worker(setup, tmp_path, name_question, missing_name):
+    path = tmp_path/'single.xlsx'
+    workbook(path, [['근무표'], ['통상시급 12,000원'],
+        ['이름', '날짜', '출근', '퇴근', '휴게'],
+        ['정지우', '2026-12-14', '09:00', '18:00', '12:00-13:00']])
+    uploaded = setup.post('/v1/files', files={'file': ('single.xlsx', path.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json=dict(question='나는 정지우인데 내거 확인해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    for _ in range(2):
+        first = follow(setup, first, name_question)
+        assert first['status'] == 'needs_input'
+        assert f'{missing_name} 님의 근무기록을 찾지 못했습니다' in first['answer']
+        assert first['payroll'] is None
+
+
+def test_missing_worker_polite_then_bare_stays_missing(setup, tmp_path):
+    path = tmp_path/'single.xlsx'
+    workbook(path, [['근무표'], ['통상시급 12,000원'],
+        ['이름', '날짜', '출근', '퇴근', '휴게'],
+        ['정지우', '2026-12-14', '09:00', '18:00', '12:00-13:00']])
+    uploaded = setup.post('/v1/files', files={'file': ('single.xlsx', path.read_bytes())}).json()
+    first = setup.post('/v1/analyze', json=dict(question='나는 정지우인데 내거 확인해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    for answer in ('박서연은요', '박서연은요?', '박서연'):
+        first = follow(setup, first, answer)
+        assert '박서연 님의 근무기록을 찾지 못했습니다' in first['answer']
+        assert first['payroll'] is None
+
+
+def test_self_named_existing_worker_switches_in_schedule_summary(setup, tmp_path):
+    first = start(setup, tmp_path, question='나 가상가인데 이거 보고 내거 정리 해줘')
+    switched = follow(setup, first, '나 가상나 이거보고 내꺼 확인해줘')
+    assert switched['status'] == 'partial' and switched['payroll']['records']
+    assert switched['payroll']['worker_id'] != first['payroll']['worker_id']
+
+
+def test_named_person_result_depends_on_uploaded_roster(setup, tmp_path):
+    question = '나 박서연 이거보고 내꺼 확인해줘'
+    for name, found in [('정지우', False), ('박서연', True)]:
+        path = tmp_path / f'{name}.xlsx'
+        workbook(path, [['근무표'], ['통상시급 12,000원'],
+                        ['이름', '날짜', '출근', '퇴근', '휴게'],
+                        [name, '2026-12-14', '09:00', '18:00', '12:00-13:00']])
+        uploaded = setup.post('/v1/files', files={'file': (path.name, path.read_bytes())}).json()
+        result = setup.post('/v1/analyze', json={
+            'question': question, 'reference_date': '2026-12-14',
+            'file_ids': [uploaded['file_id']],
+            'file_access_tokens': {uploaded['file_id']: uploaded['access_token']}}).json()
+        if found:
+            assert result['status'] == 'partial' and result['payroll']['records']
+            assert '박서연 님' in result['headline']
+        else:
+            assert result['status'] == 'needs_input' and result['payroll'] is None
+            assert '박서연 님의 근무기록을 찾지 못했습니다' in result['answer']
 
 
 def test_total_and_overtime_questions_show_different_amounts_in_same_session(setup, tmp_path):
@@ -229,6 +469,8 @@ def test_weekly_holiday_question_asks_hours_then_returns_only_weekly_pay(setup, 
     result = start(setup, tmp_path, question='가상가의 주휴수당 계산해줘')
     assert result['status'] == 'needs_input'
     assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['law_lookup_status'] == 'verified'
+    assert {ref['article'] for issue in result['matched_issues'] for ref in issue['law_refs']} == {'제55조 제1항'}
     assert 'requested_amount' not in result['payroll']
     assert '96,000원' not in result['answer']
     assert any('주휴 유급시간' in item for item in result['missing_inputs'])
@@ -256,7 +498,7 @@ def test_roster_read_request_without_name_asks_worker_again(setup, tmp_path, que
     assert any('이름' in item for item in result['missing_inputs'])
     assert '주휴 유급시간' not in result['answer']
     result = follow(setup, result, '가상나')
-    assert result['payroll']['records']
+    assert result['payroll'].get('requested_amount') is None
     assert result['payroll']['requested_scope'] == 'weekly_holiday'
     assert any('주휴 유급시간' in item for item in result['missing_inputs'])
 
@@ -271,12 +513,44 @@ def test_weekly_question_after_excluded_total_asks_for_hours(setup, tmp_path):
     assert any('주휴 유급시간' in item for item in result['missing_inputs'])
 
 
+def test_weekly_question_after_overtime_result_switches_to_weekly_scope(setup, tmp_path):
+    result = start(setup, tmp_path, question='가상가의 연장수당 계산해줘')
+    assert result['payroll']['requested_scope'] == 'overtime'
+    result = follow(setup, result, '주휴수당 확인해줘')
+    assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['payroll'].get('requested_amount') is None
+    assert any('주휴 유급시간' in item for item in result['missing_inputs'])
+    assert '연장근무' not in result['answer']
+
+
+def test_bare_weekly_hours_after_overtime_followup_returns_only_weekly_pay(setup, tmp_path):
+    result = start(setup, tmp_path, question='가상가의 연장수당 계산해줘')
+    result = follow(setup, result, '주휴수당 확인해줘')
+    assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['payroll'].get('requested_amount') is None
+    result = follow(setup, result, '8')
+    assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['payroll']['requested_amount'] == 96000
+    assert result['matched_issues'][2]['calculations'][0]['mode'] == 'weekly_holiday'
+    assert '연장근무' not in result['answer']
+
+
 def test_weekly_choice_resolves_broad_allowance_scope(setup, tmp_path):
     result = start(setup, tmp_path, question='가상가의 근무수당 계산해줘')
     result = follow(setup, result, '주휴수당')
     assert result['payroll']['requested_scope'] == 'weekly_holiday'
     assert 'requested_amount' not in result['payroll']
     assert not any('전체 근무임금과' in item for item in result['missing_inputs'])
+
+
+def test_completed_weekly_pay_switches_to_bare_overtime_question(setup, tmp_path):
+    result = start(setup, tmp_path, question='가상가의 주휴수당 계산해줘')
+    weekly = follow(setup, result, '8시간')
+    assert weekly['payroll']['requested_scope'] == 'weekly_holiday'
+    overtime = follow(setup, weekly, '연장수당')
+    assert overtime['payroll']['requested_scope'] == 'overtime'
+    assert overtime['session_id'] == weekly['session_id']
+    assert '주휴분은' not in overtime['answer']
 
 
 def test_total_request_during_weekly_followup_switches_scope(setup, tmp_path):
@@ -309,6 +583,23 @@ def test_converted_roster_weekly_request_does_not_show_full_pay(setup):
     assert '192,000원' in result['answer']
 
 
+def test_converted_roster_switches_from_overtime_to_weekly_on_short_hour_answer(setup):
+    path = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not path.exists(): pytest.skip('local converted source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('roster.xlsx', path.read_bytes())}).json()
+    request = dict(question='정지우의 연장수당 확인해줘', reference_date='2026-12-14',
+        file_ids=[uploaded['file_id']], file_access_tokens={uploaded['file_id']: uploaded['access_token']})
+    result = setup.post('/v1/analyze', json=request).json()
+    assert result['payroll']['requested_scope'] == 'overtime'
+    result = follow(setup, result, '주휴수당 확인해줘')
+    assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['payroll'].get('requested_amount') is None
+    result = follow(setup, result, '8')
+    assert result['payroll']['requested_scope'] == 'weekly_holiday'
+    assert result['payroll']['requested_amount'] == 192000
+    assert '연장근무' not in result['answer']
+
+
 def test_weekly_estimate_excludes_sunday_work_from_paid_hours(setup):
     path = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
     if not path.exists(): pytest.skip('local converted source unavailable')
@@ -328,6 +619,23 @@ def test_weekly_estimate_excludes_sunday_work_from_paid_hours(setup):
     assert confirmed['payroll']['requested_amount'] == 172800
     assert 'provisional_weekly_hours' not in confirmed['payroll']
     assert confirmed['missing_inputs'] == []
+
+
+def test_weekly_request_after_name_prompt_waits_for_paid_hours(setup):
+    path = Path(__file__).resolve().parents[2]/'outputs/01a25d43-roster-test/근무표_변환.xlsx'
+    if not path.exists(): pytest.skip('local converted source unavailable')
+    uploaded = setup.post('/v1/files', files={'file': ('roster.xlsx', path.read_bytes())}).json()
+    result = setup.post('/v1/analyze', json=dict(question='여기서 주휴수당 계산해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    assert result['status'] == 'needs_input'
+    result = follow(setup, result, '박서연')
+    assert result['status'] == 'needs_input'
+    assert result['payroll'].get('requested_amount') is None
+    assert '주휴 유급시간' in result['answer']
+    assert '0원' not in result['answer']
+    result = follow(setup, result, '주휴는 각 주 8시간씩')
+    assert result['payroll']['requested_amount'] == 192000
 
 
 def test_broad_allowance_question_routes_once_and_default_is_explicit(setup, tmp_path):
@@ -546,6 +854,16 @@ def test_roster_law_refs_use_verified_paragraphs(monkeypatch):
     refs = adapter._public_laws('2026-12-14')
     assert [ref['article'] for ref in refs] == ['제55조 제1항', '제55조 제2항']
     assert all(ref['verified'] == 'verified' for ref in refs)
+
+
+def test_formula_followup_keeps_verified_law_refs(setup, tmp_path, monkeypatch):
+    ref = {'law': '근로기준법', 'article': '제55조 제1항',
+           'url': 'https://www.law.go.kr/example', 'verified': 'verified'}
+    monkeypatch.setattr(adapter, '_public_laws', lambda *args: [ref])
+    first = start(setup, tmp_path, question='나 가상가인데 이거 보고 내거 정리 해줘')
+    formula = follow(setup, first, '계산식 보기')
+    assert formula['law_lookup_status'] == 'verified'
+    assert any(ref in issue['law_refs'] for issue in formula['matched_issues'])
 
 
 def test_personal_hourly_rate_column_is_selected_locally(tmp_path):

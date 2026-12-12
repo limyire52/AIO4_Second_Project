@@ -198,7 +198,6 @@ async function cleanupUploads() {
     method: "DELETE", headers: { "X-M1-File-Token": item.access_token }
   })));
 }
-// Streaming reference (no copied code): https://github.com/encode/starlette (BSD-3-Clause).
 // Show only server-approved progress labels; never show model reasoning or document contents.
 async function renderProgressEvent(event, lastStepShownAt) {
   if (!["running", "completed", "failed"].includes(event.status)) return lastStepShownAt;

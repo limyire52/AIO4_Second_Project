@@ -4,9 +4,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-# 설계 참고 (코드 복사 없음):
-# https://github.com/WenzhuoXu/lawgent/blob/main/legal_helper/citations/validate.py (MIT)
-# https://github.com/maantano/lemini-pub (MIT, 인용을 검색 근거와 대조하는 흐름)
 # kimlawtech/korean-domain-agent의 citation_guard.py는 PolyForm-NC이므로 사용하지 않음.
 ARTICLE_RE = re.compile(r"제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?")
 CASE_RE = re.compile(r"(?<!\d)\d{2,4}[가-힣]{1,3}\d{3,}(?!\d)")

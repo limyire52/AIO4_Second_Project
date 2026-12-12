@@ -32,6 +32,17 @@ partialResult.payslip_review_v2.warning='명세서 일부를 정확히 읽지 �
 vm.runInContext('renderTurn',ctx)(partialResult,{question:'이거 보고 항목 확인해줘',fullQuestion:'이거 보고 항목 확인해줘',node:partial});
 assert.match(content(partial),/기본급.*2,750,000원/);
 assert.match(content(partial),/공제 항목은 확인되지 않았습니다/);
+const summary=new Element('section');
+const summaryResult=structuredClone(result);
+summaryResult.payslip_review_v2.summary_only=true;
+summaryResult.payslip_review_v2.headline='급여명세서의 지급·공제 항목을 정리했습니다.';
+vm.runInContext('renderTurn',ctx)(summaryResult,{question:'항목별로 표로 정리해줘',fullQuestion:'항목별로 표로 정리해줘',node:summary});
+const tables=summary.children.flatMap(child=>child.children).filter(child=>child.tag==='table');
+assert.equal(tables.length,2);
+assert.deepEqual(tables.map(table=>table.attrs['aria-label']),['지급 항목별 금액','공제 항목별 금액']);
+assert.match(content(summary),/기본급.*2,750,000원.*건강보험.*90,390원/);
+assert.doesNotMatch(content(summary),/통상시급|명세서 정정을 회사에 요청/);
+assert.match(fs.readFileSync(path.join(root,'chat.css'),'utf8'),/\.payslip-review-table\s*\{/);
 const old=new Element('section');
 vm.runInContext('renderTurn',ctx)({answer:'기존 답변입니다.'},{question:'기존',fullQuestion:'기존',node:old});
 assert.match(content(old),/기존 답변/);

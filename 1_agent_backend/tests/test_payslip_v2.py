@@ -78,6 +78,20 @@ def test_generic_followup_uses_latest_request_and_keeps_readable_items():
     assert all(row["구분"] != "위반" for row in result["rows"])
 
 
+def test_itemized_request_uses_summary_without_legal_review():
+    document = contracts.ToolResponse(status="success", data=sample())
+    state = {"question_purpose": "급여 명세서를 항목별로 표로 정리해줘", "documents": {"f": document},
+             "payload": {"reference_date": "2025-07-31"}, "response": {"status": "failed", "answer": ""},
+             "tools": {}}
+    assert workflow._route_payslip_review(state) == "payslip_review_v2"
+    result = workflow._payslip_review_v2(state)["response"]["payslip_review_v2"]
+    assert result["summary_only"] and not result["rows"]
+    assert result["items"]["지급"] and result["items"]["공제"]
+    assert result["items"]["실지급액"] == 2958175
+    state["question_purpose"] = "급여 명세서를 항목별로 정리하고 검토해줘"
+    assert workflow._payslip_review_v2(state)["response"]["payslip_review_v2"]["rows"]
+
+
 def test_low_confidence_and_numeric_hours():
     source = sample()
     source["masked_pages"][0] = source["masked_pages"][0].replace("공제액계 | 187,410", "공제액계 | 180,000")
@@ -153,6 +167,10 @@ def test_graph_payslip_only_and_flag_off(monkeypatch, tmp_path):
     payload = {"question": "임금명세서 검토해줘", "file_ids": ["f"], "reference_date": "2025-07-31"}
     result = workflow.run_workflow(payload, registered_tools=tools)
     assert result["payslip_review_v2"]["rows"] and result["status"] == "completed"
+    organized = workflow.run_workflow({**payload, "question": "급여명세서를 항목별로 표로 정리해줘"},
+                                      registered_tools=tools)
+    assert organized["payslip_review_v2"]["summary_only"]
+    assert organized["payslip_review_v2"]["items"]["지급"]
     followup = workflow.run_workflow({**payload, "question": "연장근로가 맞나요?",
                                       "_latest_answer": "이거 보고 항목 확인해줘"}, registered_tools=tools)
     assert followup["payslip_review_v2"]["items"]["지급"]

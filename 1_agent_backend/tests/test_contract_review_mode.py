@@ -1,6 +1,7 @@
 """The opt-in contract branch must leave established routes intact."""
 from importlib import import_module
 from types import SimpleNamespace
+import pytest
 
 review = import_module("1_agent_backend.agent.contract_review")
 workflow = import_module("1_agent_backend.agent.workflow")
@@ -39,14 +40,27 @@ def test_flag_and_specific_question_keep_existing_route(monkeypatch):
     assert workflow._route_contract_review(state) == "decide"
 
 
-def test_graph_returns_review_without_changing_existing_fields(monkeypatch, tmp_path):
+def test_generic_item_request_on_single_contract_uses_review_route():
+    state = {"question_purpose": "이거 보고 항목 확인해줘", "documents": {"f": document()},
+             "question_focus": {}}
+    assert workflow._route_contract_review(state) == "contract_review"
+    assert workflow._route_contract_review({**state, "question_purpose": "이거보고 확인해줘"}) == "contract_review"
+    assert workflow._route_contract_review({**state, "question_purpose": "이거 보고 확인해줘"}) == "contract_review"
+    assert workflow._route_contract_review({**state, "question_purpose": "연장근로 항목 확인해줘",
+                                            "question_focus": {"skill": "overtime"}}) == "decide"
+    assert workflow._route_contract_review({**state, "documents": {"f": document(), "other": document()}}) == "decide"
+
+
+@pytest.mark.parametrize("question", ["계약서 보고 항목 확인해줘", "이거 보고 항목 확인해줘",
+                                      "이거보고 확인해줘"])
+def test_graph_returns_review_without_changing_existing_fields(monkeypatch, tmp_path, question):
     graph = import_module("1_agent_backend.agent.graph")
     monkeypatch.setenv("M1_CASE_DB", str(tmp_path / "cases.sqlite3"))
     monkeypatch.setattr(graph, "_extract_documents", lambda *args, **kwargs: {"f": document()})
     monkeypatch.setattr(workflow, "_route_contract_review", workflow._route_contract_review)
     tools = {"search_law_articles": lambda **kwargs: {"status": "empty", "data": {},
               "sources": [], "missing_inputs": [], "error": None}}
-    result = workflow.run_workflow({"question": "계약서 보고 항목 확인해줘", "file_ids": ["f"],
+    result = workflow.run_workflow({"question": question, "file_ids": ["f"],
                                     "reference_date": "2026-12-11"}, registered_tools=tools)
     assert result["status"] == "completed"
     assert result["contract_review"]["issues"]
